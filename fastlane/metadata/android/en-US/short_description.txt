@@ -1,1 +1,1 @@
-A V2Ray client for Android, support Xray core and v2fly core
+A friendly V2Ray client for Android with Xray core and v2fly core support
