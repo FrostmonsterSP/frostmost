@@ -18,7 +18,6 @@ import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.RoutingType
 import com.v2ray.ang.enums.VpnInterfaceAddressConfig
-import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.handler.MmkvManager.decodeAllServerList
 import com.v2ray.ang.handler.MmkvManager.decodeServerConfig
 import com.v2ray.ang.handler.MmkvManager.decodeSubsList
@@ -260,9 +259,10 @@ object SettingsManager {
         }
 
         val defaultSub = SubscriptionItem(
-            remarks = "Default",
+            remarks = DEFAULT_SUBSCRIPTION_REMARKS,
         )
         encodeSubscription(DEFAULT_SUBSCRIPTION_ID, defaultSub)
+        moveDefaultSubscriptionToEnd()
     }
 
     /**
@@ -410,6 +410,51 @@ object SettingsManager {
     fun getCurrentVpnInterfaceAddressConfig(): VpnInterfaceAddressConfig {
         val selectedIndex = MmkvManager.decodeSettingsString(AppConfig.PREF_VPN_INTERFACE_ADDRESS_CONFIG_INDEX, "0")?.toInt()
         return VpnInterfaceAddressConfig.getConfigByIndex(selectedIndex ?: 0)
+    }
+
+    /**
+     * Reads the usage alerts already shown for one subscription.
+     *
+     * A missing or unreadable record reads as "no alert shown yet", which is what makes the first
+     * check of a subscription notify. The record never affects the subscription itself, so an
+     * invalid value is not an error: it only means the next check may notify once more.
+     *
+     * @param subId The subscription GUID.
+     * @return The flags stored by the previous check, all false when there is no usable record.
+     */
+    fun readSubscriptionUsageAlertState(subId: String): SubscriptionUsageAlertState {
+        if (subId.isEmpty()) {
+            return SubscriptionUsageAlertState()
+        }
+        val raw = MmkvManager.decodeSettingsString(AppConfig.PREF_SUBSCRIPTION_USAGE_ALERT_PREFIX + subId)
+            ?: return SubscriptionUsageAlertState()
+        val parts = raw.split(ALERT_STATE_SEPARATOR)
+        if (parts.size != ALERT_STATE_FLAG_COUNT) {
+            return SubscriptionUsageAlertState()
+        }
+        return SubscriptionUsageAlertState(
+            trafficAlert = parts[0] == ALERT_STATE_FLAG_SET,
+            trafficDepleted = parts[1] == ALERT_STATE_FLAG_SET,
+            expiryAlert = parts[2] == ALERT_STATE_FLAG_SET,
+        )
+    }
+
+    /**
+     * Stores the usage alerts shown for one subscription.
+     *
+     * @param subId The subscription GUID.
+     * @param state The flags that are up after the current check.
+     */
+    fun writeSubscriptionUsageAlertState(subId: String, state: SubscriptionUsageAlertState) {
+        if (subId.isEmpty()) {
+            return
+        }
+        val raw = listOf(
+            state.trafficAlert,
+            state.trafficDepleted,
+            state.expiryAlert,
+        ).joinToString(ALERT_STATE_SEPARATOR) { if (it) ALERT_STATE_FLAG_SET else ALERT_STATE_FLAG_UNSET }
+        MmkvManager.encodeSettings(AppConfig.PREF_SUBSCRIPTION_USAGE_ALERT_PREFIX + subId, raw)
     }
 
     /**
@@ -580,16 +625,22 @@ object SettingsManager {
     private fun ensureDefaultSubscription() {
         if (decodeSubscription(DEFAULT_SUBSCRIPTION_ID) == null) {
             val defaultSub = SubscriptionItem(
-                remarks = "Default",
+                remarks = DEFAULT_SUBSCRIPTION_REMARKS,
             )
             encodeSubscription(DEFAULT_SUBSCRIPTION_ID, defaultSub)
-
-            // Move to the top
-            val subsList = decodeSubsList()
-            if (subsList.moveItem(subsList.lastIndex, 0)) {
-                MmkvManager.encodeSubsList(subsList)
-            }
+            moveDefaultSubscriptionToEnd()
         }
     }
 
+    /**
+     * Name of the internal default subscription, which the app never translates: it is a storage
+     * fallback for servers without a group rather than a subscription the user added.
+     */
+    private const val DEFAULT_SUBSCRIPTION_REMARKS = "Default"
+
+    /** Serialized form of [SubscriptionUsageAlertState]: three flags, comma separated. */
+    private const val ALERT_STATE_SEPARATOR = ","
+    private const val ALERT_STATE_FLAG_SET = "1"
+    private const val ALERT_STATE_FLAG_UNSET = "0"
+    private const val ALERT_STATE_FLAG_COUNT = 3
 }

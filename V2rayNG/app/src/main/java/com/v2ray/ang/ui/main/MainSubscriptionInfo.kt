@@ -34,6 +34,8 @@ import com.v2ray.ang.dto.entities.SubscriptionUsageInfo
 import com.v2ray.ang.extension.toTrafficString
 import com.v2ray.ang.handler.SubscriptionInfoParser
 import com.v2ray.ang.util.Utils
+import java.time.Instant
+import java.time.ZoneId
 
 private const val MILLIS_PER_SECOND = 1000L
 private const val EXPIRY_DATE_PATTERN = "yyyy-MM-dd"
@@ -80,20 +82,24 @@ internal fun buildSubscriptionInfoUiModel(
 }
 
 /**
- * How much of the expiry warning window is left, for the card's expiry bar; null means no bar.
+ * How much of the subscription's own paid period is left, for the card's expiry bar; null means no bar.
  *
- * The bar is **not** the paid period. A subscription panel publishes only the end date, never the
- * purchase or start date, so "share of the paid month" cannot be computed at all: any bar built
- * that way would invent its starting point. The bar therefore measures the warning window
- * [SUBSCRIPTION_EXPIRY_WINDOW_DAYS]: full while the end date is a month or more away, empty once it
- * has passed, and shrinking in between. A bar that reads "a month left" is honest; one that reads
- * "half the period used" would not be.
+ * A panel publishes only the end date, never the start date, so the period is reconstructed from the
+ * date the panel renews on rather than invented:
+ *
+ *  - [subscriptionPeriodStart] is the 2nd of the current month, or the 2nd of the previous one when
+ *    today is still before the 2nd;
+ *  - the period is simply the difference between that anchor and the end date;
+ *  - the bar is `remaining / period`, so a fresh period reads nearly full and its last day reads empty.
+ *
+ * With a fixed 30-day window the bar was pinned at 1.0 for every subscription longer than a month —
+ * which, for a paid month or a year, is all of them.
  *
  *  - null when [expireMillis] is null — the subscription never expires, so there is nothing to fill;
  *  - 0f when [expired] or the end date is already behind [nowMillis] — an empty rail reads as
  *    "nothing left" and matches the "expired on …" line next to it;
- *  - otherwise `remaining / window`, clamped: a date beyond the window is a full bar, not an
- *    overflow, because the bar cannot show anything above "a month".
+ *  - otherwise `remaining / period`, clamped into 0..1 so round-off between the two clocks cannot
+ *    push the rail past its ends.
  */
 internal fun subscriptionExpiryProgress(
     expireMillis: Long?,
@@ -104,14 +110,29 @@ internal fun subscriptionExpiryProgress(
     if (expired) return 0f
     val remainingMillis = expireMillis - nowMillis
     if (remainingMillis <= 0L) return 0f
-    return (remainingMillis.toDouble() / EXPIRY_WINDOW_MILLIS).toFloat().coerceIn(0f, 1f)
+    // Positive by construction: remainingMillis > 0 means the end date is ahead of now, and the
+    // anchor is never later than now, so the period is always longer than what is left of it.
+    val periodMillis = expireMillis - subscriptionPeriodStart(nowMillis)
+    return (remainingMillis.toDouble() / periodMillis).toFloat().coerceIn(0f, 1f)
 }
 
-/** Days of notice before the end date that the expiry bar fills over. */
-internal const val SUBSCRIPTION_EXPIRY_WINDOW_DAYS = 30L
+/**
+ * Start of the current billing period: the 2nd of the month of [nowMillis], or the 2nd of the
+ * previous month when [nowMillis] is still before the 2nd.
+ *
+ * Read in the device's time zone, because the date line under the bar is formatted the same way; a
+ * UTC anchor would move the period by a day for users east of Greenwich.
+ */
+internal fun subscriptionPeriodStart(nowMillis: Long): Long {
+    val zone = ZoneId.systemDefault()
+    val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+    val anchorMonth = if (today.dayOfMonth >= RENEWAL_DAY) today.withDayOfMonth(RENEWAL_DAY)
+    else today.minusMonths(1).withDayOfMonth(RENEWAL_DAY)
+    return anchorMonth.atStartOfDay(zone).toInstant().toEpochMilli()
+}
 
-private const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L
-private val EXPIRY_WINDOW_MILLIS = SUBSCRIPTION_EXPIRY_WINDOW_DAYS * MILLIS_PER_DAY
+/** Day of the month subscription panels renew on. */
+private const val RENEWAL_DAY = 2
 
 /**
  * Fixed box on top of a subscription group showing the account information published by the

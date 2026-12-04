@@ -688,7 +688,7 @@ object MmkvManager {
         val subsList = decodeSubsList()
         if (!subsList.contains(key)) {
             subsList.add(key)
-            encodeSubsList(subsList)
+            encodeSubsList(withDefaultSubscriptionLast(subsList, DEFAULT_SUBSCRIPTION_ID))
         }
         return key
     }

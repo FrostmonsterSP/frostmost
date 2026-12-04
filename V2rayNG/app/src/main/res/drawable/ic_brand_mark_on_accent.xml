@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The FrostMost mark on the subscription accent page.
+
+    Geometry: docs/superpowers/specs/brand-kit-v2/icons/frostmost-symbol.svg,
+    copied verbatim (viewBox 100x100, two forms: peak over passage). Regenerate with
+    .tmp/logo/gen_logo.py instead of editing the paths here.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 50 14 L 64 30 L 86 44 L 14 44 L 36 30 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 14 86 A 36 26 0 0 1 86 86 L 72 86 A 22 14 0 0 0 28 86 Z" />
+</vector>

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -103,7 +104,11 @@ fun HomeScreen(
         mainViewModel.serverGroupState(uiState.selectedGroupId)
     }.collectAsStateWithLifecycle()
     val serverName = selectedRows.rows.firstOrNull { it.guid == uiState.selectedGuid }?.remarks
+    // The ping of the chosen server as last measured, so the card shows a value without waiting for
+    // a test run from this screen. A fresh test of the current server replaces it.
+    val storedDelay = selectedRows.rows.firstOrNull { it.guid == uiState.selectedGuid }?.testDelayMillis
     val delay = (uiState.status as? MainStatus.ConnectionTest)?.result?.delayMillis
+        ?: storedDelay?.takeIf { it > 0L }
     val connection = HomeConnection(
         status = homeStatus(uiState.isRunning, uiState.isConnecting, uiState.undoTargetId != null, uiState.homeIssue),
         serverName = serverName,
@@ -336,6 +341,7 @@ private fun HomeTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
     ) {
+        BrandMark(onAccent = onAccent)
         Column(
             Modifier
                 .weight(1f)
@@ -368,6 +374,47 @@ private fun HomeTopBar(
         )
     }
 }
+
+/**
+ * The brand mark leading the top bar, so the bar opens with the product's own sign rather than with
+ * bare text.
+ *
+ * It is two flat vectors in the brand colours, not one vector tinted at draw time: a branded mark
+ * keeps its colour on the neutral page, and the accent page needs the white copy because the brand
+ * blue on a blue accent reads as a smudge. Both files carry the same geometry — see
+ * `drawable/ic_brand_mark.xml`. It has no action, so it is decorative: `contentDescription = null`,
+ * and the name next to it is already the bar's first spoken text.
+ *
+ * Box size: the mark is drawn 14..86 on its 100-unit canvas, so the ink is 72 % of
+ * [BRAND_MARK_SIZE]. 28 dp of box gives 20 dp of ink, the same optical weight as the `titleLarge`
+ * name and the 20 dp glyphs of the tiles beside it. The box sits one step higher than the row's
+ * centre so the mark centres on the name alone instead of on the name plus its status line.
+ */
+@Composable
+private fun BrandMark(onAccent: Boolean) {
+    Icon(
+        painterResource(
+            if (onAccent) R.drawable.ic_brand_mark_on_accent else R.drawable.ic_brand_mark
+        ),
+        contentDescription = null,
+        modifier = Modifier
+            .size(BRAND_MARK_SIZE)
+            .offset(y = BRAND_MARK_RAISE),
+    )
+}
+
+/**
+ * Side of the brand mark's box. The mark is drawn 14..86 on its 100-unit canvas, so the ink is
+ * 72 % of this value; 28 dp of box gives 20 dp of ink.
+ */
+private val BRAND_MARK_SIZE = 28.dp
+
+/**
+ * How far the mark rises above the row's centre. The column beside it is the name over a smaller
+ * status line, so the row's centre is between the two; without this the mark hangs under the name
+ * and reads as a bullet next to the status.
+ */
+private val BRAND_MARK_RAISE = (-4).dp
 
 /**
  * Secondary line on a surface: one alpha for every muted label of the screen. It is a property of

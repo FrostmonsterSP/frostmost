@@ -400,6 +400,9 @@ private fun HomeHeroCard(
             StatusPanel(
                 status = status,
                 onAccent = onCard,
+                muted = muted,
+                serverName = connection.serverName,
+                delayMillis = connection.delayMillis,
                 isRunning = connection.isRunning,
                 // The screen's own rule, reused rather than restated: a running VPN is always
                 // stoppable, and a start in flight is not started twice.
@@ -439,40 +442,36 @@ private fun SubscriptionFigures(
             overflow = TextOverflow.Ellipsis,
         )
         // --- traffic: the bar, then the sentence that gives it a denominator ---
-        val trafficCaption = if (info.totalBytes <= 0L) {
-            stringResource(R.string.home_traffic_unlimited_short)
-        } else {
-            stringResource(R.string.home_traffic_of_short, info.totalBytes.toTrafficString())
-        }
-        // An unlimited plan gets no bar. A bar measures a share of something, and a plan without a
-        // quota has nothing to measure against: a full rail would read "almost out", an empty one
-        // "nothing used", and both would be invented. The caption "No limit" is the whole honest
-        // answer, so the number and that caption stand alone.
-        info.trafficFraction?.let { fraction ->
-            SubscriptionFigureBar(
-                fraction = fraction,
-                onAccent = onAccent,
-                // Cleared, not described: the caption right below reads the figure aloud, and a
-                // second node for the bar would repeat it.
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-        }
+        // The rail is drawn even without a quota. Leaving it out changed the card's height and made
+        // the two cases look like different widgets; the answer to "there is no share" is carried by
+        // the caption ("No limit" / "no expiry") and by an empty rail, which reads as "nothing used
+        // of nothing" — the numerals above it stay the figure that actually means something.
+        SubscriptionFigureBar(
+            fraction = info.trafficFraction ?: 0f,
+            onAccent = onAccent,
+            // Cleared, not described: the caption right below reads the figure aloud, and a
+            // second node for the bar would repeat it.
+            modifier = Modifier.clearAndSetSemantics {},
+        )
         Text(
-            trafficCaption,
+            if (info.totalBytes <= 0L) {
+                stringResource(R.string.home_traffic_unlimited_short)
+            } else {
+                stringResource(R.string.home_traffic_of_short, info.totalBytes.toTrafficString())
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = muted,
         )
         // --- expiry: the bar, then the date it counts down to ---
         val expire = info.expireMillis
-        // Null means the subscription never expires: with no end date there is nothing for the rail
-        // to count down, so only the caption "no expiry" is drawn.
-        subscriptionExpiryProgress(expire, info.expired, System.currentTimeMillis())?.let { fraction ->
-            SubscriptionFigureBar(
-                fraction = fraction,
-                onAccent = onAccent,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-        }
+        // Same rule as traffic: a subscription that never expires still shows the rail, empty, instead
+        // of dropping a line and shrinking the card. [subscriptionExpiryProgress] returns null only for
+        // that case, so the fallback is exactly "no end date to count down to".
+        SubscriptionFigureBar(
+            fraction = subscriptionExpiryProgress(expire, info.expired, System.currentTimeMillis()) ?: 0f,
+            onAccent = onAccent,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
         Text(
             if (expire == null) {
                 stringResource(R.string.home_expire_none)
@@ -495,6 +494,10 @@ private fun SubscriptionFigures(
  * measured at 4.5:1 or better for every palette entry, which is why the fill is the accent's own
  * on-colour rather than a theme lookup; the translucent rail only ever sits on a saturated accent,
  * so it never has to hold contrast on its own.
+ *
+ * Every card draws both rails. A plan without a quota and one without an end date pass `0f` rather
+ * than skipping the bar: a missing rail changed the card's height between subscriptions, and the
+ * caption under it already says why the share is empty.
  */
 @Composable
 private fun SubscriptionFigureBar(
@@ -526,11 +529,18 @@ private fun SubscriptionFigureBar(
  * [openInset] is the card's "open" amount as vertical air. The panel is where that growth is spent:
  * it gains this much above and below its row while the VPN is on, so the card unfolding is read as
  * the panel making room for its switch rather than as the whole plate jumping in height.
+ *
+ * The second line under the status chip names the server and its ping: what the switch will connect,
+ * or what it is connected through. It is the plain server name and the number alone — the state
+ * already says whether the VPN is up, so repeating "connected" beside it would be the same fact twice.
  */
 @Composable
 private fun StatusPanel(
     status: HomeStatus,
     onAccent: Color,
+    muted: Color,
+    serverName: String?,
+    delayMillis: Long?,
     isRunning: Boolean,
     enabled: Boolean,
     pressed: Boolean,
@@ -579,6 +589,11 @@ private fun StatusPanel(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                ServerAndPing(
+                    serverName = serverName,
+                    delayMillis = delayMillis,
+                    muted = muted,
+                )
             }
         }
     }
@@ -591,4 +606,42 @@ private fun statusLabel(status: HomeStatus): Int = when (status) {
     HomeStatus.SWITCHING -> R.string.home_status_switching
     HomeStatus.CONNECTED -> R.string.home_status_connected
     HomeStatus.FAILED -> R.string.home_status_failed
+}
+
+
+/**
+ * The server the switch acts on, and its ping: the name as the user typed it, then the delay alone.
+ *
+ * No verb and no state word: the chip above already says whether the VPN is up, so "connected" beside
+ * a server name would be the same fact twice, and a "ping" label would crowd a line that only has room
+ * for the number. A server with no measurement yet shows its name alone rather than a placeholder.
+ */
+@Composable
+private fun ServerAndPing(
+    serverName: String?,
+    delayMillis: Long?,
+    muted: Color,
+) {
+    if (serverName.isNullOrBlank()) return
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FrostSpacing.xs),
+    ) {
+        Text(
+            serverName,
+            style = MaterialTheme.typography.bodySmall,
+            color = muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (delayMillis != null && delayMillis > 0L) {
+            Text(
+                stringResource(R.string.server_test_delay_value, delayMillis),
+                style = MaterialTheme.typography.bodySmall,
+                color = muted,
+                maxLines = 1,
+            )
+        }
+    }
 }

@@ -3,6 +3,7 @@ package com.v2ray.ang.handler
 import android.content.Context
 import android.graphics.Bitmap
 import android.text.TextUtils
+import com.v2ray.ang.AngApplication
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.core.CoreConfigManager
 import com.v2ray.ang.dto.SubscriptionFailure
@@ -503,6 +504,13 @@ object AngConfigManager {
                 it.subscription.usageInfo = usageInfo
                 it.subscription.remarks = resolveImportedRemarks(it.subscription.remarks, usageInfo?.title)
                 MmkvManager.encodeSubscription(it.guid, it.subscription)
+                SubscriptionUsageAlerts.report(
+                    context = AngApplication.application,
+                    subId = it.guid,
+                    subRemarks = it.subscription.remarks,
+                    info = usageInfo,
+                    nowMillis = System.currentTimeMillis(),
+                )
                 LogUtil.i(AppConfig.TAG, "Subscription updated: ${it.subscription.remarks}, $count configs")
                 return SubscriptionUpdateResult(
                     configCount = count,
