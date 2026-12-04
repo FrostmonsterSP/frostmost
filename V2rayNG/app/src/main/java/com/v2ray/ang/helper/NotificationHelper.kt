@@ -32,17 +32,21 @@ object NotificationHelper {
      * @param context The context for building the notification
      * @param title The notification title
      * @param content The notification content text
+     * @param idOffset Added to [NotificationChannelType.notificationId] to keep several
+     *   notifications of one channel side by side instead of replacing each other. Defaults to 0,
+     *   so a channel that shows one notification at a time needs no change.
      */
     fun notify(
         channelType: NotificationChannelType,
         context: Context,
         title: String,
-        content: String
+        content: String,
+        idOffset: Int = 0
     ) {
         ensureChannelCreated(channelType, context)
         val notificationManager = getNotificationManager(context)
         val builder = buildNotificationBuilder(channelType, context, title, content)
-        notificationManager.notify(channelType.notificationId, builder.build())
+        notificationManager.notify(channelType.notificationId + idOffset, builder.build())
     }
 
     /**

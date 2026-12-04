@@ -242,6 +242,8 @@ fun SubSettingScreen(
         var autoTestAfterUpdateSubscription by rememberMmkvBool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false)
         var autoRemoveInvalidAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)
         var autoSortAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)
+        var trafficNotificationEnabled by rememberMmkvBool(AppConfig.PREF_SUBSCRIPTION_TRAFFIC_NOTIFICATION, false)
+        var expiryNotificationEnabled by rememberMmkvBool(AppConfig.PREF_SUBSCRIPTION_EXPIRY_NOTIFICATION, false)
 
         val card = frostCardColors()
         AlertDialog(
@@ -279,6 +281,18 @@ fun SubSettingScreen(
                         checked = autoSortAfterTest,
                         enabled = autoTestAfterUpdateSubscription,
                         onCheckedChange = { autoSortAfterTest = it }
+                    )
+                    SettingsSwitchItem(
+                        title = stringResource(R.string.title_pref_subscription_traffic_notification),
+                        summary = stringResource(R.string.summary_pref_subscription_traffic_notification),
+                        checked = trafficNotificationEnabled,
+                        onCheckedChange = { trafficNotificationEnabled = it }
+                    )
+                    SettingsSwitchItem(
+                        title = stringResource(R.string.title_pref_subscription_expiry_notification),
+                        summary = stringResource(R.string.summary_pref_subscription_expiry_notification),
+                        checked = expiryNotificationEnabled,
+                        onCheckedChange = { expiryNotificationEnabled = it }
                     )
                 }
             },
