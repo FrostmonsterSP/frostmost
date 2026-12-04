@@ -400,6 +400,9 @@ private fun HomeHeroCard(
             StatusPanel(
                 status = status,
                 onAccent = onCard,
+                muted = muted,
+                serverName = connection.serverName,
+                delayMillis = connection.delayMillis,
                 isRunning = connection.isRunning,
                 // The screen's own rule, reused rather than restated: a running VPN is always
                 // stoppable, and a start in flight is not started twice.
@@ -535,6 +538,9 @@ private fun SubscriptionFigureBar(
 private fun StatusPanel(
     status: HomeStatus,
     onAccent: Color,
+    muted: Color,
+    serverName: String?,
+    delayMillis: Long?,
     isRunning: Boolean,
     enabled: Boolean,
     pressed: Boolean,
@@ -583,6 +589,11 @@ private fun StatusPanel(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                ServerAndPing(
+                    serverName = serverName,
+                    delayMillis = delayMillis,
+                    muted = muted,
+                )
             }
         }
     }
@@ -595,4 +606,42 @@ private fun statusLabel(status: HomeStatus): Int = when (status) {
     HomeStatus.SWITCHING -> R.string.home_status_switching
     HomeStatus.CONNECTED -> R.string.home_status_connected
     HomeStatus.FAILED -> R.string.home_status_failed
+}
+
+
+/**
+ * The server the switch acts on, and its ping: the name as the user typed it, then the delay alone.
+ *
+ * No verb and no state word: the chip above already says whether the VPN is up, so "connected" beside
+ * a server name would be the same fact twice, and a "ping" label would crowd a line that only has room
+ * for the number. A server with no measurement yet shows its name alone rather than a placeholder.
+ */
+@Composable
+private fun ServerAndPing(
+    serverName: String?,
+    delayMillis: Long?,
+    muted: Color,
+) {
+    if (serverName.isNullOrBlank()) return
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FrostSpacing.xs),
+    ) {
+        Text(
+            serverName,
+            style = MaterialTheme.typography.bodySmall,
+            color = muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (delayMillis != null && delayMillis > 0L) {
+            Text(
+                stringResource(R.string.server_test_delay_value, delayMillis),
+                style = MaterialTheme.typography.bodySmall,
+                color = muted,
+                maxLines = 1,
+            )
+        }
+    }
 }
