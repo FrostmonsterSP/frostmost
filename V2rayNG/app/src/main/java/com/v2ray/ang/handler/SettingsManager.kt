@@ -18,7 +18,6 @@ import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.RoutingType
 import com.v2ray.ang.enums.VpnInterfaceAddressConfig
-import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.handler.MmkvManager.decodeAllServerList
 import com.v2ray.ang.handler.MmkvManager.decodeServerConfig
 import com.v2ray.ang.handler.MmkvManager.decodeSubsList
@@ -260,9 +259,10 @@ object SettingsManager {
         }
 
         val defaultSub = SubscriptionItem(
-            remarks = "Default",
+            remarks = DEFAULT_SUBSCRIPTION_REMARKS,
         )
         encodeSubscription(DEFAULT_SUBSCRIPTION_ID, defaultSub)
+        moveDefaultSubscriptionToEnd()
     }
 
     /**
@@ -580,16 +580,16 @@ object SettingsManager {
     private fun ensureDefaultSubscription() {
         if (decodeSubscription(DEFAULT_SUBSCRIPTION_ID) == null) {
             val defaultSub = SubscriptionItem(
-                remarks = "Default",
+                remarks = DEFAULT_SUBSCRIPTION_REMARKS,
             )
             encodeSubscription(DEFAULT_SUBSCRIPTION_ID, defaultSub)
-
-            // Move to the top
-            val subsList = decodeSubsList()
-            if (subsList.moveItem(subsList.lastIndex, 0)) {
-                MmkvManager.encodeSubsList(subsList)
-            }
+            moveDefaultSubscriptionToEnd()
         }
     }
 
+    /**
+     * Name of the internal default subscription, which the app never translates: it is a storage
+     * fallback for servers without a group rather than a subscription the user added.
+     */
+    private const val DEFAULT_SUBSCRIPTION_REMARKS = "Default"
 }
