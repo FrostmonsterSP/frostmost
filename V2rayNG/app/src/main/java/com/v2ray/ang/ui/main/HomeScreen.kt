@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.main
 
+import android.content.res.Configuration
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -8,10 +9,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -154,8 +159,12 @@ fun HomeScreen(
             onAction(MainAction.Search(""))
         }
     }
-    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val fixedZonePolicy = rememberFixedZonePolicy(windowHeight)
+    val isTelevision = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
+        Configuration.UI_MODE_TYPE_TELEVISION
+    val windowSize = LocalWindowInfo.current.containerSize
+    val fixedZonePolicy = with(LocalDensity.current) {
+        homeZonePolicy(isTelevision, windowSize.width.toDp(), windowSize.height.toDp())
+    }
 
     var sheet by rememberSaveable { mutableStateOf<HomeSheet?>(null) }
     // A clipboard, QR or file result arrives after the Add sheet closed: reopen it with the text and its type.
@@ -186,6 +195,7 @@ fun HomeScreen(
     if (serverCount != null && shouldShowFirstRun(cards, serverCount)) {
         HomeFirstRun(
             failed = uiState.importState as? HomeImportState.Failed,
+            isTelevision = isTelevision,
             onAction = onAction,
             onOtherWays = { sheet = HomeSheet.More },
         )
@@ -194,7 +204,6 @@ fun HomeScreen(
 
     HomeFixedZoneLayout(
         page = page,
-        onAccent = accentPage.onAccent,
         header = {
             HomeTopBar(
                 connection = connection,
@@ -208,21 +217,27 @@ fun HomeScreen(
                 HomeEmpty(onAdd = { sheet = HomeSheet.Add })
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(FrostSpacing.cardGap)) {
-                    // The cards themselves, side by side: a swipe moves between subscriptions and
-                    // the dots under the card say how many there are and which one is shown. The
-                    // named chip row that used to sit here repeated every name in text above a card
-                    // that already says which subscription it is. Below the cards the switcher menu
-                    // that offered the same choice is gone too, so the swipe and its dots are the
-                    // only way to change subscription.
-                    HomeSubscriptionPager(
-                        cards = cards,
-                        shownId = card.id,
-                        connection = connection,
-                        onAccent = accentPage.onAccent,
-                        onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, card.id)) },
-                        onToggle = { onAction(MainAction.ToggleService) },
-                        onConfigure = onEditSubscription,
-                    )
+                    if (isTelevision) {
+                        HomeTelevisionSubscription(
+                            cards = cards,
+                            card = card,
+                            connection = connection,
+                            onAccent = accentPage.onAccent,
+                            onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, card.id)) },
+                            onToggle = { onAction(MainAction.ToggleService) },
+                            onConfigure = { onEditSubscription(card.id) },
+                        )
+                    } else {
+                        HomeSubscriptionPager(
+                            cards = cards,
+                            shownId = card.id,
+                            connection = connection,
+                            onAccent = accentPage.onAccent,
+                            onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, card.id)) },
+                            onToggle = { onAction(MainAction.ToggleService) },
+                            onConfigure = onEditSubscription,
+                        )
+                    }
                     HomeActionRow(
                         card = card,
                         issue = issue,
@@ -528,19 +543,18 @@ private fun HomeEmpty(onAdd: () -> Unit) {
     }
 }
 
-/**
- * How the page is laid out: [Fixed] keeps the connection area on screen and scrolls only the
- * configuration list; [ScrollAll] lets the whole page scroll, when the screen is too short to hold a
- * usable fixed area without clipping the card or its main action.
- */
-internal enum class HomeZonePolicy { Fixed, ScrollAll }
+internal enum class HomeZonePolicy { Fixed, ScrollAll, TelevisionColumns }
 
-/** Shortest window that still leaves room for the card plus a usable slice of the configuration list. */
 private val MIN_FIXED_ZONE_WINDOW = 480.dp
+private val MIN_TELEVISION_COLUMNS_WIDTH = 840.dp
+private val MIN_TELEVISION_COLUMNS_HEIGHT = 360.dp
 
-/** A window shorter than [MIN_FIXED_ZONE_WINDOW] falls back to scrolling the whole page. */
-internal fun rememberFixedZonePolicy(windowHeight: Dp): HomeZonePolicy =
-    if (windowHeight < MIN_FIXED_ZONE_WINDOW) HomeZonePolicy.ScrollAll else HomeZonePolicy.Fixed
+internal fun homeZonePolicy(isTelevision: Boolean, width: Dp, height: Dp): HomeZonePolicy = when {
+    isTelevision && width >= MIN_TELEVISION_COLUMNS_WIDTH && height >= MIN_TELEVISION_COLUMNS_HEIGHT ->
+        HomeZonePolicy.TelevisionColumns
+    height < MIN_FIXED_ZONE_WINDOW -> HomeZonePolicy.ScrollAll
+    else -> HomeZonePolicy.Fixed
+}
 
 /**
  * Saves the open sections by name, so rotation and process death reopen what the user had open.
@@ -551,32 +565,43 @@ private val homeSectionStateSaver = listSaver<HomeSectionState, String>(
     restore = { names -> HomeSectionState(HomeSection.entries.filter { it.name in names }.toSet()) },
 )
 
-/**
- * The home page: [header] and [connectionArea] stay put while [configuration] scrolls under them.
- * In [HomeZonePolicy.ScrollAll] all three share one scroll container instead, so a short window
- * never clips the card or its main action. [undo] floats over the bottom in either policy.
- *
- * The canvases here take [page]'s container and nothing else: the blocks drawn on them bring their
- * own pair, so [onAccent] only decides the tint of the gaps between them (the header sits straight
- * on the page, and the configuration area always keeps the scheme's own surfaces).
- */
 @Composable
 private fun HomeFixedZoneLayout(
     page: FrostSurfaceColors,
-    onAccent: Boolean,
     header: @Composable () -> Unit,
     connectionArea: @Composable () -> Unit,
     configuration: @Composable () -> Unit,
     fixedZone: HomeZonePolicy,
     undo: @Composable () -> Unit,
 ) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(page.container)
-            .statusBarsPadding(),
-    ) {
+    val televisionColumns = fixedZone == HomeZonePolicy.TelevisionColumns
+    val insets = if (televisionColumns) {
+        Modifier.windowInsetsPadding(WindowInsets.safeDrawing).imePadding()
+    } else {
+        Modifier.statusBarsPadding()
+    }
+    Box(Modifier.fillMaxSize().background(page.container).then(insets)) {
         when (fixedZone) {
+            HomeZonePolicy.TelevisionColumns -> Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = FrostSpacing.xxl, vertical = FrostSpacing.xl),
+            ) {
+                header()
+                Row(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(FrostSpacing.l),
+                ) {
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = FrostSpacing.screenH, top = FrostSpacing.cardGap),
+                    ) { connectionArea() }
+                    Box(Modifier.weight(1f)) { configuration() }
+                }
+                undo()
+            }
             HomeZonePolicy.Fixed -> Column(Modifier.fillMaxSize()) {
                 header()
                 // A fixed area of natural height: the card decides how tall it is, never a constant.
@@ -604,11 +629,13 @@ private fun HomeFixedZoneLayout(
                 configuration()
             }
         }
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding(),
-        ) { undo() }
+        if (!televisionColumns) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding(),
+            ) { undo() }
+        }
     }
 }
 

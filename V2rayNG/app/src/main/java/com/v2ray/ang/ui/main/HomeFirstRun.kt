@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,6 +34,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.SubscriptionFailure
 import com.v2ray.ang.handler.ImportKind
@@ -50,6 +52,7 @@ import com.v2ray.ang.util.Utils
 @Composable
 internal fun HomeFirstRun(
     failed: HomeImportState.Failed?,
+    isTelevision: Boolean,
     onAction: (MainAction) -> Unit,
     onOtherWays: () -> Unit,
 ) {
@@ -70,9 +73,11 @@ internal fun HomeFirstRun(
                 .systemBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            val formWidth = if (isTelevision) Modifier.widthIn(max = 640.dp) else Modifier
             Column(
-                Modifier
+                formWidth
                     .fillMaxWidth()
                     .heightIn(min = minHeight)
                     .padding(horizontal = FrostSpacing.screenH, vertical = FrostSpacing.xl),

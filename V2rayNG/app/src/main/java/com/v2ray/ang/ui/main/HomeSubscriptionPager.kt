@@ -2,8 +2,10 @@ package com.v2ray.ang.ui.main
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
@@ -262,7 +266,7 @@ internal fun HomeSubscriptionPager(
  *   switched would make the card it landed on look like it had already started something.
  */
 @Composable
-private fun HomeHeroCard(
+internal fun HomeHeroCard(
     card: HomeCard,
     connection: HomeConnection,
     accent: Color,
@@ -270,6 +274,7 @@ private fun HomeHeroCard(
     onAccent: Boolean,
     onToggle: () -> Unit,
     onConfigure: () -> Unit,
+    televisionFocus: FocusRequester? = null,
 ) {
     // The accent palette is fixed so white always reads on it; the check keeps that true if a
     // future palette entry is added carelessly.
@@ -282,6 +287,7 @@ private fun HomeHeroCard(
 
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val focused by interactionSource.collectIsFocusedAsState()
     // The press is animated on the whole card and read by the circle inside it: a press that lands
     // on the plate is not visible to its children, so it is passed down from here.
     val scale by animateFloatAsState(
@@ -317,10 +323,12 @@ private fun HomeHeroCard(
     val plate = Modifier
         .fillMaxWidth()
         .graphicsLayer { scaleX = scale; scaleY = scale }
+    val focusTarget = if (televisionFocus != null) plate.focusRequester(televisionFocus) else plate
     FrostSurface(
         colors = FrostSurfaceColors(surface, onCard),
+        border = if (televisionFocus != null && focused) BorderStroke(FrostSpacing.xxs, onCard) else null,
         modifier = if (active) {
-            plate.toggleable(
+            focusTarget.toggleable(
                 value = on,
                 role = Role.Switch,
                 interactionSource = interactionSource,

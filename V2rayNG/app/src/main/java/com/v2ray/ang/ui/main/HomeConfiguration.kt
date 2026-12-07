@@ -104,7 +104,11 @@ internal fun HomeConfigurationList(
     onAccent: Boolean,
 ) {
     val serverRows by mainViewModel.serverGroupState(groupId).collectAsStateWithLifecycle()
-    val bottomBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomBar = if (zonePolicy == HomeZonePolicy.TelevisionColumns) {
+        0.dp // The TV layout consumes the safe drawing insets around both columns.
+    } else {
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    }
     if (zonePolicy == HomeZonePolicy.ScrollAll) {
         // The page itself scrolls in this mode. A lazy list can never be measured here: it needs a
         // finite maximum height, and `verticalScroll` gives its children an infinite one, which
