@@ -117,16 +117,18 @@ class MainViewModel(
     private val initialPageReady = CompletableDeferred<Unit>()
 
     // ---------- Subscription switch with undo window ----------
+    private val serverSelectionLock = Any()
     private val switchModel = HomeSwitchModel(
         scope = viewModelScope,
         ports = object : SwitchPorts {
             override fun restart(onResult: (handled: Boolean) -> Unit) = dataSource.restartService(onResult)
-            override fun applyServer(guid: String) {
+            override fun applyServer(guid: String) = synchronized(serverSelectionLock) {
                 dataSource.setSelectServer(guid)
                 _uiState.update { it.copy(selectedGuid = guid) }
             }
         },
     )
+    @Volatile
     private var switchServerJob: Job? = null
     private var routingPresetJob: Job? = null
 
@@ -575,8 +577,7 @@ class MainViewModel(
                     return@launch
                 }
 
-                val selectedServers = loadGroup(selectedGroup, forceRefresh)
-                updateGroupUi(selectedGroup, selectedServers)
+                loadActiveGroup(selectedGroup, forceRefresh = forceRefresh)
 
                 if (!initialPageReady.isCompleted) {
                     initialPageReady.complete(Unit)
@@ -966,20 +967,47 @@ class MainViewModel(
         subs.forEach { dataSource.sortByTestResultsForSub(it) }
     }
 
-    fun subscriptionIdChanged(id: String) {
+    private suspend fun loadActiveGroup(
+        groupId: String,
+        forceRefresh: Boolean = false,
+        selectDefault: Boolean = true,
+    ) {
+        val servers = loadGroup(groupId, forceRefresh)
+        if (selectDefault) {
+            val guids = servers.map { it.guid }
+            currentCoroutineContext().ensureActive()
+            synchronized(serverSelectionLock) {
+                val state = uiState.value
+                if (state.selectedGroupId == groupId && !state.isRunning && !state.isConnecting &&
+                    switchServerJob?.isActive != true && state.undoTargetId == null
+                ) {
+                    val current = dataSource.getSelectServer()
+                    val remembered = dataSource.getSubscriptionItem(groupId)?.selectedGuid
+                    val resolved = resolveServerForSubscription(remembered, guids, current)
+                    if (resolved != null && resolved != current) dataSource.setSelectServer(resolved)
+                    _uiState.update { it.copy(selectedGuid = resolved) }
+                }
+            }
+        }
+        updateGroupUi(groupId, servers)
+    }
+
+    private fun subscriptionIdChanged(id: String, selectDefault: Boolean = true) {
         if (_uiState.value.groups.none { it.id == id }) return
         mutableServerGroupState(id)
         if (uiState.value.selectedGroupId != id) {
             // The filter is global across cached groups, so a query typed for one subscription
             // would otherwise hide another subscription's servers with no visible cause.
             keywordFilter = ""
-            dataSource.setSelectedSubscriptionId(id)
-            _uiState.update { it.copy(selectedGroupId = id) }
+            synchronized(serverSelectionLock) {
+                dataSource.setSelectedSubscriptionId(id)
+                _uiState.update { it.copy(selectedGroupId = id) }
+            }
         }
         selectedGroupLoadJob?.cancel()
         selectedGroupLoadJob = viewModelScope.launch(ioDispatcher) {
             try {
-                updateGroupUi(id, loadGroup(id))
+                loadActiveGroup(id, selectDefault = selectDefault)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -992,7 +1020,7 @@ class MainViewModel(
         val groupId = uiState.value.selectedGroupId
         selectedGroupLoadJob?.cancel()
         selectedGroupLoadJob = viewModelScope.launch(ioDispatcher) {
-            updateGroupUi(groupId, loadGroup(groupId, forceRefresh = true))
+            loadActiveGroup(groupId, forceRefresh = true)
         }
     }
 
@@ -1007,7 +1035,7 @@ class MainViewModel(
             order.forEachIndexed { index, groupId ->
                 ensureActive()
                 if (index > 0) delay(32)
-                updateGroupUi(groupId, loadGroup(groupId, forceRefresh = true))
+                loadActiveGroup(groupId, forceRefresh = true)
             }
         }
     }
@@ -1027,7 +1055,7 @@ class MainViewModel(
         }
     }
 
-    private fun updateSelectedGuid(guid: String) {
+    private fun updateSelectedGuid(guid: String) = synchronized(serverSelectionLock) {
         dataSource.setSelectServer(guid)
         dataSource.rememberServer(uiState.value.selectedGroupId, guid)
         _uiState.update { it.copy(selectedGuid = guid) }
@@ -1062,12 +1090,15 @@ class MainViewModel(
         if (state.groups.none { it.id == groupId } || groupId == fromId) return
         switchServerJob?.cancel()
         switchModel.beginSwitch(state.selectedGroupId, state.selectedGuid)
-        subscriptionIdChanged(groupId)
+        subscriptionIdChanged(groupId, selectDefault = false)
         switchServerJob = viewModelScope.launch {
             try {
-                val resolved = withContext(ioDispatcher) { resolveServer(groupId, null) }
+                val resolved = withContext(ioDispatcher) { resolveServer(groupId) }
                 ensureActive()
                 switchModel.onSwitchResolved(groupId, resolved)
+                if (resolved == null && !switchModel.isRunning && !switchModel.state.value.isConnecting) {
+                    _uiState.update { it.copy(selectedGuid = null) }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -1076,18 +1107,19 @@ class MainViewModel(
         }
     }
 
-    private fun resolveServer(groupId: String, remembered: String?): String? {
-        val guids = dataSource.getServerGuidList(groupId)
+    private suspend fun resolveServer(groupId: String): String? {
+        val guids = loadGroup(groupId).map { it.guid }
         return resolveServerForSubscription(
-            remembered ?: dataSource.getSubscriptionItem(groupId)?.selectedGuid,
+            dataSource.getSubscriptionItem(groupId)?.selectedGuid,
             guids,
+            dataSource.getSelectServer(),
         )
     }
 
     private fun undoSwitch() {
         val origin = switchModel.beginUndo { id -> uiState.value.groups.any { it.id == id } } ?: return
         switchServerJob?.cancel()
-        subscriptionIdChanged(origin.groupId)
+        subscriptionIdChanged(origin.groupId, selectDefault = false)
         switchServerJob = viewModelScope.launch {
             try {
                 // The origin server may have been removed meanwhile: re-resolve by id instead of trusting it.

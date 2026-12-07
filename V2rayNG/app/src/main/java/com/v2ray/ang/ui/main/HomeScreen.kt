@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.main
 
 import android.content.res.Configuration
+import androidx.compose.animation.animateColorAsState
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -43,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -70,6 +72,7 @@ import com.v2ray.ang.ui.compose.FrostSurface
 import com.v2ray.ang.ui.compose.FrostSurfaceColors
 import com.v2ray.ang.ui.compose.FrostSpacing
 import com.v2ray.ang.ui.compose.FrostPrimaryButton
+import com.v2ray.ang.ui.compose.HomeMotionEmphasisColorSpec
 import com.v2ray.ang.ui.compose.LocalDarkTheme
 import com.v2ray.ang.ui.compose.LocalStatusColors
 import com.v2ray.ang.ui.compose.frostCardColors
@@ -125,22 +128,24 @@ fun HomeScreen(
 
     val accent = card?.let { Color(accentColor(it.accent, LocalDarkTheme.current)) }
         ?: MaterialTheme.colorScheme.primary
-    // The one flag of the whole tree: a connected VPN fills the page with the subscription accent,
-    // and every block below the card reads this instead of the scheme's neutral pair. It is derived
-    // once here and passed down, so the page and its contents cannot disagree about the background.
-    val accentPage = homeAccentPage(
-        // The colour itself, not `accent.value`: that is the colour's float bits, and rebuilding a
-        // Color from them yields an almost transparent accent.
+    val neutralPage = frostPageColors()
+    val targetPage = homeAccentPage(
         accent = accent,
-        connected = uiState.isRunning,
+        connected = uiState.isRunning || uiState.isConnecting || uiState.undoTargetId != null,
     )
-    val page = if (accentPage.onAccent) {
-        FrostSurfaceColors(accentPage.accent!!, accentPage.content!!)
-    } else {
-        frostPageColors()
-    }
-    // A dark glyph would vanish on the accent, so the icons go light exactly when the page does.
-    LightStatusBarIcons(onAccent = accentPage.onAccent)
+    val background by animateColorAsState(
+        targetValue = targetPage.accent ?: neutralPage.container,
+        animationSpec = HomeMotionEmphasisColorSpec,
+        label = "homePageColor",
+    )
+    // Apply accent styling once muted text is readable on the actual frame, including the plates.
+    val onAccent = (targetPage.onAccent || background != neutralPage.container) &&
+        supportsHomeAccentColors(background)
+    val page = FrostSurfaceColors(
+        background,
+        readableHomeText(if (onAccent) ACCENT_ON_PAGE else neutralPage.content, background),
+    )
+    LightStatusBarIcons(darkIcons = page.content.luminance() < 0.5f)
 
     // Every rememberSaveable of the screen lives above the early returns below: the downloading and
     // first-run branches skip the rest of the composable, and a slot created on only one side of
@@ -207,7 +212,8 @@ fun HomeScreen(
         header = {
             HomeTopBar(
                 connection = connection,
-                onAccent = accentPage.onAccent,
+                page = page,
+                onAccent = onAccent,
                 onAdd = { sheet = HomeSheet.Add },
                 onMore = { sheet = HomeSheet.More },
             )
@@ -222,7 +228,7 @@ fun HomeScreen(
                             cards = cards,
                             card = card,
                             connection = connection,
-                            onAccent = accentPage.onAccent,
+                            onAccent = onAccent,
                             onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, card.id)) },
                             onToggle = { onAction(MainAction.ToggleService) },
                             onConfigure = { onEditSubscription(card.id) },
@@ -232,7 +238,7 @@ fun HomeScreen(
                             cards = cards,
                             shownId = card.id,
                             connection = connection,
-                            onAccent = accentPage.onAccent,
+                            onAccent = onAccent,
                             onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, card.id)) },
                             onToggle = { onAction(MainAction.ToggleService) },
                             onConfigure = onEditSubscription,
@@ -242,20 +248,20 @@ fun HomeScreen(
                         card = card,
                         issue = issue,
                         updating = isLoading,
-                        onAccent = accentPage.onAccent,
+                        onAccent = onAccent,
                         onUpdate = { onAction(MainAction.UpdateGroupSubscription(card.id)) },
                         onOpenLink = { url -> onAction(MainAction.OpenSubscriptionLink(url)) },
                     )
                     issue?.let {
                         HomeIssueStrip(
                             issue = it,
-                            onAccent = accentPage.onAccent,
+                            onAccent = onAccent,
                             onOtherServer = { sectionState = sectionState.expand(HomeSection.Servers) },
                             onAllowVpn = { onAction(MainAction.ToggleService) },
                         )
                     }
                     card.announce?.takeIf { it.isNotBlank() }?.let { text ->
-                        HomeAnnounceStrip(cardId = card.id, text = text, onAccent = accentPage.onAccent)
+                        HomeAnnounceStrip(cardId = card.id, text = text, onAccent = onAccent)
                     }
                 }
             }
@@ -289,7 +295,7 @@ fun HomeScreen(
                 // The same flag the blocks above the list read, passed rather than derived again:
                 // the sections are drawn on the accent too, and with the scheme's opaque surface
                 // they read as holes in the page.
-                onAccent = accentPage.onAccent,
+                onAccent = onAccent,
             )
         },
         fixedZone = fixedZonePolicy,
@@ -305,28 +311,22 @@ fun HomeScreen(
     )
 }
 
-/**
- * Status-bar icons follow the page they sit on. [onAccent] is the screen's one "page is on the
- * subscription accent" flag: a connected VPN paints the page white-text-on-accent, so the glyphs
- * must be light there in either theme, and the dark page keeps dark-glyphs-in-light-theme.
- */
+/** Keep the system icons readable against the current frame of the page. */
 @Composable
-private fun LightStatusBarIcons(onAccent: Boolean) {
+private fun LightStatusBarIcons(darkIcons: Boolean) {
     val view = LocalView.current
-    val dark = LocalDarkTheme.current
-    val latestDark by rememberUpdatedState(dark)
-    val latestOnAccent by rememberUpdatedState(onAccent)
+    val latestDark by rememberUpdatedState(LocalDarkTheme.current)
     // SideEffect, not an effect keyed once: AppTheme resets the icons in its own SideEffect, and a
     // child's SideEffect runs after the parent's in the same frame, so this one wins.
     SideEffect {
         val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
-        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !onAccent && !dark
+        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = darkIcons
     }
     DisposableEffect(view) {
         onDispose {
             val window = (view.context as? android.app.Activity)?.window ?: return@onDispose
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars =
-                !latestOnAccent && !latestDark
+                !latestDark
         }
     }
 }
@@ -342,12 +342,17 @@ private fun LightStatusBarIcons(onAccent: Boolean) {
 @Composable
 private fun HomeTopBar(
     connection: HomeConnection,
+    page: FrostSurfaceColors,
     onAccent: Boolean,
     onAdd: () -> Unit,
     onMore: () -> Unit,
 ) {
     val state = stringResource(homeStatusLabelRes(connection.status))
-    val foreground = if (onAccent) ACCENT_ON_PAGE else LocalContentColor.current
+    val foreground = page.content
+    val muted = readableHomeText(
+        if (onAccent) ACCENT_ON_PAGE_MUTED else foreground.copy(alpha = SECONDARY_ALPHA),
+        page.container,
+    )
     Row(
         Modifier
             .fillMaxWidth()
@@ -372,9 +377,7 @@ private fun HomeTopBar(
             Text(
                 state,
                 style = MaterialTheme.typography.bodySmall,
-                // SECONDARY_ALPHA is measured against the neutral page and reaches only 3.92:1 on
-                // the teal accent, so the accented page takes its own pair instead.
-                color = if (onAccent) ACCENT_ON_PAGE_MUTED else foreground.copy(alpha = SECONDARY_ALPHA),
+                color = muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

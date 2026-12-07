@@ -1,6 +1,9 @@
 package com.v2ray.ang.ui.main
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.entities.SubscriptionCache
@@ -100,7 +103,11 @@ class HomeModelsTest {
         assertEquals("b", resolveServerForSubscription("b", listOf("a", "b")))
         assertEquals("a", resolveServerForSubscription("gone", listOf("a", "b")))
         assertEquals("a", resolveServerForSubscription(null, listOf("a", "b")))
-        assertNull(resolveServerForSubscription("gone", emptyList()))
+        assertNull(resolveServerForSubscription("gone", emptyList(), current = "b"))
+        assertEquals("b", resolveServerForSubscription(null, listOf("a", "b"), current = "b"))
+        assertEquals("b", resolveServerForSubscription("gone", listOf("a", "b"), current = "b"))
+        assertEquals("b", resolveServerForSubscription("b", listOf("a", "b"), current = "a"))
+        assertEquals("b", resolveServerForSubscription(null, listOf("b", "a"), current = "gone"))
     }
 
     @Test fun firstRunOnlyWhenNothingToConnect() {
@@ -491,6 +498,32 @@ class HomeModelsTest {
                 mutedOnPlate >= 4.5,
                 "on-accent-muted on the overlay over ${accent.toString(16)} is $mutedOnPlate",
             )
+        }
+    }
+
+    @Test fun homeColorTransitionKeepsTextReadable() {
+        fun ratio(text: Color, background: Color): Float {
+            val foreground = text.compositeOver(background).luminance()
+            val container = background.luminance()
+            return (maxOf(foreground, container) + 0.05f) / (minOf(foreground, container) + 0.05f)
+        }
+
+        val accents = (HOME_ACCENTS + HOME_ACCENTS_DARK).map { Color(it) }
+        assertTrue(accents.all(::supportsHomeAccentColors))
+        assertFalse(supportsHomeAccentColors(Color.White))
+        val backgrounds = accents + listOf(Color(0xFFF9F9FF), Color(0xFF111318))
+        for (from in backgrounds) {
+            for (to in backgrounds) {
+                for (step in 0..20) {
+                    val frame = lerp(from, to, step / 20f)
+                    assertTrue(ratio(readableHomeText(Color.Black, frame), frame) >= 4.5f)
+                    assertTrue(ratio(readableHomeText(ACCENT_ON_PAGE_MUTED, frame), frame) >= 4.5f)
+                    if (supportsHomeAccentColors(frame)) {
+                        val plate = frame.mixTowardsWhite(HOME_ON_ACCENT_OVERLAY)
+                        assertTrue(ratio(ACCENT_ON_PAGE_MUTED, plate) >= 4.5f)
+                    }
+                }
+            }
         }
     }
 

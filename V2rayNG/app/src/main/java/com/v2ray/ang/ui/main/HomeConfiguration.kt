@@ -201,12 +201,7 @@ private fun routingEntries(preset: RoutingType?, presetLoaded: Boolean): List<Ro
     return entries
 }
 
-/**
- * A section and its open rows as one item. The header must sit outside the animated block: a
- * `LazyListScope` cannot wrap items in a composable, so the section animation is expressed as an
- * animated size on a wrapping `Column`. Keys stay stable, so an open section keeps its rows, its
- * selection, its focus and its saved state.
- */
+/** Keep the header's layout and focus target stable while its rows resize. */
 private fun LazyListScope.animatedSection(
     key: String,
     onAccent: Boolean,
@@ -214,32 +209,23 @@ private fun LazyListScope.animatedSection(
     rows: @Composable () -> Unit,
 ) {
     item(key = key) {
-        SectionCard(onAccent = onAccent) {
-            header()
-            rows()
-        }
+        SectionCard(onAccent, header, rows)
     }
 }
 
-/**
- * The plate a section sits on: every section of the configuration area is one card.
- *
- * Only the card is tinted on the accent page. The header and the rows inside it are drawn with
- * [SectionTone.Transparent], so the section keeps one continuous tone instead of a second, slightly
- * different plate stacked on the first — the "Servers" title used to be darker than its own rows
- * for exactly that reason.
- */
 @Composable
-private fun SectionCard(onAccent: Boolean, content: @Composable () -> Unit) {
-    FrostSurface(
-        // `surface` on `background` separates a card from the page by tone, not by a border. On the
-        // accent page it takes the translucent white plate of every block below the card.
-        colors = sectionPlateColors(onAccent),
-        modifier = Modifier
-            .fillMaxWidth()
-            .animateContentSize(animationSpec = HomeMotionEnterSpec),
-    ) {
-        Column(Modifier.padding(vertical = FrostSpacing.xs)) { content() }
+private fun SectionCard(
+    onAccent: Boolean,
+    header: @Composable () -> Unit,
+    rows: @Composable () -> Unit,
+) {
+    FrostSurface(colors = sectionPlateColors(onAccent), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = FrostSpacing.xs)) {
+            header()
+            Column(Modifier.fillMaxWidth().animateContentSize(animationSpec = HomeMotionEnterSpec)) {
+                rows()
+            }
+        }
     }
 }
 
@@ -504,10 +490,11 @@ private fun RoutingSectionBlock(
     onAddOwnRules: () -> Unit,
     onAccent: Boolean,
 ) {
-    SectionCard(onAccent = onAccent) {
-        RoutingSectionHeader(preset, presetLoaded, available, sectionState, onSectionChange, onAccent)
-        RoutingSectionRows(preset, presetLoaded, available, sectionState, onAction, onAddOwnRules, onAccent)
-    }
+    SectionCard(
+        onAccent = onAccent,
+        header = { RoutingSectionHeader(preset, presetLoaded, available, sectionState, onSectionChange, onAccent) },
+        rows = { RoutingSectionRows(preset, presetLoaded, available, sectionState, onAction, onAddOwnRules, onAccent) },
+    )
 }
 
 /** Servers of a page-scrolling layout: same content, no lazy list. */
@@ -527,8 +514,9 @@ private fun ServersSectionBlock(
     isTesting: Boolean,
     onAccent: Boolean,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(FrostSpacing.cardGap)) {
-        SectionCard(onAccent = onAccent) {
+    SectionCard(
+        onAccent = onAccent,
+        header = {
             ServersSectionHeader(
                 groupId = groupId,
                 sectionState = sectionState,
@@ -539,6 +527,8 @@ private fun ServersSectionBlock(
                 onMenu = dialogs::onMenu,
                 onAccent = onAccent,
             )
+        },
+        rows = {
             ServersSectionRows(
                 rows = rows,
                 sectionState = sectionState,
@@ -550,8 +540,8 @@ private fun ServersSectionBlock(
                 onAction = onAction,
                 onAccent = onAccent,
             )
-        }
-    }
+        },
+    )
 }
 
 /**

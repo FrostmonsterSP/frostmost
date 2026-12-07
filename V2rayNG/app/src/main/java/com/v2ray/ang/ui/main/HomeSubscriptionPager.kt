@@ -1,7 +1,9 @@
 package com.v2ray.ang.ui.main
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -36,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -53,7 +56,9 @@ import com.v2ray.ang.ui.compose.FrostRadius
 import com.v2ray.ang.ui.compose.FrostSpacing
 import com.v2ray.ang.ui.compose.FrostSurface
 import com.v2ray.ang.ui.compose.FrostSurfaceColors
+import com.v2ray.ang.ui.compose.HOME_MOTION_STANDARD_MS
 import com.v2ray.ang.ui.compose.HomeMotionEmphasisColorSpec
+import com.v2ray.ang.ui.compose.HomeMotionFadeSpec
 import com.v2ray.ang.ui.compose.HomeMotionRevealSpec
 import com.v2ray.ang.ui.compose.LocalDarkTheme
 import com.v2ray.ang.ui.compose.LocalStatusColors
@@ -131,12 +136,22 @@ private fun SwipeDots(count: Int, selected: Int, onAccent: Boolean) {
     ) {
         repeat(count) { index ->
             val current = index == selected
+            val width by animateDpAsState(
+                targetValue = if (current) HOME_DOT_ACTIVE_WIDTH else HOME_DOT_SIZE,
+                animationSpec = tween(HOME_MOTION_STANDARD_MS),
+                label = "subscriptionIndicatorWidth",
+            )
+            val color by animateColorAsState(
+                targetValue = swipeDotColor(current, onAccent),
+                animationSpec = HomeMotionFadeSpec,
+                label = "subscriptionIndicatorColor",
+            )
             Box(
                 Modifier
                     .padding(horizontal = HOME_DOT_GAP / 2)
-                    .size(width = if (current) HOME_DOT_ACTIVE_WIDTH else HOME_DOT_SIZE, height = HOME_DOT_SIZE)
+                    .size(width = width, height = HOME_DOT_SIZE)
                     .clip(CircleShape)
-                    .background(swipeDotColor(current, onAccent))
+                    .background(color)
             )
         }
     }
@@ -300,20 +315,23 @@ internal fun HomeHeroCard(
     //
     // Which card is "on" is a property of the connection this card reports, not of the screen:
     // a neighbour is drawn with `connection.disconnected(...)`, so a card the user has not
-    // swiped to stays at rest even while the VPN is up. Both values are animated from the same
-    // target so the colour and the air inside the plate move as one change.
+    // swiped to stays at rest even while the VPN is up. The panel also opens partway while connecting.
     val lit = connection.isRunning
     val surface by animateColorAsState(
         targetValue = homeCardHighlight(accent, lit).container,
         animationSpec = HomeMotionEmphasisColorSpec,
         label = "heroCardLit",
     )
-    // 0 = at rest, 1 = open. It is a single value because two consumers read it: the plate's
+    // 0 = at rest, 0.5 = in progress, 1 = open. Two consumers read it: the plate's
     // elevation and the inner panel's breathing room. Animating a height instead would make the
     // card change its measured size, which moves the configuration list under a finger that has
     // just pressed the card.
     val open by animateFloatAsState(
-        targetValue = if (lit) 1f else 0f,
+        targetValue = when (status) {
+            HomeStatus.CONNECTED -> 1f
+            HomeStatus.CONNECTING, HomeStatus.SWITCHING -> 0.5f
+            HomeStatus.DISCONNECTED, HomeStatus.FAILED -> 0f
+        },
         animationSpec = HomeMotionRevealSpec,
         label = "heroCardOpen",
     )
@@ -407,6 +425,7 @@ internal fun HomeHeroCard(
             // --- the power control and the state, inside the hero ---
             StatusPanel(
                 status = status,
+                cardColor = surface,
                 onAccent = onCard,
                 muted = muted,
                 serverName = connection.serverName,
@@ -545,6 +564,7 @@ private fun SubscriptionFigureBar(
 @Composable
 private fun StatusPanel(
     status: HomeStatus,
+    cardColor: Color,
     onAccent: Color,
     muted: Color,
     serverName: String?,
@@ -556,14 +576,21 @@ private fun StatusPanel(
     openInset: Dp,
 ) {
     val roles = LocalStatusColors.current
-    val (chipContainer, chipContent) = when (status) {
+    val (chipTarget, chipContent) = when (status) {
         HomeStatus.CONNECTED -> roles.success.chip to roles.success.onChip
         HomeStatus.CONNECTING, HomeStatus.SWITCHING -> roles.warning.chip to roles.warning.onChip
         HomeStatus.FAILED -> roles.danger.chip to roles.danger.onChip
         HomeStatus.DISCONNECTED -> Color.White.copy(alpha = 0.18f) to onAccent
     }
+    val panelColor = Color.White.copy(alpha = 0.14f)
+    val chipContainer by animateColorAsState(
+        targetValue = chipTarget,
+        animationSpec = HomeMotionEmphasisColorSpec,
+        label = "connectionStatusColor",
+    )
+    val chipBackground = chipContainer.compositeOver(panelColor.compositeOver(cardColor))
     FrostSurface(
-        colors = FrostSurfaceColors(Color.White.copy(alpha = 0.14f), onAccent),
+        colors = FrostSurfaceColors(panelColor, onAccent),
         shape = FrostRadius.inner,
     ) {
         Row(
@@ -589,7 +616,7 @@ private fun StatusPanel(
                 Text(
                     stringResource(statusLabel(status)),
                     style = MaterialTheme.typography.labelLarge,
-                    color = chipContent,
+                    color = readableHomeText(chipContent, chipBackground),
                     modifier = Modifier
                         .clip(FrostRadius.chip)
                         .background(chipContainer)

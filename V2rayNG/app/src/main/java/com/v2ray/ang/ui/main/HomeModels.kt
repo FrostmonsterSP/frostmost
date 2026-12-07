@@ -1,5 +1,8 @@
 package com.v2ray.ang.ui.main
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.ui.compose.FrostSurfaceColors
@@ -146,8 +149,13 @@ internal fun subscriptionUrls(subscriptions: List<SubscriptionCache>): Map<Strin
 internal fun updateFailedDate(issue: HomeIssue.UpdateFailed): Long? = issue.lastUpdated.takeIf { it > 0L }
 
 /** Remembered server if it still exists in the group, else the group's first server, else null. */
-internal fun resolveServerForSubscription(remembered: String?, groupGuids: List<String>): String? =
-    remembered?.takeIf { it in groupGuids } ?: groupGuids.firstOrNull()
+internal fun resolveServerForSubscription(
+    remembered: String?,
+    groupGuids: List<String>,
+    current: String? = null,
+): String? = remembered?.takeIf { it in groupGuids }
+    ?: current?.takeIf { it in groupGuids }
+    ?: groupGuids.firstOrNull()
 
 /** First run only when no subscription exists and there is no server to connect to. */
 internal fun shouldShowFirstRun(cards: List<HomeCard>, serverCount: Int): Boolean =
@@ -333,6 +341,22 @@ internal fun homeAccentPage(
         content = ACCENT_ON_PAGE,
         muted = ACCENT_ON_PAGE_MUTED,
     )
+
+/** The accent plates use muted white over a translucent layer of white. */
+internal fun supportsHomeAccentColors(background: Color): Boolean =
+    hasHomeTextContrast(ACCENT_ON_PAGE_MUTED, background.mixTowardsWhite(HOME_ON_ACCENT_OVERLAY))
+
+internal fun readableHomeText(preferred: Color, background: Color): Color = when {
+    hasHomeTextContrast(preferred, background) -> preferred
+    hasHomeTextContrast(Color.Black, background) -> Color.Black
+    else -> Color.White
+}
+
+private fun hasHomeTextContrast(text: Color, background: Color): Boolean {
+    val foreground = text.compositeOver(background).luminance()
+    val container = background.luminance()
+    return (maxOf(foreground, container) + 0.05f) / (minOf(foreground, container) + 0.05f) >= 4.5f
+}
 
 /**
  * Whether the hero card's power target can start a connection now. A start from "off" is already in
