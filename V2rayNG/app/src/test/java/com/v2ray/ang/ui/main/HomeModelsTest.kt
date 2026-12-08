@@ -104,7 +104,7 @@ class HomeModelsTest {
         assertEquals("a", resolveServerForSubscription("gone", listOf("a", "b")))
         assertEquals("a", resolveServerForSubscription(null, listOf("a", "b")))
         assertNull(resolveServerForSubscription("gone", emptyList(), current = "b"))
-        assertEquals("b", resolveServerForSubscription(null, listOf("a", "b"), current = "b"))
+        assertEquals("a", resolveServerForSubscription(null, listOf("a", "b"), current = "b"))
         assertEquals("b", resolveServerForSubscription("gone", listOf("a", "b"), current = "b"))
         assertEquals("b", resolveServerForSubscription("b", listOf("a", "b"), current = "a"))
         assertEquals("b", resolveServerForSubscription(null, listOf("b", "a"), current = "gone"))

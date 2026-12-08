@@ -6,15 +6,16 @@ internal object ProfileReplacement {
 
     /**
      * Finds the profile that should become selected after publishing a replacement batch.
-     * The first profile becomes selected when the store has no current selection.
+     * The first displayed profile becomes selected when the store has no current selection.
      */
     fun findSelectedReplacement(
         profiles: Map<String, ProfileItem>,
         currentSelection: String?,
         selectedProfile: ProfileItem?,
+        firstDisplayedGuid: String,
     ): String? {
         if (profiles.isEmpty()) return null
-        if (currentSelection.isNullOrBlank()) return profiles.keys.first()
+        if (currentSelection.isNullOrBlank()) return firstDisplayedGuid
         if (selectedProfile == null) return null
 
         if (selectedProfile.remarks.isNotBlank()) {
@@ -45,7 +46,7 @@ internal object ProfileReplacement {
             isSameText(candidate.server, selectedProfile.server)
         }?.key?.let { return it }
 
-        return profiles.keys.firstOrNull()
+        return firstDisplayedGuid
     }
 
     /**

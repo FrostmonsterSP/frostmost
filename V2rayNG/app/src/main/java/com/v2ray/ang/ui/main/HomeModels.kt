@@ -148,13 +148,13 @@ internal fun subscriptionUrls(subscriptions: List<SubscriptionCache>): Map<Strin
 /** Last successful update for the "not updated" strip; null when unknown (-1 on "update all"), so no bogus date is shown. */
 internal fun updateFailedDate(issue: HomeIssue.UpdateFailed): Long? = issue.lastUpdated.takeIf { it > 0L }
 
-/** Remembered server if it still exists in the group, else the group's first server, else null. */
+/** A remembered choice can follow a replacement GUID after a refresh. Unremembered groups follow display order. */
 internal fun resolveServerForSubscription(
     remembered: String?,
     groupGuids: List<String>,
     current: String? = null,
 ): String? = remembered?.takeIf { it in groupGuids }
-    ?: current?.takeIf { it in groupGuids }
+    ?: current?.takeIf { remembered != null && it in groupGuids }
     ?: groupGuids.firstOrNull()
 
 /** First run only when no subscription exists and there is no server to connect to. */

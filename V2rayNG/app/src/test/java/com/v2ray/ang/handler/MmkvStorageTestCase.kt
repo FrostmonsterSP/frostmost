@@ -4,6 +4,8 @@ import android.util.Log
 import com.tencent.mmkv.MMKV
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
+import org.mockito.MockMakers
+import org.mockito.Mockito
 import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
@@ -19,16 +21,19 @@ import org.mockito.kotlin.whenever
  * stubbing of the same instances, so the order tests run in no longer matters.
  */
 abstract class MmkvStorageTestCase {
-    /** The index and subscription-record stores, cleared before every test. */
+    /** The index, subscription and profile stores, cleared before every test. */
     protected val mainValues = mutableMapOf<String, String>()
     protected val subValues = mutableMapOf<String, String>()
+    private val profileValues = mutableMapOf<String, String>()
 
     @BeforeEach
     fun prepareStorage() {
         mainValues.clear()
         subValues.clear()
+        profileValues.clear()
         stub(main, mainValues)
         stub(subs, subValues)
+        stub(profiles, profileValues)
     }
 
     private fun stub(storage: MMKV, values: MutableMap<String, String>) {
@@ -50,13 +55,20 @@ abstract class MmkvStorageTestCase {
                 it.`when`<MMKV> { MMKV.mmkvWithID("MAIN", MMKV.MULTI_PROCESS_MODE) }.thenReturn(main)
                 it.`when`<MMKV> { MMKV.mmkvWithID("SUB", MMKV.MULTI_PROCESS_MODE) }.thenReturn(subs)
                 it.`when`<MMKV> { MMKV.mmkvWithID("SETTING", MMKV.MULTI_PROCESS_MODE) }.thenReturn(settings)
+                it.`when`<MMKV> { MMKV.mmkvWithID("PROFILE_FULL_CONFIG", MMKV.MULTI_PROCESS_MODE) }.thenReturn(profiles)
                 MmkvManager.decodeSubscriptions()
                 MmkvManager.decodeSettingsString("test-initialize")
+                MmkvManager.decodeServerConfig("test-initialize")
             }
         }
 
-        internal val main: MMKV = mock()
+        // The subclass can override the native lock and unlock methods used to publish the index.
+        internal val main: MMKV = Mockito.mock(
+            MMKV::class.java,
+            Mockito.withSettings().mockMaker(MockMakers.SUBCLASS),
+        )
         internal val subs: MMKV = mock()
         internal val settings: MMKV = mock()
+        private val profiles: MMKV = mock()
     }
 }

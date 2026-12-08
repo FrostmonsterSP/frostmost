@@ -328,12 +328,6 @@ object MmkvManager {
             } else {
                 null
             }
-            val replacementSelection = ProfileReplacement.findSelectedReplacement(
-                profiles = profiles,
-                currentSelection = previousSelection,
-                selectedProfile = selectedProfile,
-            )
-
             profiles.forEach { (guid, profile) ->
                 requireStorageWrite(
                     profileFullStorage.encode(guid, JsonUtil.toJson(profile)),
@@ -360,6 +354,12 @@ object MmkvManager {
                     serverList.add(0, guid)
                 }
             }
+            val replacementSelection = ProfileReplacement.findSelectedReplacement(
+                profiles = profiles,
+                currentSelection = previousSelection,
+                selectedProfile = selectedProfile,
+                firstDisplayedGuid = serverList.first(),
+            )
             requireStorageWrite(
                 persistServerList(serverList, subscriptionId),
                 "Failed to publish profile index",

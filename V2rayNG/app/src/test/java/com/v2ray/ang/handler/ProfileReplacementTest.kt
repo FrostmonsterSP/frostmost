@@ -18,6 +18,7 @@ class ProfileReplacementTest {
         val result = ProfileReplacement.findSelectedReplacement(
             profiles = profiles,
             currentSelection = "old",
+            firstDisplayedGuid = profiles.keys.last(),
             selectedProfile = profile(
                 remarks = " selected ",
                 server = "HOST",
@@ -39,6 +40,7 @@ class ProfileReplacementTest {
         val result = ProfileReplacement.findSelectedReplacement(
             profiles = profiles,
             currentSelection = "old",
+            firstDisplayedGuid = profiles.keys.last(),
             selectedProfile = profile(remarks = "selected", server = "host"),
         )
 
@@ -55,6 +57,7 @@ class ProfileReplacementTest {
         val result = ProfileReplacement.findSelectedReplacement(
             profiles = profiles,
             currentSelection = "old",
+            firstDisplayedGuid = profiles.keys.last(),
             selectedProfile = profile(server = "HOST", port = "443", password = "secret"),
         )
 
@@ -62,7 +65,7 @@ class ProfileReplacementTest {
     }
 
     @Test
-    fun `falls back to the first replacement profile`() {
+    fun `falls back to the first displayed replacement profile`() {
         val profiles = linkedMapOf(
             "first" to profile(server = "first"),
             "second" to profile(server = "second"),
@@ -71,24 +74,26 @@ class ProfileReplacementTest {
         val result = ProfileReplacement.findSelectedReplacement(
             profiles = profiles,
             currentSelection = "old",
+            firstDisplayedGuid = profiles.keys.last(),
             selectedProfile = profile(server = "unmatched"),
         )
 
-        assertEquals("first", result)
+        assertEquals("second", result)
     }
 
     @Test
-    fun `selects the first profile when there is no current selection`() {
+    fun `selects the first displayed profile when there is no current selection`() {
         val result = ProfileReplacement.findSelectedReplacement(
             profiles = linkedMapOf(
                 "first" to profile(server = "first"),
                 "second" to profile(server = "second"),
             ),
             currentSelection = null,
+            firstDisplayedGuid = "second",
             selectedProfile = null,
         )
 
-        assertEquals("first", result)
+        assertEquals("second", result)
     }
 
     @Test
@@ -96,6 +101,7 @@ class ProfileReplacementTest {
         val result = ProfileReplacement.findSelectedReplacement(
             profiles = mapOf("candidate" to profile(server = "host")),
             currentSelection = "other-group",
+            firstDisplayedGuid = "candidate",
             selectedProfile = null,
         )
 
