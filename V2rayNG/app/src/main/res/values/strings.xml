@@ -441,6 +441,11 @@
     <string name="update_already_latest_version">Already on the latest version</string>
     <string name="update_new_version_found">New version found: %s</string>
     <string name="update_now">Update now</string>
+    <string name="update_downloading">Downloading update…</string>
+    <string name="update_install">Install</string>
+    <string name="update_install_permission_required">Allow FrostMost to install apps, then try again.</string>
+    <string name="update_prepare_failed">Could not download or verify the update. Try again.</string>
+    <string name="update_installer_unavailable">Android could not open the update installer.</string>
     <string name="update_check_pre_release">Check pre-release versions</string>
     <string name="update_checking_for_update">Checking for update…</string>
 

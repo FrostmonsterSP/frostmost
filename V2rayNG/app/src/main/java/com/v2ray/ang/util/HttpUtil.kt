@@ -279,10 +279,14 @@ object HttpUtil {
 
     fun downloadToFile(
         request: UrlContentRequest,
-        targetFile: File
+        targetFile: File,
+        httpsOnly: Boolean = false,
+        checkActive: (() -> Unit)? = null,
     ): Boolean {
         val url = request.url ?: return false
-        val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = true)
+        if (httpsOnly && !url.startsWith("https://", ignoreCase = true)) return false
+        val baseClient = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = true)
+        val client = if (httpsOnly) baseClient.newBuilder().followSslRedirects(false).build() else baseClient
         val requestBuilder = Request.Builder()
             .url(url)
             .get()
@@ -292,19 +296,27 @@ object HttpUtil {
         }
 
         return try {
+            checkActive?.invoke()
             client.newCall(requestBuilder.build()).execute().use { response ->
                 if (!response.isSuccessful) {
                     LogUtil.w(AppConfig.TAG, "Failed to download file, code=${response.code}, url=$url")
                     return false
                 }
-                val body = response.body ?: return false
-                body.byteStream().use { input ->
+                response.body.byteStream().use { input ->
                     targetFile.outputStream().use { output ->
-                        input.copyTo(output)
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        while (true) {
+                            checkActive?.invoke()
+                            val count = input.read(buffer)
+                            if (count == -1) break
+                            output.write(buffer, 0, count)
+                        }
                     }
                 }
                 true
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to download file: $url", e)
             false

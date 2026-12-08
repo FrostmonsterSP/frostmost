@@ -1,6 +1,12 @@
 package com.v2ray.ang.ui.checkupdate
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,20 +17,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.R
-import com.v2ray.ang.core.CoreNativeManager
 import com.v2ray.ang.ui.base.BaseComponentActivity
 import com.v2ray.ang.ui.compose.AppTopBar
 import com.v2ray.ang.ui.compose.FrostCardGroup
@@ -39,16 +48,46 @@ import com.v2ray.ang.ui.compose.frostCardColors
 import com.v2ray.ang.ui.compose.frostPageColors
 import com.v2ray.ang.ui.compose.muted
 import com.v2ray.ang.ui.compose.verticalScrollbar
-import com.v2ray.ang.util.Utils
+import com.v2ray.ang.util.LogUtil
+import kotlinx.coroutines.launch
 
 class CheckUpdateActivity : BaseComponentActivity() {
 
     private val viewModel: CheckUpdateViewModel by viewModels()
 
+    private val installSourceSettings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        viewModel.installUpdate(returnedFromSettings = true)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) {
-            viewModel.checkForUpdates()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.installRequest.collect(::openInstallRequest)
+            }
+        }
+    }
+
+    private fun openInstallRequest(request: InstallRequest) {
+        try {
+            when (request) {
+                InstallRequest.AllowSource -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    installSourceSettings.launch(
+                        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", packageName, null))
+                    )
+                }
+                is InstallRequest.OpenInstaller -> startActivity(
+                    Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(request.uri, "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                )
+            }
+        } catch (e: ActivityNotFoundException) {
+            LogUtil.e(AppConfig.TAG, "System update installer unavailable", e)
+            viewModel.toastError(R.string.update_installer_unavailable)
+        } catch (e: SecurityException) {
+            LogUtil.e(AppConfig.TAG, "System update installer blocked", e)
+            viewModel.toastError(R.string.update_installer_unavailable)
         }
     }
 
@@ -63,15 +102,16 @@ fun CheckUpdateScreen(
     viewModel: CheckUpdateViewModel,
     onBackClick: () -> Unit
 ) {
-    val context = LocalContext.current
-
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val checkPreRelease by viewModel.checkPreRelease.collectAsStateWithLifecycle()
     val showUpdateDialog by viewModel.showUpdateDialog.collectAsStateWithLifecycle()
     val updateResult by viewModel.updateResult.collectAsStateWithLifecycle()
 
-    val libVersion = CoreNativeManager.getLibVersion()
-    val versionText = "v${BuildConfig.VERSION_NAME} ($libVersion)"
+    val isDownloading by viewModel.isDownloading.collectAsStateWithLifecycle()
+    val readyToInstall by viewModel.readyToInstall.collectAsStateWithLifecycle()
+    val libVersion by viewModel.coreVersion.collectAsStateWithLifecycle()
+
+    val versionText = libVersion?.let { "v${BuildConfig.VERSION_NAME} ($it)" } ?: "v${BuildConfig.VERSION_NAME}"
 
     // The check-update screen had no surface of its own: it drew its rows straight onto the window
     // background, which is why it looked like settings without settings' page tone.
@@ -82,7 +122,7 @@ fun CheckUpdateScreen(
             AppTopBar(
                 title = stringResource(R.string.update_check_for_update),
                 onBackClick = onBackClick,
-                isLoading = isLoading
+                isLoading = isLoading || isDownloading
             )
         }
     ) { innerPadding ->
@@ -128,25 +168,31 @@ fun CheckUpdateScreen(
                 )
             },
             text = {
-                val scrollState = rememberScrollState()
-                Text(
-                    text = result.releaseNotes.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = card.muted(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(scrollState)
-                        .verticalScrollbar(scrollState)
-                )
+                if (isDownloading) {
+                    Column(verticalArrangement = Arrangement.spacedBy(FrostSpacing.m)) {
+                        CircularProgressIndicator()
+                        Text(stringResource(R.string.update_downloading))
+                    }
+                } else {
+                    val scrollState = rememberScrollState()
+                    Text(
+                        text = result.releaseNotes.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = card.muted(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(scrollState)
+                            .verticalScrollbar(scrollState)
+                    )
+                }
             },
             confirmButton = {
-                FrostTextButton(
-                    label = stringResource(R.string.update_now),
-                    onClick = {
-                        viewModel.dismissUpdateDialog()
-                        result.downloadUrl?.let { Utils.openUri(context, it) }
-                    }
-                )
+                if (!isDownloading) {
+                    FrostTextButton(
+                        label = stringResource(if (readyToInstall) R.string.update_install else R.string.update_now),
+                        onClick = { viewModel.installUpdate() },
+                    )
+                }
             },
             dismissButton = {
                 FrostTextButton(

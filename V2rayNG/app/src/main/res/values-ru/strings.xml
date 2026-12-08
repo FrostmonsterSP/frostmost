@@ -445,6 +445,11 @@
     <string name="update_already_latest_version">Установлена последняя версия</string>
     <string name="update_new_version_found">Найдена новая версия: %s</string>
     <string name="update_now">Обновить</string>
+    <string name="update_downloading">Загрузка обновления…</string>
+    <string name="update_install">Установить</string>
+    <string name="update_install_permission_required">Разрешите FrostMost устанавливать приложения и повторите попытку.</string>
+    <string name="update_prepare_failed">Не удалось скачать или проверить обновление. Повторите попытку.</string>
+    <string name="update_installer_unavailable">Android не смог открыть установщик обновления.</string>
     <string name="update_check_pre_release">Проверять предварительные версии</string>
     <string name="update_checking_for_update">Проверка обновления…</string>
 
