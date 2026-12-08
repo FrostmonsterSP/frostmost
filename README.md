@@ -1,5 +1,11 @@
 # FrostMost
 
+Work is underway on a standalone FrostMost Android client with direct integration of networking
+libraries and feature parity with the current app. [Design draft](docs/superpowers/specs/2026-12-08-standalone-frostmost-design.md)
+
+Готовим самостоятельный Android-клиент FrostMost с прямым подключением сетевых библиотек и сохранением
+текущих возможностей. [Черновик спеки](docs/superpowers/specs/2026-12-08-standalone-frostmost-design.md)
+
 **FrostMost is a graphical-only fork of [v2rayNG](https://github.com/2dust/v2rayNG).**
 Only the user interface, typography, icons and branding differ. The V2Ray/Xray core, the networking
 engine, the protocol and routing code, subscription handling, and the import/export formats are

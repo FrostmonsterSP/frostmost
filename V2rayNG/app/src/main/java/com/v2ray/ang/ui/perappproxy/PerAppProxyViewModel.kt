@@ -8,6 +8,8 @@ import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.handler.SplitAppList
+import com.v2ray.ang.handler.SubscriptionUpdater
 import com.v2ray.ang.ui.AppSelection
 import com.v2ray.ang.ui.base.BaseViewModel
 import com.v2ray.ang.util.AppManagerUtil
@@ -45,6 +47,12 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
         MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS, false)
     )
     val bypassApps: StateFlow<Boolean> = _bypassApps.asStateFlow()
+
+    private val _subscriptionUrl = MutableStateFlow(MmkvManager.decodeSettingsString(AppConfig.PREF_SPLIT_APP_LIST_URL).orEmpty())
+    val subscriptionUrl: StateFlow<String> = _subscriptionUrl.asStateFlow()
+
+    private val _subscriptionError = MutableStateFlow(false)
+    val subscriptionError: StateFlow<Boolean> = _subscriptionError.asStateFlow()
 
     // Cached full list for filtering
     private var appsAll: List<AppInfo>? = null
@@ -86,6 +94,45 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
         if (_bypassApps.value != enabled) {
             _bypassApps.value = enabled
             MmkvManager.encodeSettings(AppConfig.PREF_BYPASS_APPS, enabled)
+        }
+    }
+
+    fun setSubscriptionUrl(url: String) {
+        _subscriptionUrl.value = url
+        _subscriptionError.value = false
+    }
+
+    fun updateSplitSubscription() {
+        val url = _subscriptionUrl.value.trim()
+        if (!url.startsWith("https://")) {
+            _subscriptionError.value = true
+            return
+        }
+        launchLoading {
+            try {
+                withContext(Dispatchers.IO) {
+                    check(MmkvManager.encodeSettings(AppConfig.PREF_SPLIT_APP_LIST_URL, url))
+                    SubscriptionUpdater.sync(getApplication())
+                }
+                val content = withContext(Dispatchers.IO) {
+                    HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = 15000))
+                }
+                val packages = content?.let(SplitAppList::parse)
+                if (packages == null || !withContext(Dispatchers.IO) { MmkvManager.applySplitBypassApps(packages) }) {
+                    _subscriptionError.value = true
+                    return@launchLoading
+                }
+                _blacklist.value = packages
+                _bypassApps.value = true
+                _perAppProxyEnabled.value = true
+                _subscriptionError.value = false
+                SettingsChangeManager.makeRestartService()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to update split bypass subscription", e)
+                _subscriptionError.value = true
+            }
         }
     }
 

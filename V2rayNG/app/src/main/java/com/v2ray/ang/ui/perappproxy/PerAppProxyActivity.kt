@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,6 +27,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +60,7 @@ import com.v2ray.ang.ui.compose.AppDropdownMenuItems
 import com.v2ray.ang.ui.compose.AppTopBar
 import com.v2ray.ang.ui.compose.ConfirmDialog
 import com.v2ray.ang.ui.compose.FrostRadius
+import com.v2ray.ang.ui.compose.FrostTextButton
 import com.v2ray.ang.ui.compose.FrostScreenPadding
 import com.v2ray.ang.ui.compose.FrostSpacing
 import com.v2ray.ang.ui.compose.FrostSurface
@@ -96,6 +100,8 @@ class PerAppProxyActivity : BaseComponentActivity() {
         val blacklist by viewModel.blacklist.collectAsStateWithLifecycle()
         val perAppProxyEnabled by viewModel.perAppProxyEnabled.collectAsStateWithLifecycle()
         val bypassApps by viewModel.bypassApps.collectAsStateWithLifecycle()
+        val subscriptionUrl by viewModel.subscriptionUrl.collectAsStateWithLifecycle()
+        val subscriptionError by viewModel.subscriptionError.collectAsStateWithLifecycle()
         val context = LocalContext.current
 
         PerAppProxyScreen(
@@ -104,6 +110,10 @@ class PerAppProxyActivity : BaseComponentActivity() {
             blacklist = blacklist,
             perAppProxyEnabled = perAppProxyEnabled,
             bypassApps = bypassApps,
+            subscriptionUrl = subscriptionUrl,
+            subscriptionError = subscriptionError,
+            onSubscriptionUrlChange = viewModel::setSubscriptionUrl,
+            onUpdateSubscription = viewModel::updateSplitSubscription,
             onBackClick = { finish() },
             onPerAppProxyChanged = { viewModel.setPerAppProxyEnabled(it) },
             onBypassAppsChanged = { viewModel.setBypassAppsEnabled(it) },
@@ -132,6 +142,10 @@ fun PerAppProxyScreen(
     blacklist: Set<String>,
     perAppProxyEnabled: Boolean,
     bypassApps: Boolean,
+    subscriptionUrl: String,
+    subscriptionError: Boolean,
+    onSubscriptionUrlChange: (String) -> Unit,
+    onUpdateSubscription: () -> Unit,
     onBackClick: () -> Unit,
     onPerAppProxyChanged: (Boolean) -> Unit,
     onBypassAppsChanged: (Boolean) -> Unit,
@@ -218,6 +232,8 @@ fun PerAppProxyScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .imePadding()
                 .verticalScrollbar(listState),
             contentPadding = NavigationBarsBottomPadding(),
         ) {
@@ -238,6 +254,23 @@ fun PerAppProxyScreen(
                         SettingsDivider()
                         PerAppInfoRow(onClick = onInfoClick)
                     }
+                }
+            }
+            item(key = "subscription") {
+                Column(Modifier.padding(FrostScreenPadding)) {
+                    OutlinedTextField(
+                        value = subscriptionUrl,
+                        onValueChange = onSubscriptionUrlChange,
+                        label = { Text(stringResource(R.string.split_subscription_url)) },
+                        isError = subscriptionError,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (subscriptionError) Text(stringResource(R.string.split_subscription_error))
+                    FrostTextButton(
+                        label = stringResource(R.string.split_subscription_update),
+                        onClick = onUpdateSubscription,
+                    )
                 }
             }
             itemsIndexed(items = apps, key = { _, app -> app.packageName }) { index, app ->

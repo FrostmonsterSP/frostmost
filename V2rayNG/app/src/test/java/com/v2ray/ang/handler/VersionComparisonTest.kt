@@ -60,6 +60,12 @@ class VersionComparisonTest {
     }
 
     @Test
+    fun commitMetadataDoesNotChangeReleaseOrdering() {
+        assertEquals(0, newer("0.9.9rc+1a2b3c4d", "0.9.9rc"))
+        assertTrue(newer("1.0.0", "0.9.9rc+1a2b3c4d") > 0)
+    }
+
+    @Test
     fun theSuffixIsParsedOutOfTheNumericPart() {
         val parsed = UpdateCheckerManager.parseVersion("v0.9.0rc1")
         assertEquals(listOf(0, 9, 0), parsed.numbers)

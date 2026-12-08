@@ -177,6 +177,16 @@ object MmkvManager {
     }
 
     /**
+     * Reads the selected GUID and its payload while holding the same MMKV lock used by profile
+     * index updates. A null payload means the stored selection could not be loaded.
+     */
+    internal fun readSelectedProfile(): Pair<String, ProfileItem?>? = withProfileIndexLock {
+        val guid = getSelectServer()
+        if (guid.isNullOrBlank()) return@withProfileIndexLock null
+        guid to decodeServerConfig(guid)
+    }
+
+    /**
      * Sets the selected server GUID.
      *
      * @param guid The server GUID.
@@ -874,6 +884,33 @@ object MmkvManager {
      */
     fun encodeSettings(key: String, value: MutableSet<String>): Boolean {
         return settingsStorage.encode(key, value)
+    }
+
+    /** Applies a downloaded bypass list together with its mode, restoring prior values on failure. */
+    fun applySplitBypassApps(packageNames: Set<String>): Boolean {
+        synchronized(settingsStorage) {
+            settingsStorage.lock()
+            val previous = settingsStorage.decodeStringSet(com.v2ray.ang.AppConfig.PREF_PER_APP_PROXY_SET)?.toMutableSet()
+            val enabled = settingsStorage.decodeBool(com.v2ray.ang.AppConfig.PREF_PER_APP_PROXY)
+            val bypass = settingsStorage.decodeBool(com.v2ray.ang.AppConfig.PREF_BYPASS_APPS)
+            try {
+                if (!settingsStorage.encode(com.v2ray.ang.AppConfig.PREF_PER_APP_PROXY_SET, packageNames.toMutableSet()) ||
+                    !settingsStorage.encode(com.v2ray.ang.AppConfig.PREF_BYPASS_APPS, true) ||
+                    !settingsStorage.encode(com.v2ray.ang.AppConfig.PREF_PER_APP_PROXY, true)) {
+                    error("Failed to save split bypass settings")
+                }
+                return true
+            } catch (e: Exception) {
+                if (previous == null) settingsStorage.removeValueForKey(com.v2ray.ang.AppConfig.PREF_PER_APP_PROXY_SET)
+                else settingsStorage.encode(com.v2ray.ang.AppConfig.PREF_PER_APP_PROXY_SET, previous)
+                settingsStorage.encode(com.v2ray.ang.AppConfig.PREF_BYPASS_APPS, bypass)
+                settingsStorage.encode(com.v2ray.ang.AppConfig.PREF_PER_APP_PROXY, enabled)
+                com.v2ray.ang.util.LogUtil.e(com.v2ray.ang.AppConfig.TAG, "Failed to apply split bypass list", e)
+                return false
+            } finally {
+                settingsStorage.unlock()
+            }
+        }
     }
 
     /**

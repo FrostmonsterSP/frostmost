@@ -12,6 +12,7 @@ import android.os.ParcelFileDescriptor
 import android.system.OsConstants
 import androidx.core.content.ContextCompat
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.R
 import com.v2ray.ang.contracts.IDialerService
 import com.v2ray.ang.contracts.ServiceControl
 import com.v2ray.ang.dto.ConnectionTestResult
@@ -20,8 +21,8 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.BrowserDialerMode
 import com.v2ray.ang.extension.delay
 import com.v2ray.ang.extension.isNotNullEmpty
-import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NotificationManager
+import com.v2ray.ang.handler.SelectedProfileResolver
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.helper.MessageHelper
@@ -100,20 +101,54 @@ object CoreServiceManager {
             return false
         }
 
+        var selected: SelectedProfileResolver.Result.Found? = null
         try {
-            doStartCoreLoop(service, vpnInterface)
+            val profile = resolveLaunchProfile(service, "start") ?: run {
+                NotificationManager.cancelNotification()
+                return false
+            }
+            selected = profile
+            doStartCoreLoop(service, vpnInterface, profile)
             return true
         } catch (e: Exception) {
-            val message = e.message?.takeUnless { it.isBlank() } ?: e.javaClass.simpleName
-            LogUtil.e(AppConfig.TAG, "StartCore-Manager: $message", e)
-            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, message)
+            reportLaunchFailure(service, "start", selected?.guid, e)
             NotificationManager.cancelNotification()
             return false
         }
     }
 
+    private fun resolveLaunchProfile(service: Service, phase: String): SelectedProfileResolver.Result.Found? {
+        return when (val selection = SelectedProfileResolver.resolve()) {
+            is SelectedProfileResolver.Result.Found -> selection
+            SelectedProfileResolver.Result.MissingSelection -> {
+                LogUtil.e(AppConfig.TAG, "${service.javaClass.simpleName}: $phase failed to resolve profile without a selection")
+                MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, service.getString(R.string.app_tile_first_use))
+                null
+            }
+            is SelectedProfileResolver.Result.MissingProfile -> {
+                LogUtil.e(AppConfig.TAG, "${service.javaClass.simpleName}: $phase failed to load profile ${selection.guid}")
+                MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, service.getString(R.string.toast_config_file_invalid))
+                null
+            }
+        }
+    }
+
+    private fun reportLaunchFailure(service: Service, phase: String, guid: String?, exception: Exception) {
+        // Parser and native failures can include configuration data in exception messages.
+        val safeException = IllegalStateException(exception.javaClass.name).apply {
+            stackTrace = exception.stackTrace
+        }
+        val profile = guid?.let { " for profile $it" }.orEmpty()
+        LogUtil.e(AppConfig.TAG, "${service.javaClass.simpleName}: $phase failed to launch core$profile", safeException)
+        MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, "")
+    }
+
     @Throws(Exception::class)
-    private fun doStartCoreLoop(service: Service, vpnInterface: ParcelFileDescriptor?) {
+    private fun doStartCoreLoop(
+        service: Service,
+        vpnInterface: ParcelFileDescriptor?,
+        selection: SelectedProfileResolver.Result.Found,
+    ) {
         val mFilter = IntentFilter(AppConfig.BROADCAST_ACTION_SERVICE)
         mFilter.addAction(Intent.ACTION_SCREEN_ON)
         mFilter.addAction(Intent.ACTION_SCREEN_OFF)
@@ -121,21 +156,21 @@ object CoreServiceManager {
         ContextCompat.registerReceiver(service, mMsgReceive, mFilter, Utils.receiverFlags())
 
         currentVpnInterface = vpnInterface
-        launchCore(service, vpnInterface)
+        launchCore(service, vpnInterface, selection)
         startNetworkMonitor(service)
     }
 
     @Throws(Exception::class)
-    private fun launchCore(service: Service, vpnInterface: ParcelFileDescriptor?, isReload: Boolean = false) {
-        val guid = MmkvManager.getSelectServer() ?: error("No server selected")
-        val config = MmkvManager.decodeServerConfig(guid) ?: error("Failed to decode server config")
-
-        LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop for ${config.remarks}")
-        val result = CoreConfigManager.getV2rayConfig(service, guid)
-        LogUtil.d(AppConfig.TAG, result.content)
-        if (!result.status) {
-            error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
-        }
+    private fun launchCore(
+        service: Service,
+        vpnInterface: ParcelFileDescriptor?,
+        selection: SelectedProfileResolver.Result.Found,
+        isReload: Boolean = false,
+    ) {
+        val (guid, config) = selection
+        LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop for profile $guid")
+        val result = CoreConfigManager.getV2rayConfig(service, guid, config)
+        check(result.status) { "Failed to build core configuration" }
 
         currentConfig = config
         var tunFd = vpnInterface?.fd ?: 0
@@ -257,6 +292,7 @@ object CoreServiceManager {
         val service = getService() ?: return false
         if (!isRunning()) return false
 
+        var selected: SelectedProfileResolver.Result.Found? = null
         return try {
             val tunFd = currentVpnInterface
 
@@ -265,14 +301,14 @@ object CoreServiceManager {
             LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload start...")
 
             coreController.stopLoop()
-            launchCore(service, tunFd, isReload = true)
+            val profile = resolveLaunchProfile(service, "reload") ?: return false
+            selected = profile
+            launchCore(service, tunFd, profile, isReload = true)
 
             LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload finished")
             true
         } catch (e: Exception) {
-            val message = e.message?.takeUnless { it.isBlank() } ?: e.javaClass.simpleName
-            LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to reload core: $message", e)
-            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, message)
+            reportLaunchFailure(service, "reload", selected?.guid, e)
             false
         } finally {
             isReloading = false

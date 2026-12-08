@@ -262,14 +262,14 @@ private fun MoreSheetContent(
             .padding(bottom = FrostSpacing.l),
         verticalArrangement = Arrangement.spacedBy(FrostSpacing.xxs),
     ) {
-        SheetTitle(R.string.home_more)
+        SheetTitle(R.string.home_menu)
         SheetRow(stringResource(R.string.home_update_all)) {
             onAction(MainAction.UpdateGroupSubscription(ALL_SUBSCRIPTIONS_ID))
         }
         HOME_MORE_ITEMS.forEach { destination ->
             SheetRow(stringResource(destination.labelRes), destination.iconRes) { onNavigate(destination) }
         }
-        // The Add ways sit under "More" now that the configuration lives on the home screen itself.
+        // Other import paths remain available from the system menu.
         SheetRow(stringResource(R.string.home_add_other)) { showOther = !showOther }
         if (showOther) {
             ImportMenuAction.entries.forEach { item ->

@@ -30,7 +30,11 @@ object CoreConfigContextBuilder {
      */
     fun build(context: Context, guid: String): CoreConfigContext? {
         val config = MmkvManager.decodeServerConfig(guid) ?: return null
+        return build(context, guid, config)
+    }
 
+    /** Use the resolved main profile. Related profiles are still read while resolving routes. */
+    internal fun build(context: Context, guid: String, config: ProfileItem): CoreConfigContext? {
         // CUSTOM: return immediately — CoreConfigManager handles this path on its own.
         if (config.configType == EConfigType.CUSTOM) {
             return CoreConfigContext(context = context, guid = guid, isCustom = true)
@@ -38,7 +42,7 @@ object CoreConfigContextBuilder {
 
         // Step 1: Resolve the main outbound (always tag = TAG_PROXY).
         val primaryResolvedOutbound = resolveOutbound(AppConfig.TAG_PROXY, config) ?: run {
-            LogUtil.e(AppConfig.TAG, "Failed to resolve main outbound for '${config.remarks}'")
+            LogUtil.e(AppConfig.TAG, "Failed to resolve main outbound for profile $guid")
             return null
         }
 

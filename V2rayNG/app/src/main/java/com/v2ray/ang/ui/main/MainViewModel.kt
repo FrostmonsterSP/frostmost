@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.GroupMapItem
@@ -131,6 +132,7 @@ class MainViewModel(
     @Volatile
     private var switchServerJob: Job? = null
     private var routingPresetJob: Job? = null
+    private var appBypassJob: Job? = null
 
     // ---------- Service events ----------
     init {
@@ -408,8 +410,16 @@ class MainViewModel(
         _uiState.update {
             it.copy(
                 confirmRemove = dataSource.getConfirmRemove(),
-                doubleColumnDisplay = dataSource.getDoubleColumnDisplay()
+                doubleColumnDisplay = dataSource.getDoubleColumnDisplay(),
             )
+        }
+        appBypassJob?.cancel()
+        appBypassJob = viewModelScope.launch {
+            val enabled = withContext(Dispatchers.IO) {
+                MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY) &&
+                    MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS)
+            }
+            _uiState.update { it.copy(appBypassEnabled = enabled) }
         }
         refreshRoutingPreset()
     }

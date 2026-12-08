@@ -5,6 +5,11 @@ plugins {
     id("com.jaredsburrows.license")
 }
 
+val commitSha = providers.exec {
+    workingDir(rootProject.projectDir.parentFile)
+    commandLine("git", "rev-parse", "--short=8", "HEAD")
+}.standardOutput.asText.get().trim()
+
 android {
     namespace = "com.v2ray.ang"
     compileSdk = 37
@@ -13,8 +18,8 @@ android {
         applicationId = property("fork.applicationId") as String
         minSdk = 24
         targetSdk = 37
-        versionCode = 757
-        versionName = "0.9.2"
+        versionCode = 758
+        versionName = "0.9.9rc+$commitSha"
 
         buildConfigField("String", "FORK_APPLICATION_ID", "\"${property("fork.applicationId")}\"")
         buildConfigField("String", "LINK_SCHEME", "\"${property("fork.linkScheme")}\"")

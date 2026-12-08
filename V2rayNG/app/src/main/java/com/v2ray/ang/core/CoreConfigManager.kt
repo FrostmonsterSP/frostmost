@@ -31,20 +31,31 @@ object CoreConfigManager {
     /**
      * Build the runtime configuration for normal startup.
      */
-    fun getV2rayConfig(context: Context, guid: String): ConfigResult {
+    fun getV2rayConfig(context: Context, guid: String): ConfigResult = getV2rayConfig(context, guid, null)
+
+    /** Use the resolved profile when starting a service. Custom JSON is still read separately by GUID. */
+    internal fun getV2rayConfig(context: Context, guid: String, profile: ProfileItem?): ConfigResult {
         try {
-            val configContext = CoreConfigContextBuilder.build(context, guid)
-                ?: return ConfigResult(
+            val configContext = if (profile == null) {
+                CoreConfigContextBuilder.build(context, guid)
+            } else {
+                CoreConfigContextBuilder.build(context, guid, profile)
+            }
+            if (configContext == null) {
+                return ConfigResult(
                     status = false,
                     guid = guid,
                     errorMessage = "Failed to build config context"
                 )
+            }
             if (configContext.isCustom) {
                 return buildV2rayCustomConfig(configContext)
             }
             return toConfigResult(configContext, buildUnifiedConfig(configContext))
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to get V2ray config", e)
+            // Configuration parsers can include raw profile data in their exception messages.
+            val safeException = IllegalStateException(e.javaClass.name).apply { stackTrace = e.stackTrace }
+            LogUtil.e(AppConfig.TAG, "Failed to build V2ray config for profile $guid", safeException)
             return ConfigResult(
                 status = false,
                 guid = guid,

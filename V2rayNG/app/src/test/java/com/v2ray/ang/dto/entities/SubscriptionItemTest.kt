@@ -8,6 +8,27 @@ class SubscriptionItemTest {
     @Test
     fun newSubscriptionUsesTwoHours() {
         assertEquals(120L, SubscriptionItem().updateInterval)
+        assertEquals(true, SubscriptionItem().autoUpdate)
+    }
+
+    @Test
+    fun storedOptOutRemainsDisabled() {
+        val subscription = JsonUtil.fromJsonSafe(
+            """{"autoUpdate":false,"updateInterval":240}""",
+            SubscriptionItem::class.java,
+        )
+        assertEquals(false, subscription?.autoUpdate)
+        assertEquals(240L, subscription?.updateInterval)
+    }
+
+    @Test
+    fun missingIntervalAndModeUseNewDefaults() {
+        val subscription = JsonUtil.fromJsonSafe(
+            """{"remarks":"Existing subscription"}""",
+            SubscriptionItem::class.java,
+        )
+        assertEquals(true, subscription?.autoUpdate)
+        assertEquals(120L, subscription?.updateInterval)
     }
 
     @Test

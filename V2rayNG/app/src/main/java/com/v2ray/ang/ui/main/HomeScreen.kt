@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -68,6 +69,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.ui.compose.FrostChip
 import com.v2ray.ang.ui.compose.FrostRadius
 import com.v2ray.ang.ui.compose.FrostSecondaryButton
+import com.v2ray.ang.ui.compose.FrostSwitch
 import com.v2ray.ang.ui.compose.FrostSurface
 import com.v2ray.ang.ui.compose.FrostSurfaceColors
 import com.v2ray.ang.ui.compose.FrostSpacing
@@ -80,7 +82,6 @@ import com.v2ray.ang.ui.compose.frostPageColors
 import com.v2ray.ang.ui.compose.frostRaisedColors
 import com.v2ray.ang.ui.compose.frostPrimaryActionColors
 import com.v2ray.ang.ui.compose.frostSecondaryActionColors
-import com.v2ray.ang.ui.compose.frostTopBarActionColors
 import com.v2ray.ang.ui.compose.topBarOnAccentColors
 
 /**
@@ -252,6 +253,11 @@ fun HomeScreen(
                         onUpdate = { onAction(MainAction.UpdateGroupSubscription(card.id)) },
                         onOpenLink = { url -> onAction(MainAction.OpenSubscriptionLink(url)) },
                     )
+                    HomeBypassAppsRow(
+                        enabled = uiState.appBypassEnabled,
+                        onAccent = onAccent,
+                        onClick = { onNavigate(MainDestination.PerAppProxy) },
+                    )
                     issue?.let {
                         HomeIssueStrip(
                             issue = it,
@@ -332,10 +338,10 @@ private fun LightStatusBarIcons(darkIcons: Boolean) {
 }
 
 /**
- * Brand and the two global actions. The brand line always reads the connection state, so the most
+ * Brand and the global actions. The brand line always reads the connection state, so the most
  * important fact of the screen is also the first thing TalkBack reaches.
  *
- * It sits straight on the page, so [onAccent] switches both texts and the "More" tile to the page's
+ * It sits straight on the page, so [onAccent] switches both texts to the page's
  * own foreground. The "Add" action keeps its own surfaces: it is a filled button, and a filled
  * button on any background carries its own pair.
  */
@@ -361,7 +367,7 @@ private fun HomeTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
     ) {
-        BrandMark(onAccent = onAccent)
+        BrandMark(onAccent = onAccent, onClick = onMore)
         Column(
             Modifier
                 .weight(1f)
@@ -383,13 +389,6 @@ private fun HomeTopBar(
             )
         }
         AddButton(onAccent = onAccent, onClick = onAdd)
-        HomeTopBarAction(
-            iconRes = R.drawable.ic_menu_24dp,
-            labelRes = R.string.home_more,
-            contentDescription = stringResource(R.string.home_more),
-            onAccent = onAccent,
-            onClick = onMore,
-        )
     }
 }
 
@@ -400,8 +399,7 @@ private fun HomeTopBar(
  * It is two flat vectors in the brand colours, not one vector tinted at draw time: a branded mark
  * keeps its colour on the neutral page, and the accent page needs the white copy because the brand
  * blue on a blue accent reads as a smudge. Both files carry the same geometry — see
- * `drawable/ic_brand_mark.xml`. It has no action, so it is decorative: `contentDescription = null`,
- * and the name next to it is already the bar's first spoken text.
+ * `drawable/ic_brand_mark.xml`. The mark opens the system menu and has its own focus target.
  *
  * Box size: the mark is drawn 14..86 on its 100-unit canvas, so the ink is 72 % of
  * [BRAND_MARK_SIZE]. 28 dp of box gives 20 dp of ink, the same optical weight as the `titleLarge`
@@ -409,16 +407,54 @@ private fun HomeTopBar(
  * centre so the mark centres on the name alone instead of on the name plus its status line.
  */
 @Composable
-private fun BrandMark(onAccent: Boolean) {
-    Icon(
-        painterResource(
-            if (onAccent) R.drawable.ic_brand_mark_on_accent else R.drawable.ic_brand_mark
-        ),
-        contentDescription = null,
-        modifier = Modifier
-            .size(BRAND_MARK_SIZE)
-            .offset(y = BRAND_MARK_RAISE),
-    )
+private fun BrandMark(onAccent: Boolean, onClick: () -> Unit) {
+    val openMenu = stringResource(R.string.home_open_menu)
+    Box(
+        Modifier
+            .size(FrostSpacing.touchTarget)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = openMenu,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = openMenu },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(
+                if (onAccent) R.drawable.ic_brand_mark_on_accent else R.drawable.ic_brand_mark
+            ),
+            contentDescription = null,
+            modifier = Modifier
+                .size(BRAND_MARK_SIZE)
+                .offset(y = BRAND_MARK_RAISE),
+        )
+    }
+}
+
+@Composable
+private fun HomeBypassAppsRow(enabled: Boolean, onAccent: Boolean, onClick: () -> Unit) {
+    val label = stringResource(R.string.home_bypass_apps)
+    val state = stringResource(if (enabled) R.string.home_bypass_on else R.string.home_bypass_off)
+    FrostSurface(
+        colors = if (onAccent) topBarOnAccentColors() else frostCardColors(),
+        shape = FrostRadius.tile,
+        onClick = onClick,
+        onClickLabel = stringResource(R.string.home_bypass_settings),
+        modifier = Modifier.fillMaxWidth().semantics { stateDescription = state },
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = FrostSpacing.touchTarget)
+                .padding(horizontal = FrostSpacing.m),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
+        ) {
+            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+            FrostSwitch(checked = enabled, onCheckedChange = null, modifier = Modifier.clearAndSetSemantics { })
+        }
+    }
 }
 
 /**
@@ -443,10 +479,7 @@ internal const val SECONDARY_ALPHA = 0.72f
 /**
  * "Add" opens the Add sheet: the one action of the top bar.
  *
- * The tile is the same one as [HomeTopBarAction] beside it, painted with the same pair: on the
- * accent page it takes the translucent white plate with the page's white foreground. It used to
- * keep the scheme's filled pair in both states, which turned it into a dark slab in the middle of
- * the accent field while the button next to it was translucent — one bar drawn in two languages.
+ * On the accent page it takes the translucent white plate with the page's white foreground.
  *
  * The neutral page keeps that filled pair, and it is the *scheme's*, never a role of its own
  * theme: the plate is opaque on purpose. It was `frostSecondaryActionColors`, a translucent tonal
@@ -481,43 +514,6 @@ private fun AddButton(onAccent: Boolean, onClick: () -> Unit) {
             Text(
                 stringResource(R.string.home_add),
                 style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-/** A labelled round target: every icon with an action carries its name, never a bare glyph. */
-@Composable
-private fun HomeTopBarAction(
-    @DrawableRes iconRes: Int,
-    @StringRes labelRes: Int,
-    contentDescription: String,
-    onAccent: Boolean,
-    onClick: () -> Unit,
-) {
-    FrostSurface(
-        // On the accent page the tile takes the translucent white plate the blocks below the card
-        // use. On the neutral page it must NOT take `frostPageColors()`: that is `background`, the
-        // exact colour the bar is drawn on, so the tile disappeared into the page and read as a
-        // bare glyph; it now takes the raised neutral step of the scheme, which is opaque and one
-        // tone above the page in both themes.
-        colors = if (onAccent) topBarOnAccentColors() else frostTopBarActionColors(),
-        shape = FrostRadius.tile,
-        onClick = onClick,
-        onClickLabel = contentDescription,
-    ) {
-        Column(
-            Modifier
-                .size(FrostSpacing.touchTarget)
-                .padding(FrostSpacing.xs),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Icon(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(20.dp))
-            Text(
-                stringResource(labelRes),
-                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
             )
         }

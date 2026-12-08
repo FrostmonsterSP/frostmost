@@ -586,7 +586,15 @@
 
     <!-- Home screen -->
     <string name="home_add">Add</string>
-    <string name="home_more">More</string>
+    <string name="home_menu">Menu</string>
+    <string name="home_bypass_apps">Apps bypassing VPN</string>
+    <string name="home_bypass_on">Enabled</string>
+    <string name="home_bypass_off">Disabled</string>
+    <string name="home_bypass_settings">Open app bypass settings</string>
+    <string name="split_subscription_url">App bypass list URL</string>
+    <string name="split_subscription_update">Update bypass list</string>
+    <string name="split_subscription_error">Could not load the app list. Check its HTTPS address and contents.</string>
+    <string name="home_open_menu">Open menu</string>
     <string name="home_subscriptions">Subscriptions</string>
     <string name="home_configure">Configure</string>
     <string name="home_configure_named">Configure “%1$s”</string>

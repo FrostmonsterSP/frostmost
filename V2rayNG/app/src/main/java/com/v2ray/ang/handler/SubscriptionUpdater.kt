@@ -13,7 +13,10 @@ import androidx.work.workDataOf
 import com.v2ray.ang.AngApplication
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.SubscriptionUpdateMessage
+import com.v2ray.ang.dto.UrlContentRequest
+import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.helper.MessageHelper
+import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.LogUtil
 import java.util.concurrent.TimeUnit
 
@@ -51,6 +54,7 @@ object SubscriptionUpdater {
                     existingWorkPolicy = existingWorkPolicy
                 )
             }
+        scheduleSplitApps(context)
         LogUtil.i(
             AppConfig.TAG,
             "SubscriptionUpdater: sync complete forceReschedule=$forceReschedule"
@@ -94,6 +98,39 @@ object SubscriptionUpdater {
     // -------------------------------------------------------------------------
 
     private fun taskName(subId: String) = "${AppConfig.SUBSCRIPTION_UPDATE_TASK_NAME}_$subId"
+
+    private fun scheduleSplitApps(context: Context) {
+        val manager = RemoteWorkManager.getInstance(context)
+        if (MmkvManager.decodeSettingsString(AppConfig.PREF_SPLIT_APP_LIST_URL).isNullOrBlank()) {
+            manager.cancelUniqueWork("split_app_list")
+            return
+        }
+        val request = PeriodicWorkRequestBuilder<SplitAppListTask>(120, TimeUnit.MINUTES)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        manager.enqueueUniquePeriodicWork("split_app_list", ExistingPeriodicWorkPolicy.KEEP, request)
+    }
+
+    class SplitAppListTask(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+        override suspend fun doWork(): Result {
+            val url = MmkvManager.decodeSettingsString(AppConfig.PREF_SPLIT_APP_LIST_URL)
+                ?.takeIf { it.startsWith("https://") } ?: return Result.success()
+            return try {
+                val content = HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = 15000))
+                val packages = content?.let(SplitAppList::parse) ?: return Result.retry()
+                if (MmkvManager.decodeSettingsString(AppConfig.PREF_SPLIT_APP_LIST_URL) != url) return Result.success()
+                if (MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET)?.toSet() == packages &&
+                    MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY) &&
+                    MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS)) return Result.success()
+                if (!MmkvManager.applySplitBypassApps(packages)) return Result.retry()
+                LauncherManager.restartService(applicationContext)
+                Result.success()
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Split app list periodic update failed", e)
+                Result.retry()
+            }
+        }
+    }
 
     private fun scheduleOne(
         context: Context,

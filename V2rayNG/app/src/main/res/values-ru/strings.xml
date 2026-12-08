@@ -589,7 +589,15 @@
 
     <!-- Home screen -->
     <string name="home_add">Добавить</string>
-    <string name="home_more">Ещё</string>
+    <string name="home_menu">Меню</string>
+    <string name="home_bypass_apps">Приложения с обходом</string>
+    <string name="home_bypass_on">Включено</string>
+    <string name="home_bypass_off">Выключено</string>
+    <string name="home_bypass_settings">Открыть настройки обхода приложений</string>
+    <string name="split_subscription_url">Адрес списка приложений для обхода VPN</string>
+    <string name="split_subscription_update">Обновить список обхода</string>
+    <string name="split_subscription_error">Не удалось загрузить список приложений. Проверьте HTTPS-адрес и содержимое.</string>
+    <string name="home_open_menu">Открыть меню</string>
     <string name="home_subscriptions">Подписки</string>
     <string name="home_configure">Настроить</string>
     <string name="home_configure_named">Настроить «%1$s»</string>

@@ -27,6 +27,7 @@ data class MainUiState(
     val locateTarget: LocateTarget? = null,
     val confirmRemove: Boolean = false,
     val doubleColumnDisplay: Boolean = false,
+    val appBypassEnabled: Boolean = false,
     val shareQRCodeBitmap: android.graphics.Bitmap? = null,
     /** Group id of a switch made while connected that can still be undone; null when none. */
     val undoTargetId: String? = null,

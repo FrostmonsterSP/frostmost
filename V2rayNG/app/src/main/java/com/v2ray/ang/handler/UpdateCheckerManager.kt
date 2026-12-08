@@ -113,7 +113,7 @@ object UpdateCheckerManager {
      * `NumberFormatException` on any version carrying a suffix and made update checks fail.
      */
     internal fun parseVersion(version: String): ParsedVersion {
-        val normalized = version.trim().removePrefix("v").removePrefix("V")
+        val normalized = version.trim().removePrefix("v").removePrefix("V").substringBefore('+')
         val numbers = mutableListOf<Int>()
         val preRelease = StringBuilder()
 
