@@ -55,6 +55,8 @@ data class MainUiState(
 sealed interface PendingRules {
     data class Preset(val type: RoutingType) : PendingRules
     data class Import(val json: String) : PendingRules
+    /** Rules downloaded from a `routing` deep link: added (not replacing) and enabled on confirm. */
+    data class AddRouting(val json: String) : PendingRules
 }
 
 /**
@@ -112,6 +114,8 @@ sealed interface MainAction {
 
     /** A link from the URL scheme or "share": asks first unless it is the first subscription. [url] may be blank (invalid link). */
     data class OpenLink(val url: String) : MainAction
+    /** An http(s) URL from the `routing` deep link; downloads and adds its ruleset (see [OpenLink]). */
+    data class OpenRoutingLink(val url: String) : MainAction
     data object ConfirmLink : MainAction
     data object DismissLink : MainAction
     data object RetryImport : MainAction

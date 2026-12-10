@@ -119,6 +119,30 @@ object SettingsManager {
     }
 
     /**
+     * Adds routing rulesets from an http(s)-downloaded file alongside the stored ones, without
+     * replacing any unlocked set (unlike [resetRoutingRulesets]). The JSON is parsed and validated
+     * before storage is touched, so a malformed payload leaves the rules unchanged.
+     *
+     * @param content The content of the rulesets, a JSON array of rulesets.
+     * @return True when at least one incoming set was appended, false when the content held none.
+     */
+    fun addRoutingRulesets(content: String?): Boolean {
+        if (content.isNullOrEmpty()) return false
+        try {
+            val incoming = JsonUtil.fromJsonSafe(content, Array<RulesetItem>::class.java)?.toList()
+            if (incoming.isNullOrEmpty()) return false
+
+            val existing = MmkvManager.decodeRoutingRulesets() ?: mutableListOf()
+            val merged = RoutingRulesetAdd.merge(existing.toList(), incoming)
+            MmkvManager.encodeRoutingRulesets(merged.toMutableList())
+            return true
+        } catch (e: Exception) {
+            LogUtil.e(ANG_PACKAGE, "Failed to add routing rulesets", e)
+            return false
+        }
+    }
+
+    /**
      * Common method to reset routing rulesets.
      * @param rulesetList The list of rulesets.
      */

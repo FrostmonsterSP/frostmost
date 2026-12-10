@@ -63,6 +63,10 @@ interface MainDataSource : Closeable {
     fun applyRoutingPreset(type: RoutingType)
     /** Replaces the rules (locked ones stay) with exported rules [json]; false when it holds no rules. */
     fun resetRoutingRulesets(json: String): Boolean
+    /** Appends the downloaded rules [json] to the stored rules (keeping them all), enabling the new ones. */
+    fun addRoutingRulesets(json: String): Boolean
+    /** Downloads [url] and returns its content when it parses as a non-empty ruleset array; null otherwise. */
+    fun downloadRoutingRuleset(url: String): String?
 
     fun updateConfigViaSubAll(): SubscriptionUpdateResult
     fun updateConfigViaSub(subscriptionCache: SubscriptionCache): SubscriptionUpdateResult

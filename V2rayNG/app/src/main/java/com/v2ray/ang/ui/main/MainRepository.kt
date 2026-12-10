@@ -13,7 +13,9 @@ import com.v2ray.ang.dto.RealPingResult
 import com.v2ray.ang.dto.SubscriptionImportResult
 import com.v2ray.ang.dto.SubscriptionUpdateResult
 import com.v2ray.ang.dto.TestServiceMessage
+import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.dto.entities.RulesetItem
 import com.v2ray.ang.dto.entities.ServerAffiliationInfo
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.dto.entities.SubscriptionItem
@@ -25,6 +27,8 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SubscriptionUpdater
 import com.v2ray.ang.helper.MessageHelper
+import com.v2ray.ang.util.HttpUtil
+import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.channels.Channel
@@ -211,6 +215,14 @@ class MainRepository(
     override fun applyRoutingPreset(type: RoutingType) = SettingsManager.resetRoutingRulesetsFromPresets(app, type)
 
     override fun resetRoutingRulesets(json: String): Boolean = SettingsManager.resetRoutingRulesets(json)
+
+    override fun addRoutingRulesets(json: String): Boolean = SettingsManager.addRoutingRulesets(json)
+
+    override fun downloadRoutingRuleset(url: String): String? {
+        val content = HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = 15000)) ?: return null
+        val parsed = JsonUtil.fromJsonSafe(content, Array<RulesetItem>::class.java)
+        return if (parsed.isNullOrEmpty()) null else content
+    }
 
     override fun updateConfigViaSubAll(): SubscriptionUpdateResult =
         AngConfigManager.updateConfigViaSubAll()

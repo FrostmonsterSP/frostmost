@@ -349,6 +349,7 @@ class MainViewModel(
             is MainAction.PrefillImport -> _uiState.update { it.copy(importDraft = action.text) }
             MainAction.ClearImportDraft -> _uiState.update { it.copy(importDraft = null, importDraftFailure = null) }
             is MainAction.OpenLink -> openLink(action.url)
+            is MainAction.OpenRoutingLink -> openRoutingLink(action.url)
             MainAction.ConfirmLink -> (uiState.value.importState as? HomeImportState.Confirm)?.let { applyImport(it.url) }
             MainAction.DismissLink -> {
                 // Confirming dismisses this dialog while the import is already Downloading; the
@@ -692,6 +693,30 @@ class MainViewModel(
     private fun hasSubscription(stored: List<SubscriptionCache>): Boolean =
         stored.any { it.guid.isNotEmpty() && it.subscription.url.isNotBlank() }
 
+    /**
+     * Entry for a `routing` deep link: downloads the ruleset over http(s), validates it parses as a
+     * non-empty ruleset array, then asks for confirmation before adding it (existing sets stay put).
+     * A failed download or an invalid payload only shows an error and never changes the stored rules.
+     */
+    private fun openRoutingLink(url: String) {
+        linkJob?.cancel()
+        linkJob = viewModelScope.launch(ioDispatcher) {
+            try {
+                val content = dataSource.downloadRoutingRuleset(url)
+                if (content == null) {
+                    toastError(R.string.home_import_rules_failed)
+                    return@launch
+                }
+                _uiState.update { it.copy(pendingRules = PendingRules.AddRouting(content)) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to download a routing ruleset", e)
+                toastError(R.string.toast_failure)
+            }
+        }
+    }
+
     /** The predicate behind the first-run screen; reads storage: call off the main thread. */
     private fun isFirstRunNow(): Boolean = isFirstRun(hasSubscriptions(), dataSource.getServerGuidList("").size)
 
@@ -772,6 +797,7 @@ class MainViewModel(
                             true
                         }
                         is PendingRules.Import -> dataSource.resetRoutingRulesets(pending.json)
+                        is PendingRules.AddRouting -> dataSource.addRoutingRulesets(pending.json)
                     }
                     if (!applied) {
                         toastError(R.string.home_import_rules_failed)

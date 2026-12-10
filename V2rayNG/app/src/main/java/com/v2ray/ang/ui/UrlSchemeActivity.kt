@@ -20,9 +20,15 @@ class UrlSchemeActivity : BaseComponentActivity() {
         super.onCreate(savedInstanceState)
         // A recreated activity must not send the same link twice.
         if (savedInstanceState == null) {
-            startActivity(
-                Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_IMPORT_LINK, linkFrom(intent))
-            )
+            val link = linkFrom(intent)
+            val target = Intent(this, MainActivity::class.java)
+            val routing = routingLink(intent)
+            if (routing != null) {
+                target.putExtra(MainActivity.EXTRA_IMPORT_ROUTING_LINK, routing)
+            } else {
+                target.putExtra(MainActivity.EXTRA_IMPORT_LINK, link)
+            }
+            startActivity(target)
         }
         finish()
     }
@@ -40,8 +46,8 @@ class UrlSchemeActivity : BaseComponentActivity() {
             val data = source.data
             // New payload hosts (add/crypt/routing/split) carry their link Base64URL-encoded in the
             // path; the old install-config/install-sub contract stays on the `url` query parameter.
-            // add/crypt validate the transported address like install-config; routing/split are
-            // wired in later tasks and still only decode.
+            // add/crypt validate the transported address like install-config; routing is handed to
+            // [routingLink]; split is wired in a later task and still only decodes.
             when (data?.host) {
                 ImportClassifier.HOST_ADD, ImportClassifier.HOST_CRYPT ->
                     ImportClassifier.parseImportPayloadDeepLink(data?.scheme, data?.host, data?.encodedPath).orEmpty()
@@ -52,4 +58,11 @@ class UrlSchemeActivity : BaseComponentActivity() {
         }
         else -> ""
     }
+
+    /** The validated http(s) URL a `routing` deep link downloads its ruleset from, or null when none. */
+    private fun routingLink(source: Intent): String? =
+        if (source.action == Intent.ACTION_VIEW) {
+            val data = source.data
+            ImportClassifier.parseRoutingDeepLink(data?.scheme, data?.host, data?.encodedPath)
+        } else null
 }

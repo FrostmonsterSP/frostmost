@@ -108,6 +108,21 @@ object ImportClassifier {
     }
 
     /**
+     * Decodes and validates the payload of a `routing` deep link, i.e. `fmost://routing/{base64url}`.
+     * The payload is an http(s) URL to a ruleset file the importer downloads, so only http(s) is
+     * accepted — forbidden schemes such as `javascript:`, `file:`, `content:`, `data:`, and `intent:`
+     * are rejected before the address reaches the downloader.
+     *
+     * Returns the validated URL, or null when the link is malformed, carries a wrong scheme or host,
+     * or its payload is not an http(s) URL.
+     */
+    fun parseRoutingDeepLink(scheme: String?, host: String?, encodedPath: String?): String? {
+        if (host != HOST_ROUTING) return null
+        val payload = parsePayloadDeepLink(scheme, host, encodedPath) ?: return null
+        return payload.takeIf { isHttpUrl(it) }
+    }
+
+    /**
      * Decodes the payload of a new-host deep link (`fmost://add/{base64url}` and its siblings) into
      * the transported string, or null when the link is not a valid new-host link.
      *
