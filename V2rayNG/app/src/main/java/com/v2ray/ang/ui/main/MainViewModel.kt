@@ -732,7 +732,10 @@ class MainViewModel(
                     toastError(R.string.home_split_failed)
                     return@launch
                 }
-                val entries = SplitAppList.read(content) ?: return@launch
+                val entries = SplitAppList.read(content) ?: run {
+                    toastError(R.string.home_split_failed)
+                    return@launch
+                }
                 val applied = withContext(Dispatchers.IO) {
                     MmkvManager.applySplitBypassApps(entries.entries.toSet())
                 }
