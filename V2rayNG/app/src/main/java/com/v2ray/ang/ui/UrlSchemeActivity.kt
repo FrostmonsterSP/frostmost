@@ -3,6 +3,7 @@ package com.v2ray.ang.ui
 import android.content.Intent
 import android.os.Bundle
 import androidx.compose.runtime.Composable
+import com.v2ray.ang.handler.ImportClassifier
 import com.v2ray.ang.ui.base.BaseComponentActivity
 import com.v2ray.ang.ui.main.MainActivity
 import com.v2ray.ang.ui.main.deepLinkExtra
@@ -37,7 +38,13 @@ class UrlSchemeActivity : BaseComponentActivity() {
             if (source.type == "text/plain") sharedTextExtra(source.getStringExtra(Intent.EXTRA_TEXT)) else ""
         Intent.ACTION_VIEW -> {
             val data = source.data
-            deepLinkExtra(data?.host, data?.getQueryParameter("url"), data?.fragment)
+            // New payload hosts (add/crypt/routing/split) carry their link Base64URL-encoded in the
+            // path; the old install-config/install-sub contract stays on the `url` query parameter.
+            when (data?.host) {
+                in ImportClassifier.payloadHosts ->
+                    ImportClassifier.parsePayloadDeepLink(data?.scheme, data?.host, data?.encodedPath).orEmpty()
+                else -> deepLinkExtra(data?.host, data?.getQueryParameter("url"), data?.fragment)
+            }
         }
         else -> ""
     }

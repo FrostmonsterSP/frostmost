@@ -6,6 +6,9 @@ import com.google.gson.JsonParser
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.util.Utils
 import java.net.URI
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+import java.util.Base64
 
 /** What a piece of imported text is. */
 sealed interface ImportKind {
@@ -22,6 +25,12 @@ data class DeepLinkRequest(val url: String)
 object ImportClassifier {
     private const val HOST_INSTALL_SUB = "install-sub"
     private const val HOST_INSTALL_CONFIG = "install-config"
+
+    /** Deep-link scheme the new hosts ride on; mirrors `fork.linkScheme` (the manifest `${linkScheme}`). */
+    private const val LINK_SCHEME = "fmost"
+
+    /** The four new payload hosts. Their payload travels Base64URL-encoded in the link path. */
+    val payloadHosts: Set<String> = setOf("add", "crypt", "routing", "split")
 
     // Link schemes importBatchConfig parses (AngConfigManager.configFmtParsers plus v2rayn://).
     // hysteria:// is deliberately absent: parseConfig does not handle it.
@@ -63,6 +72,44 @@ object ImportClassifier {
         }
         return if (accepted) DeepLinkRequest(url) else null
     }
+
+    /**
+     * Decodes the payload of a new-host deep link (`fmost://add/{base64url}` and its siblings) into
+     * the transported string, or null when the link is not a valid new-host link.
+     *
+     * The four hosts (`add`, `crypt`, `routing`, `split`) share one transport contract: the payload
+     * is the UTF-8 bytes of the transported string, Base64URL-encoded with padding removed, and sits
+     * in the path's single segment. For `crypt` Base64URL is transport encoding only — not encryption;
+     * its current contract is byte-for-byte the same as `add`, and a future encrypted format will need
+     * its own versioned contract. Base64URL must never be treated as a protected transfer.
+     *
+     * Strictness: the payload is decoded exactly once; no URL-decoding is applied afterwards and it is
+     * never treated as form-urlencoded. Only one leading `/` is stripped from [encodedPath]; a second
+     * segment is an error (the URL-safe alphabet never contains `/`). An empty payload, invalid
+     * Base64URL, a wrong [scheme], or an unknown [host] all yield null. Decoded bytes are read as strict
+     * UTF-8 (malformed sequences are rejected, never substituted).
+     */
+    fun parsePayloadDeepLink(scheme: String?, host: String?, encodedPath: String?): String? {
+        if (scheme != LINK_SCHEME || host !in payloadHosts || encodedPath == null) return null
+        if (!encodedPath.startsWith("/")) return null
+        val segment = encodedPath.substring(1)
+        if (segment.isEmpty() || '/' in segment) return null
+        val bytes = try {
+            Base64.getUrlDecoder().decode(segment)
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+        return try {
+            strictUtf8Decoder.decode(ByteBuffer.wrap(bytes)).toString()
+        } catch (_: java.nio.charset.CharacterCodingException) {
+            null
+        }
+    }
+
+    /** UTF-8 that rejects, rather than replaces, malformed sequences. */
+    private val strictUtf8Decoder = Charsets.UTF_8.newDecoder()
+        .onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT)
 
     private fun isConfigLink(line: String): Boolean =
         configSchemes.any { line.startsWith(it, ignoreCase = it == AppConfig.V2RAYNFMTS) }
