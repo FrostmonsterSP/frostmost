@@ -26,11 +26,28 @@ object ImportClassifier {
     private const val HOST_INSTALL_SUB = "install-sub"
     private const val HOST_INSTALL_CONFIG = "install-config"
 
+    /** `fmost://add/{base64url}`: import a config or subscription link, validated like install-config. */
+    const val HOST_ADD = "add"
+
+    /**
+     * `fmost://crypt/{base64url}`: reserved for encrypted subscriptions. Its payload is accepted with
+     * [HOST_ADD]'s address contract today. Base64URL here is transport encoding only — not encryption —
+     * so the payload must never be treated as protected. A future encrypted format will be a separate,
+     * versioned contract; when it lands, this host will validate against that contract instead.
+     */
+    const val HOST_CRYPT = "crypt"
+
+    /** `fmost://routing/{base64url}`: import routing rules (wired in a later task). */
+    const val HOST_ROUTING = "routing"
+
+    /** `fmost://split/{base64url}`: split-app package list (wired in a later task). */
+    const val HOST_SPLIT = "split"
+
     /** Deep-link scheme the new hosts ride on; mirrors `fork.linkScheme` (the manifest `${linkScheme}`). */
     private const val LINK_SCHEME = "fmost"
 
     /** The four new payload hosts. Their payload travels Base64URL-encoded in the link path. */
-    val payloadHosts: Set<String> = setOf("add", "crypt", "routing", "split")
+    val payloadHosts: Set<String> = setOf(HOST_ADD, HOST_CRYPT, HOST_ROUTING, HOST_SPLIT)
 
     // Link schemes importBatchConfig parses (AngConfigManager.configFmtParsers plus v2rayn://).
     // hysteria:// is deliberately absent: parseConfig does not handle it.
@@ -67,10 +84,27 @@ object ImportClassifier {
         if (url.isNullOrEmpty()) return null
         val accepted = when (host) {
             HOST_INSTALL_SUB -> isHttpUrl(url)
-            HOST_INSTALL_CONFIG -> isHttpUrl(url) || hasConfigLink(url)
+            HOST_INSTALL_CONFIG -> isImportableLink(url)
             else -> false
         }
         return if (accepted) DeepLinkRequest(url) else null
+    }
+
+    /**
+     * Decodes and validates the payload of an `add` or `crypt` deep link, i.e.
+     * `fmost://add/{base64url}` or `fmost://crypt/{base64url}`. The payload is the transported
+     * address and is accepted only when it is an http(s) URL or a config link — the same set
+     * install-config accepts — so forbidden schemes such as `javascript:`, `file:`, `content:`,
+     * `data:`, and `intent:` are rejected before the address reaches the importer.
+     *
+     * Returns the validated address, or null when the link is malformed, carries an unknown
+     * scheme or host, or its payload is not an acceptable address. Importing the address still
+     * goes through the ordinary [classify]/openLink path; this function only validates.
+     */
+    fun parseImportPayloadDeepLink(scheme: String?, host: String?, encodedPath: String?): String? {
+        if (host != HOST_ADD && host != HOST_CRYPT) return null
+        val payload = parsePayloadDeepLink(scheme, host, encodedPath) ?: return null
+        return payload.takeIf { isImportableLink(it) }
     }
 
     /**
@@ -113,6 +147,9 @@ object ImportClassifier {
 
     private fun isConfigLink(line: String): Boolean =
         configSchemes.any { line.startsWith(it, ignoreCase = it == AppConfig.V2RAYNFMTS) }
+
+    /** http(s) URL or a config link: the set install-config, `add`, and `crypt` accept. */
+    private fun isImportableLink(text: String): Boolean = isHttpUrl(text) || hasConfigLink(text)
 
     private fun hasConfigLink(text: String): Boolean = text.lineSequence().any { isConfigLink(it.trim()) }
 

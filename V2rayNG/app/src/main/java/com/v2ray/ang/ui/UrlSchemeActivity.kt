@@ -40,7 +40,11 @@ class UrlSchemeActivity : BaseComponentActivity() {
             val data = source.data
             // New payload hosts (add/crypt/routing/split) carry their link Base64URL-encoded in the
             // path; the old install-config/install-sub contract stays on the `url` query parameter.
+            // add/crypt validate the transported address like install-config; routing/split are
+            // wired in later tasks and still only decode.
             when (data?.host) {
+                ImportClassifier.HOST_ADD, ImportClassifier.HOST_CRYPT ->
+                    ImportClassifier.parseImportPayloadDeepLink(data?.scheme, data?.host, data?.encodedPath).orEmpty()
                 in ImportClassifier.payloadHosts ->
                     ImportClassifier.parsePayloadDeepLink(data?.scheme, data?.host, data?.encodedPath).orEmpty()
                 else -> deepLinkExtra(data?.host, data?.getQueryParameter("url"), data?.fragment)
