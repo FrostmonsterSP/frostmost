@@ -19,4 +19,41 @@ class SplitAppListTest {
         assertNull(SplitAppList.parse("com.example.app\ncom.example.app2 extra"))
         assertNull(SplitAppList.parse("true\ncom.example.app"))
     }
+
+    @Test
+    fun skipsInvalidLinesInsteadOfFailingTheWholeList() {
+        val read = SplitAppList.read("com.example.app\nnot a package name\ntrue\norg.telegram.messenger")
+        assertEquals(listOf("com.example.app", "org.telegram.messenger"), read?.entries)
+        assertEquals(2, read?.skipped)
+    }
+
+    @Test
+    fun trimsWhitespaceAroundEntries() {
+        assertEquals(
+            listOf("com.example.app", "org.telegram.messenger"),
+            SplitAppList.read("  com.example.app  \n\torg.telegram.messenger\n")?.entries,
+        )
+    }
+
+    @Test
+    fun handlesWindowsLineEndings() {
+        assertEquals(
+            listOf("com.example.app", "org.telegram.messenger"),
+            SplitAppList.read("com.example.app\r\norg.telegram.messenger\r\n")?.entries,
+        )
+    }
+
+    @Test
+    fun ignoresCommentsAndBlankLines() {
+        val read = SplitAppList.read("# bypass\n\ncom.example.app\n")
+        assertEquals(listOf("com.example.app"), read?.entries)
+        assertEquals(0, read?.skipped)
+    }
+
+    @Test
+    fun keepsNothingWhenNoEntrySurvives() {
+        assertNull(SplitAppList.read(""))
+        assertNull(SplitAppList.read("# only a comment\n"))
+        assertNull(SplitAppList.read("true\ncom.example.app2 extra"))
+    }
 }
