@@ -34,4 +34,10 @@ object SplitAppList {
         }
         return if (entries.isEmpty()) null else SplitAppListEntries(entries.toList(), skipped)
     }
+
+    /**
+     * Downloads [url] with [fetch] and reads it, so a slow host becomes a failure rather than a
+     * wait. [fetch] is a parameter because the transport is a singleton a unit test cannot stub.
+     */
+    fun load(url: String, fetch: (String) -> String?): SplitAppListEntries? = fetch(url)?.let(::read)
 }

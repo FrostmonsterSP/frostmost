@@ -56,4 +56,20 @@ class SplitAppListTest {
         assertNull(SplitAppList.read("# only a comment\n"))
         assertNull(SplitAppList.read("true\ncom.example.app2 extra"))
     }
+
+    @Test
+    fun downloadsTheRemoteListThroughTheSuppliedFetch() {
+        var requestedUrl: String? = null
+        val entries = SplitAppList.load("https://example.test/list") { url ->
+            requestedUrl = url
+            "com.example.app\norg.telegram.messenger"
+        }
+        assertEquals("https://example.test/list", requestedUrl)
+        assertEquals(listOf("com.example.app", "org.telegram.messenger"), entries?.entries)
+    }
+
+    @Test
+    fun keepsTheSelectionWhenTheDownloadFails() {
+        assertNull(SplitAppList.load("https://example.test/list") { null })
+    }
 }
