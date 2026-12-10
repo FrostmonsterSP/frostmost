@@ -3,12 +3,13 @@ package com.v2ray.ang.handler
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import java.nio.charset.Charset
 import java.util.Base64
 
 /**
  * The `split` deep link transports an http(s) URL to an app-bypass list in its Base64URL payload. Only
- * that host decodes to an address here, and only an http(s) URL is accepted — the same transport
- * contract as `add`/`crypt`, tightened to addresses the downloader may fetch.
+ * that host decodes to an http(s) URL — forbidden schemes such as `javascript:`, `file:`, `content:`,
+ * `data:`, and `intent:` are rejected before the address reaches the downloader.
  */
 class SplitDeepLinkTest {
     private fun encode(value: String): String =
@@ -21,6 +22,12 @@ class SplitDeepLinkTest {
     fun acceptsHttpAndHttpsUrls() {
         assertEquals("https://example.com/list", parse("https://example.com/list"))
         assertEquals("http://example.com/list", parse("http://example.com/list"))
+    }
+
+    @Test
+    fun acceptsUrlWithSpecialCharacters() {
+        val input = "https://example.com/list?q=a+b&c=d%2Fe#frag=one/two%25"
+        assertEquals(input, parse(input))
     }
 
     @Test
@@ -49,5 +56,43 @@ class SplitDeepLinkTest {
         assertNull(parse("https://example.com/list", scheme = "http"))
         assertNull(ImportClassifier.parseSplitDeepLink("fmost", "add", "/${encode("https://e.c/l")}"))
         assertNull(ImportClassifier.parseSplitDeepLink("fmost", null, null))
+    }
+
+    @Test
+    fun rejectsInvalidBase64Url() {
+        assertNull(ImportClassifier.parseSplitDeepLink("fmost", "split", "/!!!!"))
+        assertNull(ImportClassifier.parseSplitDeepLink("fmost", "split", "/a b"))
+    }
+
+    @Test
+    fun rejectsInvalidUtf8() {
+        val bytes = byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x41)
+        val path = "/" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        assertNull(ImportClassifier.parseSplitDeepLink("fmost", "split", path))
+    }
+
+    @Test
+    fun rejectsPathWithoutLeadingSlash() {
+        val link = encode("https://example.com/list")
+        assertNull(ImportClassifier.parseSplitDeepLink("fmost", "split", link))
+    }
+
+    @Test
+    fun rejectsEmptyPath() {
+        assertNull(ImportClassifier.parseSplitDeepLink("fmost", "split", "/"))
+    }
+
+    @Test
+    fun rejectsMultiSegmentPath() {
+        val link = encode("https://example.com/list")
+        assertNull(ImportClassifier.parseSplitDeepLink("fmost", "split", "/$link/extra"))
+        assertNull(ImportClassifier.parseSplitDeepLink("fmost", "split", "//$link"))
+    }
+
+    @Test
+    fun strictDecoderRejectsLoneSurrogates() {
+        val bytes = byteArrayOf(0xED.toByte(), 0xA0.toByte(), 0x80.toByte()) // U+D800
+        val path = "/" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        assertNull(ImportClassifier.parseSplitDeepLink("fmost", "split", path))
     }
 }
