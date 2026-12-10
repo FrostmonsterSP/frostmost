@@ -6,15 +6,14 @@ libraries and feature parity with the current app. [Design draft](docs/superpowe
 Готовим самостоятельный Android-клиент FrostMost с прямым подключением сетевых библиотек и сохранением
 текущих возможностей. [Черновик спеки](docs/superpowers/specs/2026-12-08-standalone-frostmost-design.md)
 
-**FrostMost is a graphical-only fork of [v2rayNG](https://github.com/2dust/v2rayNG).**
-Only the user interface, typography, icons and branding differ. The V2Ray/Xray core, the networking
-engine, the protocol and routing code, subscription handling, and the import/export formats are
-untouched upstream code.
+**FrostMost is an Android client based on [v2rayNG](https://github.com/2dust/v2rayNG).**
+The current development build changes the interface, default routing, subscription defaults and
+per-app VPN bypass. A standalone client with direct library integration is still a design proposal.
 
-**FrostMost — исключительно графический форк [v2rayNG](https://github.com/2dust/v2rayNG).**
-Отличаются только интерфейс, типографика, иконки и брендинг. Ядро V2Ray/Xray, сетевой движок,
-протоколы и маршрутизация, работа с подписками и форматы импорта/экспорта — неизменённый
-апстримный код.
+**FrostMost — Android-клиент на основе [v2rayNG](https://github.com/2dust/v2rayNG).**
+Текущая сборка для разработки меняет интерфейс, правило маршрутизации по умолчанию, настройки
+подписок и обход VPN для приложений. Самостоятельный клиент с прямым подключением библиотек пока
+описан в проектной спецификации.
 
 ---
 
@@ -32,21 +31,24 @@ untouched upstream code.
 - **Locales.** Only English and Russian are built in.
 - **Home screen.** Subscription cards with traffic and expiry rails, swiping between subscriptions,
   and in-place server and routing configuration.
+- **Routing and subscriptions.** Russia is the default routing preset. New subscriptions enable
+  automatic updates every 120 minutes unless configured otherwise.
+- **Per-app bypass.** A shared HTTPS subscription can supply full Android package names to bypass
+  the VPN. The home screen opens this setting through “Apps bypassing VPN”.
+- **Build version.** Development builds use `0.9.9rc+<short commit SHA>` as `versionName`; the
+  planned release version is `1.0.0`.
 
-### Not changed / Не изменено
+### Shared with upstream / Общее с апстримом
 
-- **Core.** The native library, the tunnel, the protocols and the routing engine are the upstream
-  ones. A bug in the proxy core is an upstream bug, and so is its fix.
-- **Data model.** Servers, groups, subscriptions and routing are stored and imported/exported in the
-  upstream formats. FrostMost is not a new client with its own storage.
-- **Direction of work.** This fork follows upstream. The point of the fork is the look, not a
-  different product.
+- **Core.** The current build still packages the Xray and HEV native libraries used by the project.
+- **Storage.** The current build continues to use the existing MMKV data store and server formats.
+- **Compatibility.** Changes to routing and subscriptions need their own regression and device checks.
 
 ### Please / Пожалуйста
 
 - **Report interface bugs here**, to this repository.
-- **Report protocol, connectivity or core bugs [upstream](https://github.com/2dust/v2rayNG/issues)** —
-  they are not introduced here and are not fixed here.
+- **Report connectivity bugs here** when they affect FrostMost; include the app version and steps to
+  reproduce. Upstream issues can also be relevant when the behavior reproduces in v2rayNG.
 - **Do not treat a FrostMost build as official v2rayNG.** It is not released by, endorsed by, or
   signed with the keys of the v2rayNG project.
 
