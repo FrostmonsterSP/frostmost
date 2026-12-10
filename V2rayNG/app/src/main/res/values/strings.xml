@@ -300,6 +300,7 @@
     <string name="title_qr_code">QR code</string>
     <string name="title_about">About</string>
     <string name="title_source_code">Source code</string>
+    <string name="title_github_repository">GitHub repository</string>
     <string name="title_oss_license">Open-source licenses</string>
     <string name="title_translators">Translators</string>
     <string name="about_fork_notice">FrostMost is a graphical-only fork of v2rayNG. The network engine and protocol code are unchanged upstream code.</string>
