@@ -68,6 +68,9 @@ interface MainDataSource : Closeable {
     /** Downloads [url] and returns its content when it parses as a non-empty ruleset array; null otherwise. */
     fun downloadRoutingRuleset(url: String): String?
 
+    /** Downloads [url] and returns its raw text content; null on failure. Call off the main thread. */
+    fun downloadTextContent(url: String): String?
+
     fun updateConfigViaSubAll(): SubscriptionUpdateResult
     fun updateConfigViaSub(subscriptionCache: SubscriptionCache): SubscriptionUpdateResult
 

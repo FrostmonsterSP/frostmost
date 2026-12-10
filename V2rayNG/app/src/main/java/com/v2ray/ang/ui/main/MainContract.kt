@@ -116,6 +116,8 @@ sealed interface MainAction {
     data class OpenLink(val url: String) : MainAction
     /** An http(s) URL from the `routing` deep link; downloads and adds its ruleset (see [OpenLink]). */
     data class OpenRoutingLink(val url: String) : MainAction
+    /** An http(s) URL from the `split` deep link; downloads an app-bypass list and applies it at once. */
+    data class OpenSplitLink(val url: String) : MainAction
     data object ConfirmLink : MainAction
     data object DismissLink : MainAction
     data object RetryImport : MainAction

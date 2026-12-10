@@ -224,6 +224,9 @@ class MainRepository(
         return if (parsed.isNullOrEmpty()) null else content
     }
 
+    override fun downloadTextContent(url: String): String? =
+        HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = 15000))
+
     override fun updateConfigViaSubAll(): SubscriptionUpdateResult =
         AngConfigManager.updateConfigViaSubAll()
 

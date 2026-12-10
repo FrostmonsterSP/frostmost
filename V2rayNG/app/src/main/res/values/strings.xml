@@ -682,6 +682,8 @@
     <string name="home_first_manual">Set up manually</string>
     <string name="home_import_downloading">Downloading the subscription…</string>
     <string name="home_import_retry">Retry</string>
+    <string name="home_split_applied">Bypass list applied: %1$d apps, %2$d skipped</string>
+    <string name="home_split_failed">Failed to apply bypass list</string>
     <string name="home_link_confirm">Add the subscription “%1$s”?</string>
     <string name="home_traffic_unlimited_short">No limit</string>
     <string name="home_traffic_of_short">of %1$s</string>

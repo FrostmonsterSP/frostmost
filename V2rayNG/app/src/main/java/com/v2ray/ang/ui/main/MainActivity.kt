@@ -62,6 +62,9 @@ class MainActivity : HelperBaseComponentActivity() {
 
         /** http(s) URL a `routing` deep link downloads its ruleset from (see [MainAction.OpenRoutingLink]). */
         const val EXTRA_IMPORT_ROUTING_LINK = "com.v2ray.ang.extra.IMPORT_ROUTING_LINK"
+
+        /** http(s) URL a `split` deep link downloads its app-bypass list from (see [MainAction.OpenSplitLink]). */
+        const val EXTRA_IMPORT_SPLIT_LINK = "com.v2ray.ang.extra.IMPORT_SPLIT_LINK"
     }
 
     private val mainViewModel: MainViewModel by viewModels {
@@ -125,6 +128,12 @@ class MainActivity : HelperBaseComponentActivity() {
             val routing = source.getStringExtra(EXTRA_IMPORT_ROUTING_LINK).orEmpty()
             source.removeExtra(EXTRA_IMPORT_ROUTING_LINK)
             if (routing.isNotEmpty()) mainViewModel.onAction(MainAction.OpenRoutingLink(routing))
+            return
+        }
+        if (source.hasExtra(EXTRA_IMPORT_SPLIT_LINK)) {
+            val split = source.getStringExtra(EXTRA_IMPORT_SPLIT_LINK).orEmpty()
+            source.removeExtra(EXTRA_IMPORT_SPLIT_LINK)
+            if (split.isNotEmpty()) mainViewModel.onAction(MainAction.OpenSplitLink(split))
             return
         }
         if (!source.hasExtra(EXTRA_IMPORT_LINK)) return
