@@ -23,6 +23,7 @@ import com.v2ray.ang.extension.matchesPattern
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.handler.ImportClassifier
 import com.v2ray.ang.handler.ImportKind
+import com.v2ray.ang.handler.SplitAppList
 import com.v2ray.ang.handler.SubscriptionInfoParser
 import com.v2ray.ang.ui.base.BaseViewModel
 import com.v2ray.ang.util.LogUtil
@@ -349,6 +350,8 @@ class MainViewModel(
             is MainAction.PrefillImport -> _uiState.update { it.copy(importDraft = action.text) }
             MainAction.ClearImportDraft -> _uiState.update { it.copy(importDraft = null, importDraftFailure = null) }
             is MainAction.OpenLink -> openLink(action.url)
+            is MainAction.OpenRoutingLink -> openRoutingLink(action.url)
+            is MainAction.OpenSplitLink -> openSplitLink(action.url)
             MainAction.ConfirmLink -> (uiState.value.importState as? HomeImportState.Confirm)?.let { applyImport(it.url) }
             MainAction.DismissLink -> {
                 // Confirming dismisses this dialog while the import is already Downloading; the
@@ -692,6 +695,77 @@ class MainViewModel(
     private fun hasSubscription(stored: List<SubscriptionCache>): Boolean =
         stored.any { it.guid.isNotEmpty() && it.subscription.url.isNotBlank() }
 
+    /**
+     * Entry for a `routing` deep link: downloads the ruleset over http(s), validates it parses as a
+     * non-empty ruleset array, then asks for confirmation before adding it (existing sets stay put).
+     * A failed download or an invalid payload only shows an error and never changes the stored rules.
+     */
+    private fun openRoutingLink(url: String) {
+        linkJob?.cancel()
+        linkJob = viewModelScope.launch(ioDispatcher) {
+            try {
+                val content = dataSource.downloadRoutingRuleset(url)
+                if (content == null) {
+                    toastError(R.string.home_import_rules_failed)
+                    return@launch
+                }
+                _uiState.update { it.copy(pendingRules = PendingRules.AddRouting(content)) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to download a routing ruleset", e)
+                toastError(R.string.toast_failure)
+            }
+        }
+    }
+
+    /**
+     * Entry for a `split` deep link: downloads the app-bypass list over http(s), parses package names,
+     * applies them as the Split Tunneling bypass list (enabling bypass mode), and restarts the service.
+     * A failed download or an empty/invalid list only shows an error and never changes stored settings.
+     */
+    private fun openSplitLink(url: String) {
+        linkJob?.cancel()
+        linkJob = viewModelScope.launch(ioDispatcher) {
+            try {
+                val content = dataSource.downloadTextContent(url) ?: run {
+                    toastError(R.string.home_split_failed)
+                    return@launch
+                }
+                val entries = SplitAppList.read(content) ?: run {
+                    toastError(R.string.home_split_failed)
+                    return@launch
+                }
+                val applied = withContext(Dispatchers.IO) {
+                    MmkvManager.applySplitBypassApps(entries.entries.toSet())
+                }
+                if (!applied) {
+                    toastError(R.string.home_split_failed)
+                    return@launch
+                }
+                val appliedCount = entries.entries.size
+                val skippedCount = entries.skipped
+                toast(
+                    dataSource.getString(
+                        R.string.home_split_applied,
+                        appliedCount,
+                        skippedCount,
+                    )
+                )
+                dataSource.restartService { handled ->
+                    if (!handled) {
+                        LogUtil.w(AppConfig.TAG, "Split bypass list applied, but no service received the restart")
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to apply split bypass list", e)
+                toastError(R.string.home_split_failed)
+            }
+        }
+    }
+
     /** The predicate behind the first-run screen; reads storage: call off the main thread. */
     private fun isFirstRunNow(): Boolean = isFirstRun(hasSubscriptions(), dataSource.getServerGuidList("").size)
 
@@ -772,6 +846,7 @@ class MainViewModel(
                             true
                         }
                         is PendingRules.Import -> dataSource.resetRoutingRulesets(pending.json)
+                        is PendingRules.AddRouting -> dataSource.addRoutingRulesets(pending.json)
                     }
                     if (!applied) {
                         toastError(R.string.home_import_rules_failed)

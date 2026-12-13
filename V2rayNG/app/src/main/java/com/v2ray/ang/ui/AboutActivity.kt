@@ -101,6 +101,11 @@ fun AboutScreen(
                     onClick = { Utils.openUri(context, AppConfig.APP_URL) }
                 )
                 SettingsMenuItem(
+                    icon = painterResource(R.drawable.ic_source_code_24dp),
+                    title = stringResource(R.string.title_github_repository),
+                    onClick = { Utils.openUri(context, AppConfig.APP_URL) }
+                )
+                SettingsMenuItem(
                     icon = painterResource(R.drawable.license_24px),
                     title = stringResource(R.string.title_oss_license),
                     onClick = { showOssDialog = true }

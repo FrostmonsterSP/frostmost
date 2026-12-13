@@ -3,6 +3,7 @@ package com.v2ray.ang.ui
 import android.content.Intent
 import android.os.Bundle
 import androidx.compose.runtime.Composable
+import com.v2ray.ang.handler.ImportClassifier
 import com.v2ray.ang.ui.base.BaseComponentActivity
 import com.v2ray.ang.ui.main.MainActivity
 import com.v2ray.ang.ui.main.deepLinkExtra
@@ -19,9 +20,20 @@ class UrlSchemeActivity : BaseComponentActivity() {
         super.onCreate(savedInstanceState)
         // A recreated activity must not send the same link twice.
         if (savedInstanceState == null) {
-            startActivity(
-                Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_IMPORT_LINK, linkFrom(intent))
-            )
+            val link = linkFrom(intent)
+            val target = Intent(this, MainActivity::class.java)
+            val routing = routingLink(intent)
+            if (routing != null) {
+                target.putExtra(MainActivity.EXTRA_IMPORT_ROUTING_LINK, routing)
+            } else {
+                val split = splitLink(intent)
+                if (split != null) {
+                    target.putExtra(MainActivity.EXTRA_IMPORT_SPLIT_LINK, split)
+                } else {
+                    target.putExtra(MainActivity.EXTRA_IMPORT_LINK, link)
+                }
+            }
+            startActivity(target)
         }
         finish()
     }
@@ -37,8 +49,32 @@ class UrlSchemeActivity : BaseComponentActivity() {
             if (source.type == "text/plain") sharedTextExtra(source.getStringExtra(Intent.EXTRA_TEXT)) else ""
         Intent.ACTION_VIEW -> {
             val data = source.data
-            deepLinkExtra(data?.host, data?.getQueryParameter("url"), data?.fragment)
+            // New payload hosts (add/crypt/routing/split) carry their link Base64URL-encoded in the
+            // path; the old install-config/install-sub contract stays on the `url` query parameter.
+            // add/crypt validate the transported address like install-config; routing and split are
+            // handed to [routingLink] and [splitLink] respectively.
+            when (data?.host) {
+                ImportClassifier.HOST_ADD, ImportClassifier.HOST_CRYPT ->
+                    ImportClassifier.parseImportPayloadDeepLink(data?.scheme, data?.host, data?.encodedPath).orEmpty()
+                in ImportClassifier.payloadHosts ->
+                    ImportClassifier.parsePayloadDeepLink(data?.scheme, data?.host, data?.encodedPath).orEmpty()
+                else -> deepLinkExtra(data?.host, data?.getQueryParameter("url"), data?.fragment)
+            }
         }
         else -> ""
     }
+
+    /** The validated http(s) URL a `routing` deep link downloads its ruleset from, or null when none. */
+    private fun routingLink(source: Intent): String? =
+        if (source.action == Intent.ACTION_VIEW) {
+            val data = source.data
+            ImportClassifier.parseRoutingDeepLink(data?.scheme, data?.host, data?.encodedPath)
+        } else null
+
+    /** The validated http(s) URL a `split` deep link downloads its app-bypass list from, or null when none. */
+    private fun splitLink(source: Intent): String? =
+        if (source.action == Intent.ACTION_VIEW) {
+            val data = source.data
+            ImportClassifier.parseSplitDeepLink(data?.scheme, data?.host, data?.encodedPath)
+        } else null
 }

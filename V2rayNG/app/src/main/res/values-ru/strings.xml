@@ -300,6 +300,7 @@
     <string name="title_qr_code">QR-код</string>
     <string name="title_about">О приложении</string>
     <string name="title_source_code">Исходный код</string>
+    <string name="title_github_repository">Репозиторий на GitHub</string>
     <string name="title_oss_license">Лицензии открытого исходного кода</string>
     <string name="title_translators">Переводчики</string>
     <string name="about_fork_notice">FrostMost — исключительно графический форк v2rayNG. Сетевой движок и код протоколов — неизменённый код апстрима.</string>
@@ -397,6 +398,7 @@
     <string name="routing_settings_add_rule">Добавить правило</string>
     <string name="routing_settings_import_predefined_rulesets">Импорт набора правил</string>
     <string name="routing_settings_import_rulesets_tip">Существующие правила будут удалены. Продолжить?</string>
+    <string name="routing_settings_import_rulesets_add_tip">Набор правил будет добавлен и включён. Продолжить?</string>
     <string name="routing_settings_import_rulesets_from_clipboard">Импорт правил из буфера обмена</string>
     <string name="routing_settings_import_rulesets_from_qrcode">Импорт правил из QR-кода</string>
     <string name="routing_settings_export_rulesets_to_clipboard">Экспорт правил в буфер обмена</string>
@@ -684,6 +686,8 @@
     <string name="home_first_manual">Настроить вручную</string>
     <string name="home_import_downloading">Скачиваю подписку…</string>
     <string name="home_import_retry">Повторить</string>
+    <string name="home_split_applied">Список обхода применён: %1$d приложений, %2$d пропущено</string>
+    <string name="home_split_failed">Не удалось применить список обхода</string>
     <string name="home_link_confirm">Добавить подписку «%1$s»?</string>
     <string name="home_traffic_unlimited_short">Без лимита</string>
     <string name="home_traffic_of_short">из %1$s</string>

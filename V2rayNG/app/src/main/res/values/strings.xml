@@ -300,6 +300,7 @@
     <string name="title_qr_code">QR code</string>
     <string name="title_about">About</string>
     <string name="title_source_code">Source code</string>
+    <string name="title_github_repository">GitHub repository</string>
     <string name="title_oss_license">Open-source licenses</string>
     <string name="title_translators">Translators</string>
     <string name="about_fork_notice">FrostMost is a graphical-only fork of v2rayNG. The network engine and protocol code are unchanged upstream code.</string>
@@ -393,6 +394,7 @@
     <string name="routing_settings_add_rule">Add rule</string>
     <string name="routing_settings_import_predefined_rulesets">Import predefined rulesets</string>
     <string name="routing_settings_import_rulesets_tip">Existing rulesets will be deleted. Continue?</string>
+    <string name="routing_settings_import_rulesets_add_tip">The ruleset will be added and enabled. Continue?</string>
     <string name="routing_settings_import_rulesets_from_clipboard">Import ruleset from clipboard</string>
     <string name="routing_settings_import_rulesets_from_qrcode">Import ruleset from QR code</string>
     <string name="routing_settings_export_rulesets_to_clipboard">Export ruleset to clipboard</string>
@@ -681,6 +683,8 @@
     <string name="home_first_manual">Set up manually</string>
     <string name="home_import_downloading">Downloading the subscription…</string>
     <string name="home_import_retry">Retry</string>
+    <string name="home_split_applied">Bypass list applied: %1$d apps, %2$d skipped</string>
+    <string name="home_split_failed">Failed to apply bypass list</string>
     <string name="home_link_confirm">Add the subscription “%1$s”?</string>
     <string name="home_traffic_unlimited_short">No limit</string>
     <string name="home_traffic_of_short">of %1$s</string>

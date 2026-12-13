@@ -111,7 +111,10 @@ internal fun HomeSheetHost(
     }
     if (pendingRules != null) {
         ConfirmDialog(
-            message = stringResource(R.string.routing_settings_import_rulesets_tip),
+            message = stringResource(
+                if (pendingRules is PendingRules.AddRouting) R.string.routing_settings_import_rulesets_add_tip
+                else R.string.routing_settings_import_rulesets_tip
+            ),
             onConfirm = { onAction(MainAction.ConfirmRules) },
             onDismiss = { onAction(MainAction.DismissRules) },
         )

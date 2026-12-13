@@ -24,15 +24,18 @@ abstract class MmkvStorageTestCase {
     /** The index, subscription and profile stores, cleared before every test. */
     protected val mainValues = mutableMapOf<String, String>()
     protected val subValues = mutableMapOf<String, String>()
+    protected val settingsValues = mutableMapOf<String, String>()
     private val profileValues = mutableMapOf<String, String>()
 
     @BeforeEach
     fun prepareStorage() {
         mainValues.clear()
         subValues.clear()
+        settingsValues.clear()
         profileValues.clear()
         stub(main, mainValues)
         stub(subs, subValues)
+        stub(settings, settingsValues)
         stub(profiles, profileValues)
     }
 

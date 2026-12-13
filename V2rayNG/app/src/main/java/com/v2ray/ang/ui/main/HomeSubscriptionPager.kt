@@ -77,18 +77,6 @@ private val HOME_DOT_SIZE = 8.dp
 private val HOME_DOT_ACTIVE_WIDTH = 20.dp
 
 /**
- * How much of a neighbouring card shows beside the current one. This sliver is what tells a finger
- * the card can move before the dots under it have been read, and it is the mockup's `28px` padding.
- *
- * It is applied to *both* ends of the pager, not only to the end. With a one-sided padding the page
- * area is flush against the pager's start edge, so the page that arrives from the left during a
- * rightward swipe is clipped at that edge and the card looks pinned to it. Symmetric padding keeps
- * every page, whichever direction it arrives from, completely inside the page area with both of its
- * edges visible.
- */
-private val HOME_NEXT_CARD_PEEK = 28.dp
-
-/**
  * The height of both figure rails in the card, traffic and expiry.
  *
  * One constant for the pair keeps them from drifting apart: two rails measuring different things
@@ -171,11 +159,10 @@ private fun SwipeDots(count: Int, selected: Int, onAccent: Boolean) {
  * nothing to switch to. Scrolls this composable starts itself to follow [shownId] never send it, so
  * state and pager cannot loop. Pages are keyed by domain id, never by position.
  *
- * The pager's content padding is symmetric, [HOME_NEXT_CARD_PEEK] at each end, so a page always
- * fills the page area minus that sliver. The page that comes back from the left during a rightward
- * swipe is then as visible as the one waiting on the right; with end-only padding it began flush
- * against the pager's start edge and looked cut off there. A single card takes no padding, because a
- * lone card has no neighbour to hint at.
+ * A page fills the whole page area — the connection area above it already pads both sides with
+ * [FrostSpacing.screenH], so each card reaches the same offset from the screen edges as the top bar
+ * and the other blocks of the main screen, and no neighbour card slips past the screen edge. The
+ * swipe dots under the current card remain the only affordance that more subscriptions exist.
  */
 @Composable
 internal fun HomeSubscriptionPager(
@@ -231,7 +218,7 @@ internal fun HomeSubscriptionPager(
     HorizontalPager(
         state = pagerState,
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = if (single) PaddingValues(horizontal = 0.dp) else PaddingValues(horizontal = HOME_NEXT_CARD_PEEK),
+        contentPadding = PaddingValues(horizontal = 0.dp),
         pageSpacing = FrostSpacing.s,
         userScrollEnabled = !single,
         key = { page -> cards.getOrNull(page)?.id ?: "home-card-$page" },

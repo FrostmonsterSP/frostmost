@@ -186,3 +186,199 @@ whitespace outside touched declarations or reorder imports except as the diff re
   issue requires it. Keep a stable path for supported non-preview devices, gate by runtime API or
   feature availability, and test both paths. After an API guard, opt-in, or lint suppression, run
   `:app:lintPlaystoreDebug` and also `:app:lintFdroidDebug` when behavior differs by distribution.
+
+## Commit format
+
+Every commit message must contain two parts:
+
+1. **Short description of changes** — a header in the format `<type>: <gist>` in the imperative mood,
+   e.g. `docs: clarify NED routing snapshot`. The body is 1–2 sentences about what was changed and why.
+2. **Historical record of changes made** — a `## Changes` section listing affected paths and what was
+   done with each (added / modified / deleted / renamed).
+
+Example:
+
+```
+docs: clarify NED routing snapshot
+Update the NED routing section of the migration baseline to reflect the
+reconciled decision from D-SEC26 (session TTL/revoke).
+## Changes
+- docs/migration/3x-ui-mapping.md — clarified the correspondence between old and new routing rules for NED nodes.
+- docs/decisions/2026-12-09-open-decisions.md — added a link to the updated routing section.
+## Verification
+- gofmt -l . — empty
+- go vet ./... — clean
+- go test ./... — all packages passed
+```
+
+Commit types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `build`, `ci`, `perf`, `security`. Pull requests must identify affected nodes, explain the changes, list validation performed, and reference an issue if one exists.
+
+LOCAL INSTRUCTIONS - START
+
+# FrostMost fork notes (local, worktree-specific)
+
+Applies to this checkout only. Kept inside this block so an upstream synchronization never carries
+it. Nothing here overrides the rules above; it records how this worktree is set up and what the fork
+has already changed.
+
+## Build in this worktree
+
+`$HOME/.gradle` is mounted read-only here, so the wrapper fails while unpacking its distribution
+lock, and `/tmp` does not survive between commands. Build with a Gradle home inside the worktree:
+
+```sh
+cd V2rayNG
+JAVA_HOME=/home/frostmonster/fork-toolchain/jdk21 \
+GRADLE_USER_HOME=/home/frostmonster/Projects/Personal/v2rayNG/.tmp/gradle-home \
+./gradlew :app:testPlaystoreDebugUnitTest --offline
+```
+
+`.tmp/` holds that cache and the screenshots of device runs. It is not tracked; leave it out of
+commits and delete it only when no device check needs it.
+
+## Fork design references
+
+- `docs/superpowers/specs/2026-11-07-friendly-fork-ui-design.md` — the agreed design.
+- `docs/superpowers/specs/2026-11-07-friendly-fork-ui-mockup.html` — source of truth for look and text.
+- `docs/superpowers/specs/2026-11-08-fork-ui-design-map.md` — what the screen actually is: colors,
+  blocks, dimensions, measured on a device. Update it with the same diff whenever a change moves a
+  size, a color, or a block.
+- `docs/superpowers/specs/2026-12-08-current-build.md` — implemented behavior and outstanding device
+  checks as of commit `699fdf86`. The standalone-client design and execution plan are proposals.
+
+Only Russian and English are supported locales (`localeFilters`). New or changed visible text needs
+`values/strings.xml` and `values-ru/strings.xml`; do not touch the other translation folders, so an
+upstream merge stays clean.
+
+## The FrostMost design system (ui/compose/Frost*.kt)
+
+The interface was rebuilt from scratch; the previous components (`HomeTile`, `OnBackgroundColors`,
+`homeNeutralSurface`, `warnColors`, the servers bottom sheet) are **deleted**. Do not reintroduce
+them, and do not write a new clickable-plus-background combination by hand.
+
+- `FrostSurface.kt` — `FrostSurfaceColors(container, content)` and `FrostSurface`. The background and
+  its foreground are created together and pushed down through `LocalContentColor`, which is why text
+  can no longer end up black-on-black. Every coloured block goes through this.
+- `FrostTypography.kt` — Manrope (OFL, Cyrillic verified in the packaged APK), an 8-step scale.
+  Do not set font sizes ad hoc; use `MaterialTheme.typography`.
+- `FrostShapes.kt` / `FrostSpacing.kt` — closed scales for radii, elevation and spacing. Every gap and
+  corner comes from here.
+- `FrostComponents.kt` / `FrostStructure.kt` — buttons, chips, card groups, form sections, rows and
+  the one switch of the app.
+- Theme wiring lives in `Theme.kt` (`FrostTypography`, `FrostShapesForComposition`, `LocalStatusColors`).
+- `ColourSchemeTest` asserts the contrast thresholds. A colour that fails it is not a fix.
+
+## Home screen state that is easy to break
+
+- A subscription's identity is its group id and a server's is its GUID. A card stores an index into
+  the accent palette (`HomeCard.accent`), never a colour: the palette is chosen per theme by
+  `accentColor(accent, dark)`, so a stored index survives a palette change.
+- White on an accent must stay at 4.5:1 or better, including over `HOME_ON_ACCENT_OVERLAY`. Both
+  palettes are checked by `HomeModelsTest` and `ColourSchemeTest`.
+- A status label never sits directly on a saturated accent: it travels in a chip with its own
+  background (measured 1.08–1.29:1 otherwise, at every hue).
+- Section expansion, the search text and the shown group must survive rotation; keys are domain ids
+  (group id, server GUID), never list positions.
+- The configuration area has one vertical scroll owner. `LazyColumn` cannot be measured inside
+  `verticalScroll`, so the short-window path renders eager content instead.
+
+## Group order and the card's rails (learned the hard way)
+
+- The internal default group (`AppConfig.DEFAULT_SUBSCRIPTION_ID`, remarks `"Default"`) is storage for
+  servers without a subscription, not a group the user added, and must sort **last**. The rule lives in
+  `handler/SubscriptionGroupOrder.kt` and is applied where a group is **added**
+  (`MmkvManager.encodeSubscription`). Applying it only where the default group is *created* does not
+  work: on a fresh install it is the only group, and the import that breaks the order happens later.
+  Do not delete the group — `decodeAllServerList`, `OrphanProfileCleaner` and the server migration read
+  it.
+- The expiry rail measures the subscription's own period, not a fixed window: the anchor is the 2nd of
+  the current month (the 2nd of the previous one before the 2nd), and the share is
+  `remaining / (expire - anchor)`. A fixed 30-day window pins the rail at 1.0 for every subscription
+  longer than a month, which is all of them. The traffic rail keeps `used / total`; it is empty only
+  because an unlimited plan has no denominator.
+- **Both rails are drawn on every card**, `0f` when there is nothing to measure. Skipping a rail
+  changed the card's height between subscriptions and read as a different widget.
+- `MMKV` handles are static, so JVM suites that touch `MmkvManager` must share one stubbing of them —
+  extend `MmkvStorageTestCase`, which installs the handles once. Two suites that each `reset` and
+  re-stub the same mocks in `@BeforeEach` silently cancel each other, and the failure shows up as a
+  different suite breaking depending on run order.
+
+## Device checks in this worktree
+
+Wireless adb devices can drop off between sessions; do not hardcode a serial — read `adb devices`
+each time. The app under test is `pro.depworks.frostmost`; the
+APK filename changes with every commit. Find it in
+`V2rayNG/app/build/outputs/apk/playstore/debug/output-metadata.json`. `adb shell
+pm clear` gives a true fresh install, and the stored index can be read without root through
+`adb shell "run-as pro.depworks.frostmost cat files/mmkv/MAIN" | strings`.
+
+`./gradlew :app:assemblePlaystoreDebug` can report success while leaving an older APK in place; check
+the file's timestamp before installing it.
+
+## Current fork behavior and versioning
+
+- The logo opens the system menu. The home row “Приложения с обходом” opens per-app VPN bypass
+  settings; it displays the current state. The default routing preset for a new install is Russia.
+- New server subscriptions default to automatic updates every 120 minutes. An explicit user choice
+  must survive save/load. The split-app URL is global, HTTPS-only, and supplies exact Android package
+  names, one per line. A rejected or empty response must retain the previously applied selection.
+  The applied selection enables bypass and must reach a running VPN through service restart.
+- Development `versionName` is `0.9.9rc+<first 8 characters of HEAD>`; the planned release base is
+  `1.0.0`. Commit changes before making a distributable APK, then check the SHA in
+  `output-metadata.json` against `git rev-parse --short=8 HEAD`. The updater compares base versions
+  without `+` build metadata. Do not mistake the SHA for an Android `versionCode` increment.
+- The current behavior is documented in `docs/superpowers/specs/2026-12-08-current-build.md`.
+  Update that file when these contracts change and record device checks actually performed.
+
+## Brand assets in the app
+
+Five places draw the brand mark and they must all show one shape:
+`docs/superpowers/specs/brand-kit-v2/icons/frostmost-symbol.svg` (the kit), the launcher
+`mipmap-*/ic_launcher*.png`, `drawable/ic_brand_mark.xml` (top bar, neutral page),
+`drawable/ic_brand_mark_on_accent.xml` (top bar on the accented page) and
+`drawable-*/ic_stat_name.png` (notification and quick-settings tile).
+
+- `.tmp/logo/gen_logo.py` reads the two paths out of the kit's SVG and rewrites the two vector
+  drawables and the five `ic_stat_name` bitmaps. Change the mark in the kit and re-run it; do not
+  hand-edit those files. The script lives in `.tmp/` on purpose — it is a tool, not shipped code.
+- `ic_stat_name` is the **monochrome** glyph: the status bar tints it, so only its alpha matters, and
+  a coloured icon there turns into a white blob. It is 24 dp at every density.
+- `ic_stat_proxy` / `ic_stat_direct` are the traffic glyphs the running VPN notification switches to
+  once traffic passes `NOTIFICATION_ICON_THRESHOLD` (`NotificationManager.updateNotification`).
+  They are FrostMost marks now, generated by `.tmp/logo/gen_traffic_icons.py`; do not hand-edit.
+  The pair is distinguished by two different markers, because a single one does not work:
+  `proxy` makes the peak an up-arrow, `direct` leaves the peak and cuts an 8-unit slot through
+  the arch. Tried and rejected, by rendering at 24 px: an arrow or globe *beside* the mark
+  (no room — the mark alone uses 18 of 24 dp), a badge disc in the corner (loses the mark), and
+  distinguishing only the arch (made `proxy` pixel-identical to `ic_stat_name`, so proxy traffic
+  and no traffic looked the same). All three glyphs share one ink bounding box, so the icon does
+  not change size when it swaps.
+
+## The TV banner and the store icon
+
+Two more surfaces carry the brand mark. Both were still upstream's v2rayNG artwork (a black "V"
+plus the old wordmark) inside the FrostMost package until they were replaced from the kit.
+
+- `mipmap-xhdpi/ic_banner.png` (leanback banner, referenced by `android:banner` in the manifest)
+  and `mipmap-xhdpi/ic_banner_foreground.png` (the same banner's adaptive layer) come from the
+  kit's `frostmost-wordmark-horizontal.svg`. Regenerate with `.tmp/logo/gen_banner.py`; do not
+  hand-edit the PNGs. The foreground layer must keep a transparent ground and carry the mark in
+  `#3D57B2`, because `mipmap-anydpi-v26/ic_banner.xml` paints `@color/ic_banner_background`
+  (`#FFFFFF`) behind it — a white mark there would vanish.
+- `fastlane/metadata/android/en-US/images/icon.png` (store listing, 512×512) is rasterised
+  straight from the kit's `frostmost-app-icon.svg`, which already carries the rounded-square
+  ground and safe margins.
+
+## Open work
+
+`docs/superpowers/plans/2026-11-08-post-rebuild-tasks.md` lists the tasks accepted at the first
+review of the rebuilt interface (remove the selected-server tick, replace borders with tonal
+separation, replace the default accent palette, toggle the VPN from the whole card, tint the whole
+page while connected, drop Restart and move Check into the Servers header).
+
+The UI rework landed in `friendly-fork-ui` commits before this note. The previous backlog
+(`2026-11-08-ui-polish-backlog.md`) is closed by the rebuild (`2026-11-08-frostmost-rebuild-plan.md`).
+Treat a spec under `docs/superpowers/specs/` whose header says "целевая" as a proposal, not as
+implemented behavior.
+
+LOCAL INSTRUCTIONS - END
