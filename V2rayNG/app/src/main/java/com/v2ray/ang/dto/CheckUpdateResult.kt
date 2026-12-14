@@ -6,5 +6,7 @@ data class CheckUpdateResult(
     val releaseNotes: String? = null,
     val downloadUrl: String? = null,
     val error: String? = null,
-    val isPreRelease: Boolean = false
+    val isPreRelease: Boolean = false,
+    /** ABI suffix of the selected asset (`arm64-v8a`, `universal`, …); the download must match it. */
+    val apkAbi: String? = null,
 )

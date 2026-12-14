@@ -4,86 +4,156 @@ import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Process
 import androidx.core.content.pm.PackageInfoCompat
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.dto.CheckUpdateResult
 import com.v2ray.ang.dto.GitHubRelease
 import com.v2ray.ang.dto.UrlContentRequest
-import com.v2ray.ang.extension.concatUrl
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import java.io.File
 import java.io.IOException
 import java.net.URI
+import java.util.zip.ZipFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 object UpdateCheckerManager {
-    suspend fun checkForUpdate(includePreRelease: Boolean = false): CheckUpdateResult = withContext(Dispatchers.IO) {
-        val url = if (includePreRelease) {
-            AppConfig.APP_API_URL
-        } else {
-            AppConfig.APP_API_URL.concatUrl("latest")
+    /** Asset suffix of the APK that carries every ABI. */
+    internal const val UNIVERSAL_ABI = "universal"
+
+    /**
+     * Checks the release channel of this build for a newer APK of the same edition and ABI.
+     *
+     * @param includeCandidates the user's opt-in to candidate releases; a non-release build
+     * always reads the candidate channel.
+     */
+    suspend fun checkForUpdate(
+        context: Context,
+        includeCandidates: Boolean = false,
+    ): CheckUpdateResult = withContext(Dispatchers.IO) {
+        // Store-delivered installs must be updated by their store; until that path exists
+        // the store checker reports NotImplemented and GitHub stays the source.
+        val source = InstallSourceResolver.resolve(context)
+        when (val store = StoreUpdateChecker.check(context, source)) {
+            is StoreUpdateChecker.Result.Checked -> return@withContext store.result
+            StoreUpdateChecker.Result.NotImplemented -> Unit
         }
 
-        val proxyUsername = SettingsManager.getSocksUsername()
-        val proxyPassword = SettingsManager.getSocksPassword()
-
-        var response = HttpUtil.getUrlContent(
-            UrlContentRequest(
-                url = url,
-                timeout = 5000
-            )
-        )
-        if (response.isNullOrEmpty()) {
-            val httpPort = SettingsManager.getHttpPort()
-            response = HttpUtil.getUrlContent(
-                UrlContentRequest(
-                    url = url,
-                    timeout = 5000,
-                    httpPort = httpPort,
-                    proxyUsername = proxyUsername,
-                    proxyPassword = proxyPassword
-                )
-            )
-                ?: throw IllegalStateException("Failed to get response")
-        }
-
-        val latestRelease = if (includePreRelease) {
-            JsonUtil.fromJsonSafe(response, Array<GitHubRelease>::class.java)
-                ?.firstOrNull()
-                ?: throw IllegalStateException("No pre-release found")
-        } else {
-            JsonUtil.fromJsonSafe(response, GitHubRelease::class.java)
-        }
-        checkNotNull(latestRelease) { "Invalid release response" }
+        val channel = channelFor(BuildConfig.VERSION_NAME, includeCandidates)
+        val response = fetch("${AppConfig.APP_API_URL}?per_page=$RELEASE_PAGE_SIZE")
+        val releases = JsonUtil.fromJsonSafe(response, Array<GitHubRelease>::class.java)?.toList()
+        checkNotNull(releases) { "Invalid release response" }
+        val latestRelease = pickRelease(releases, channel)
+            ?: return@withContext CheckUpdateResult(hasUpdate = false)
 
         val latestVersion = latestRelease.tagName.removePrefix("v")
         LogUtil.i(
             AppConfig.TAG,
-            "Found new version: $latestVersion (current: ${BuildConfig.VERSION_NAME})"
+            "Latest ${channel.name.lowercase()} release: $latestVersion (current: ${BuildConfig.VERSION_NAME})"
         )
 
         return@withContext if (compareVersions(latestVersion, BuildConfig.VERSION_NAME) > 0) {
-            val asset = selectApk(
-                latestRelease.assets,
-                Build.SUPPORTED_ABIS.toList(),
-                BuildConfig.APPLICATION_ID.endsWith(".fdroid"),
-            ) ?: error("No compatible APK found")
+            val abiOrder = apkAbiOrder(
+                installedAbis = apkAbis(File(context.applicationInfo.sourceDir)),
+                runtimeAbis = runtimeAbis(),
+                deviceAbis = Build.SUPPORTED_ABIS.toList(),
+            )
+            val selected = selectApk(latestRelease.assets, abiOrder, BuildConfig.FLAVOR == FDROID_FLAVOR)
+                ?: error("No APK for ${BuildConfig.FLAVOR} $abiOrder in $latestVersion")
             CheckUpdateResult(
                 hasUpdate = true,
                 latestVersion = latestVersion,
                 releaseNotes = latestRelease.body,
-                downloadUrl = asset.browserDownloadUrl,
-                isPreRelease = latestRelease.prerelease
+                downloadUrl = selected.asset.browserDownloadUrl,
+                isPreRelease = latestRelease.prerelease,
+                apkAbi = selected.abi,
             )
         } else {
             CheckUpdateResult(hasUpdate = false)
         }
     }
+
+    private const val RELEASE_PAGE_SIZE = 30
+    private const val FDROID_FLAVOR = "fdroid"
+
+    private fun fetch(url: String): String {
+        val response = HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = 5000))
+        if (!response.isNullOrEmpty()) return response
+        return HttpUtil.getUrlContent(
+            UrlContentRequest(
+                url = url,
+                timeout = 5000,
+                httpPort = SettingsManager.getHttpPort(),
+                proxyUsername = SettingsManager.getSocksUsername(),
+                proxyPassword = SettingsManager.getSocksPassword(),
+            )
+        ) ?: throw IllegalStateException("Failed to get response")
+    }
+
+    /**
+     * GitHub releases carry the channel in their `prerelease` flag: `stable` releases are
+     * regular ones, `candidate` releases are marked prerelease.
+     */
+    enum class UpdateChannel { STABLE, CANDIDATE }
+
+    /** A release build (`1.0.0`, `1.0.0-2`) reads stable; `rc` or `+sha` builds read candidate. */
+    internal fun channelFor(versionName: String, includeCandidates: Boolean): UpdateChannel =
+        if (includeCandidates || !isReleaseVersion(versionName)) UpdateChannel.CANDIDATE else UpdateChannel.STABLE
+
+    internal fun isReleaseVersion(versionName: String): Boolean =
+        '+' !in versionName && parseVersion(versionName).preRelease.isEmpty()
+
+    /**
+     * The newest release visible to [channel]. The candidate channel also sees stable releases,
+     * so a candidate build moves on to the stable release that supersedes it.
+     */
+    internal fun pickRelease(releases: List<GitHubRelease>, channel: UpdateChannel): GitHubRelease? =
+        releases
+            .filter { channel == UpdateChannel.CANDIDATE || !it.prerelease }
+            .maxWithOrNull { a, b -> compareVersions(a.tagName, b.tagName) }
+
+    /** ABIs whose native libraries the APK carries, read from its `lib/<abi>/` entries. */
+    internal fun apkAbis(apk: File): Set<String> = runCatching {
+        ZipFile(apk).use { zip ->
+            zip.entries().asSequence()
+                .map { it.name.split('/') }
+                .filter { it.size > 2 && it[0] == "lib" && it[1].isNotEmpty() }
+                .map { it[1] }
+                .toSet()
+        }
+    }.onFailure { LogUtil.w(AppConfig.TAG, "Cannot read ABIs of ${apk.name}", it) }.getOrDefault(emptySet())
+
+    /** ABIs the running process can load, in the order the package manager prefers them. */
+    private fun runtimeAbis(): List<String> =
+        (if (Process.is64Bit()) Build.SUPPORTED_64_BIT_ABIS else Build.SUPPORTED_32_BIT_ABIS).toList()
+
+    /**
+     * Asset ABIs to look for, in order.
+     *
+     * A split APK updates to the same split only. A universal APK updates to the split of the ABI
+     * the system installed it with (the first ABI of the running process it carries), and to
+     * another universal APK only when that split is missing. When the installed ABIs cannot be
+     * read, the device's preference order is used.
+     */
+    internal fun apkAbiOrder(
+        installedAbis: Set<String>,
+        runtimeAbis: List<String>,
+        deviceAbis: List<String>,
+    ): List<String> = when {
+        installedAbis.size == 1 -> listOf(installedAbis.single())
+        installedAbis.size > 1 ->
+            listOfNotNull(runtimeAbis.firstOrNull { it in installedAbis }, UNIVERSAL_ABI)
+        else -> deviceAbis + UNIVERSAL_ABI
+    }
+
+    /** Whether a downloaded APK carries exactly the native libraries its asset name promises. */
+    internal fun matchesAbi(apkAbis: Set<String>, expectedAbi: String): Boolean =
+        if (expectedAbi == UNIVERSAL_ABI) apkAbis.size > 1 else apkAbis == setOf(expectedAbi)
 
     internal fun compareVersions(version1: String, version2: String): Int {
         val v1 = parseVersion(version1)
@@ -105,7 +175,7 @@ object UpdateCheckerManager {
     }
 
     /**
-     * Parses a release tag or version name such as `0.9.0rc`, `v0.9.0-rc1` or `2.3.15`.
+     * Parses a release tag or version name such as `0.9.0rc`, `v0.9.0-rc1`, `1.0.0-2` or `2.3.15`.
      *
      * Only the leading digits of each dot-separated segment are compared numerically; anything
      * after them (`rc`, `-rc1`, `beta`) is kept as a pre-release marker. The previous
@@ -133,24 +203,35 @@ object UpdateCheckerManager {
             numbers += digits.toIntOrNull() ?: 0
         }
 
+        // A purely numeric `-N` suffix is a release revision, not a pre-release:
+        // 1.0.0 < 1.0.0-2 < 1.0.0-3 < 1.0.1rc < 1.0.1.
+        if (REVISION.matches(preRelease)) {
+            numbers += preRelease.substring(1).toInt()
+            preRelease.clear()
+        }
+
         return ParsedVersion(numbers, preRelease.toString().trimStart('-', '+', '_', ' '))
     }
 
+    private val REVISION = Regex("-\\d{1,9}")
+
     internal data class ParsedVersion(val numbers: List<Int>, val preRelease: String)
+
+    internal data class SelectedApk(val asset: GitHubRelease.Asset, val abi: String)
 
     internal fun selectApk(
         assets: List<GitHubRelease.Asset>,
-        supportedAbis: List<String>,
+        abiOrder: List<String>,
         fdroid: Boolean,
-    ): GitHubRelease.Asset? {
-        for (abi in supportedAbis + "universal") {
+    ): SelectedApk? {
+        for (abi in abiOrder) {
             val suffix = if (fdroid) "-fdroid_$abi.apk" else "_$abi.apk"
             val asset = assets.firstOrNull {
                 it.name.endsWith(suffix, ignoreCase = true) &&
                     (fdroid || !it.name.endsWith("-fdroid_$abi.apk", ignoreCase = true)) &&
                     isReleaseApkUrl(it.browserDownloadUrl, it.name)
             }
-            if (asset != null) return asset
+            if (asset != null) return SelectedApk(asset, abi)
         }
         return null
     }
@@ -173,6 +254,7 @@ object UpdateCheckerManager {
     suspend fun downloadUpdate(context: Context, update: CheckUpdateResult): File = withContext(Dispatchers.IO) {
         val url = requireNotNull(update.downloadUrl)
         val version = requireNotNull(update.latestVersion)
+        val abi = requireNotNull(update.apkAbi)
         require(isReleaseApkUrl(url))
 
         val dir = File(context.cacheDir, "updates")
@@ -209,6 +291,7 @@ object UpdateCheckerManager {
                 version,
                 candidate.versionName,
             )) { "Downloaded APK does not match the expected app and version" }
+            check(matchesAbi(apkAbis(apk), abi)) { "Downloaded APK does not carry the expected ABI $abi" }
             verified = true
             apk
         } finally {

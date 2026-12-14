@@ -6,6 +6,16 @@ on:
       release_tag:
         required: false
         type: string
+      # The in-app updater reads the channel from the release's prerelease flag: a release build
+      # (versionName without a pre-release marker or +build metadata) reads stable releases only,
+      # any other build reads candidate and stable releases.
+      channel:
+        required: false
+        type: choice
+        default: stable
+        options:
+          - stable
+          - candidate
   push:
     branches:
       # The fork's own code. `upstream-mirror` holds an untouched copy of 2dust/v2rayNG and is
@@ -135,6 +145,26 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
 
     steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Check tag and channel against versionName
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' V2rayNG/app/build.gradle.kts)
+          if [ "$RELEASE_TAG" != "$VERSION" ]; then
+            echo "::error::release_tag $RELEASE_TAG differs from versionName $VERSION; the updater compares the tag with the APK's versionName."
+            exit 1
+          fi
+          # A stable release is a plain version with an optional numeric revision (1.0.0, 1.0.0-2).
+          if [ "$CHANNEL" = stable ] && ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+(\.[0-9]+)*(-[0-9]+)?$'; then
+            echo "::error::versionName $VERSION is not a release version; publish it to the candidate channel."
+            exit 1
+          fi
+
       - name: Download APK artifacts
         uses: actions/download-artifact@v8
         with:
@@ -177,8 +207,10 @@ jobs:
         with:
           file: release-files/*
           tag: ${{ inputs.release_tag }}
+          release_name: FrostMost ${{ inputs.release_tag }} (${{ inputs.channel }})
           file_glob: true
-          # Not a prerelease: the in-app updater reads /releases/latest, which
-          # skips prereleases and drafts, so marking a normal build "prerelease"
-          # would silently disable update checks for every installed FrostMost.
-          prerelease: false
+          # The prerelease flag is the channel marker: stable releases are regular ones,
+          # candidate releases are prereleases. Builds up to 1.0.0 read /releases/latest,
+          # which skips prereleases, so they never see a candidate.
+          prerelease: ${{ inputs.channel == 'candidate' }}
+          make_latest: ${{ inputs.channel != 'candidate' }}

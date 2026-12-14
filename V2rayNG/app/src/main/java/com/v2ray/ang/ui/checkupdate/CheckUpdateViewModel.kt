@@ -72,7 +72,7 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
                 _updateResult.value = null
                 _readyToInstall.value = false
                 downloadedApk = null
-                val result = UpdateCheckerManager.checkForUpdate(_checkPreRelease.value)
+                val result = UpdateCheckerManager.checkForUpdate(app, _checkPreRelease.value)
                 if (result.hasUpdate) {
                     _updateResult.value = result
                     _showUpdateDialog.value = true
