@@ -44,7 +44,7 @@ Each of these services handles data under its own policy.
 
 ### Logs and messages to the developer
 
-Logs stay on the device until you copy or send them yourself. They may contain server addresses and other sensitive data, so check them first. Issues on GitHub are public. If you write by email, your address and message are used only to reply and to fix the problem.
+Logs stay on the device until you copy or send them yourself. They may contain server addresses and other sensitive data, so check them first. Issues on GitHub are public: do not post passwords, access keys or subscription addresses there.
 
 ### Deleting data
 
@@ -60,8 +60,7 @@ Changes are published in this file. Its history is available in the project repo
 
 ### Contact
 
-frostmost@depworks.pro
-https://github.com/FrostmonsterSP/frostmost/issues (public)
+GitHub issues (public): https://github.com/FrostmonsterSP/frostmost/issues
 
 ---
 
@@ -105,7 +104,7 @@ FrostMost — Android-клиент с открытым кодом для про�
 
 ### Журналы и обращения к разработчику
 
-Журналы остаются на устройстве, пока вы сами их не скопируете или не отправите. В них могут быть адреса серверов и другие чувствительные данные, поэтому сначала проверьте их. Обращения на GitHub публичны. Если вы пишете на почту, ваш адрес и сообщение используются только для ответа и исправления проблемы.
+Журналы остаются на устройстве, пока вы сами их не скопируете или не отправите. В них могут быть адреса серверов и другие чувствительные данные, поэтому сначала проверьте их. Обращения на GitHub публичны: не публикуйте там пароли, ключи доступа и адреса подписок.
 
 ### Удаление данных
 
@@ -121,5 +120,4 @@ FrostMost — Android-клиент с открытым кодом для про�
 
 ### Контакты
 
-frostmost@depworks.pro
-https://github.com/FrostmonsterSP/frostmost/issues (публично)
+Обращения на GitHub (публичные): https://github.com/FrostmonsterSP/frostmost/issues
