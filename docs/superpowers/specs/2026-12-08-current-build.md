@@ -101,14 +101,24 @@ payload — только сообщение об ошибке,Stored rules не 
   GitHub). `StoreUpdateChecker` — заготовка: для всех источников возвращает `NotImplemented`, и
   проверка идёт через GitHub.
 - CI. `workflow_dispatch` принимает `release_tag` и `channel`; публикация падает, если тег не
-  равен `versionName` или нерелизная версия публикуется в `stable`.
+  равен `versionName` или нерелизная версия публикуется в `stable`. Пуш в `master` собирает APK с
+  релизной подписью и кладёт их в артефакты запуска; релиз на GitHub при этом не создаётся, поэтому
+  апдейтер такую сборку не предлагает.
 
-Сборку для релиза следует делать на чистом чекауте с рекурсивной инициализацией сабмодулей и воспроизведением шагов HEV и AAR из `.github/workflows/build.yml`. Версию сверить в `V2rayNG/app/build/outputs/apk/*/release/output-metadata.json` и в метаданных APK. Для `1.0.0-2` JVM-тесты, компиляция Kotlin и сборка локально не запускались (в рабочей среде нет JDK и Android SDK); сборку выполняет CI.
+Сборку для релиза следует делать на чистом чекауте с рекурсивной инициализацией сабмодулей и воспроизведением шагов HEV и AAR из `.github/workflows/build.yml`. Версию сверить в `V2rayNG/app/build/outputs/apk/*/release/output-metadata.json` и в метаданных APK.
+
+Проверки `1.0.2rc` (2026-12-15):
+
+- CI собрал release-APK из `a6f2f11d`. У arm64 и universal обеих дистрибуций сверены `versionName`,
+  `versionCode` и сертификат: он совпадает с `fork.releaseCertSha256`.
+- Локально, до смены `versionName`: `:app:assemblePlaystoreDebug` и `:app:lintPlaystoreDebug` успешны;
+  `:app:testPlaystoreDebugUnitTest` — 394 из 395, падает известный
+  `PendingSwitchTest.canStartAgainAfterCommitAndAfterCancel`.
 
 **Not run (требуют физическое устройство)**
 
 - Обновление `1.0.0` и `1.0.0-2` → `1.0.1` с установленных universal, сплит-APK и F-Droid-сборки.
-
+- Установка `1.0.2rc+<sha>` поверх `1.0.1`.
 - Загрузка обновления через работающий прокси, процент в диалоге и сообщение о чужой подписи на
   debug-сборке.
 - Реальная загрузка списка приложений по HTTPS и её периодический запуск на устройстве.

@@ -35,8 +35,11 @@ per-app VPN bypass. A standalone client with direct library integration is still
   automatic updates every 120 minutes unless configured otherwise.
 - **Per-app bypass.** A shared HTTPS subscription can supply full Android package names to bypass
   the VPN. The home screen opens this setting through “Apps bypassing VPN”.
-- **Build version.** Development builds use `0.9.9rc+<short commit SHA>` as `versionName`; the
-  planned release version is `1.0.0`.
+- **In-app updates.** The updater reads this repository's releases, downloads through the local proxy
+  first and directly second, and shows the progress. A release installs only over an APK signed with
+  the FrostMost release key; for any other build the app explains how to reinstall.
+- **Build version.** The latest release is `1.0.1`. Builds of `master` are unstable: they use
+  `1.0.2rc+<short commit SHA>` as `versionName` and are published as CI artifacts, not as releases.
 
 ### Shared with upstream / Общее с апстримом
 
@@ -67,6 +70,14 @@ updater selects the right one automatically.
 Выбирайте APK под архитектуру устройства (`arm64-v8a` подходит почти любому телефону). `universal`
 работает везде, но больше по размеру. Файлы с `-fdroid` в имени — сборка варианта F-Droid; встроенный
 апдейтер выбирает нужный сам.
+
+Unstable builds of `master` are in the artifacts of the
+[Build APK workflow](https://github.com/FrostmonsterSP/frostmost/actions/workflows/build.yml) (a GitHub
+account is required). They carry the release signature and install over a release of the same edition.
+
+Нестабильные сборки `master` лежат в артефактах
+[workflow Build APK](https://github.com/FrostmonsterSP/frostmost/actions/workflows/build.yml) (нужен
+аккаунт GitHub). Они подписаны релизным ключом и ставятся поверх релиза того же варианта.
 
 > [!IMPORTANT]
 > FrostMost has its own signing keys and is **not** signed with an upstream v2rayNG key.
@@ -124,7 +135,7 @@ Every APK is published next to a detached signature (`<apk>.sig`) and the fork's
 
 ```sh
 gpg --import frostmost-public-key.asc
-gpg --verify frostmost_0.9.2_arm64-v8a.apk.sig frostmost_0.9.2_arm64-v8a.apk
+gpg --verify frostmost_1.0.1_arm64-v8a.apk.sig frostmost_1.0.1_arm64-v8a.apk
 ```
 
 A good result prints `Good signature` and the fingerprint above. If the fingerprint differs, stop:
