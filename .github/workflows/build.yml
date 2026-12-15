@@ -19,9 +19,11 @@ on:
   push:
     branches:
       # The fork's own code. `upstream-mirror` holds an untouched copy of the upstream repository and is
-      # only ever merged *into* this branch; building it would produce an upstream-branded clone
+      # only ever merged *into* these branches; building it would produce an upstream-branded clone
       # under this repository's name.
       - master
+      # Unstable builds: signed APKs in the run's artifacts, no GitHub release.
+      - develop
 
 permissions:
   contents: write

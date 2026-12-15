@@ -38,7 +38,7 @@ per-app VPN bypass. A standalone client with direct library integration is still
 - **In-app updates.** The updater reads this repository's releases, downloads through the local proxy
   first and directly second, and shows the progress. A release installs only over an APK signed with
   the FrostMost release key; for any other build the app explains how to reinstall.
-- **Build version.** The latest release is `1.0.1`. Builds of `master` are unstable: they use
+- **Build version.** The latest release is `1.0.1`. Builds of `develop` are unstable: they use
   `1.0.2rc+<short commit SHA>` as `versionName` and are published as CI artifacts, not as releases.
 
 ### Shared with upstream / Общее с апстримом
@@ -71,11 +71,11 @@ updater selects the right one automatically.
 работает везде, но больше по размеру. Файлы с `-fdroid` в имени — сборка варианта F-Droid; встроенный
 апдейтер выбирает нужный сам.
 
-Unstable builds of `master` are in the artifacts of the
+Unstable builds of `develop` are in the artifacts of the
 [Build APK workflow](https://github.com/FrostmonsterSP/frostmost/actions/workflows/build.yml) (a GitHub
 account is required). They carry the release signature and install over a release of the same edition.
 
-Нестабильные сборки `master` лежат в артефактах
+Нестабильные сборки `develop` лежат в артефактах
 [workflow Build APK](https://github.com/FrostmonsterSP/frostmost/actions/workflows/build.yml) (нужен
 аккаунт GitHub). Они подписаны релизным ключом и ставятся поверх релиза того же варианта.
 
