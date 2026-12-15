@@ -228,10 +228,13 @@ lock, and `/tmp` does not survive between commands. Build with a Gradle home ins
 
 ```sh
 cd V2rayNG
-JAVA_HOME=/home/frostmonster/fork-toolchain/jdk21 \
+JAVA_HOME=<JDK 21> ANDROID_HOME=<Android SDK> \
 GRADLE_USER_HOME=/home/frostmonster/Projects/Personal/v2rayNG/.tmp/gradle-home \
 ./gradlew :app:testPlaystoreDebugUnitTest --offline
 ```
+
+The former `fork-toolchain` directory no longer exists. `V2rayNG/local.properties` is untracked and its
+`sdk.dir` overrides `ANDROID_HOME`, so a stale path there fails the build.
 
 `.tmp/` holds that cache and the screenshots of device runs. It is not tracked; leave it out of
 commits and delete it only when no device check needs it.
@@ -244,7 +247,7 @@ commits and delete it only when no device check needs it.
   blocks, dimensions, measured on a device. Update it with the same diff whenever a change moves a
   size, a color, or a block.
 - `docs/superpowers/specs/2026-12-08-current-build.md` — implemented behavior and outstanding device
-  checks as of commit `699fdf86`. The standalone-client design and execution plan are proposals.
+  checks. The standalone-client design and execution plan are proposals.
 
 Only Russian and English are supported locales (`localeFilters`). New or changed visible text needs
 `values/strings.xml` and `values-ru/strings.xml`; do not touch the other translation folders, so an
@@ -263,9 +266,17 @@ them, and do not write a new clickable-plus-background combination by hand.
   Do not set font sizes ad hoc; use `MaterialTheme.typography`.
 - `FrostShapes.kt` / `FrostSpacing.kt` — closed scales for radii, elevation and spacing. Every gap and
   corner comes from here.
-- `FrostComponents.kt` / `FrostStructure.kt` — buttons, chips, card groups, form sections, rows and
-  the one switch of the app.
+- `FrostComponents.kt` — buttons and chips. `FrostStructure.kt` — `FrostSectionTitle`, `FrostSaveBar`
+  (the pinned Save of every editor) and `FrostEmptyNote`. `SettingsItem.kt` — settings rows, cards and
+  `FrostSwitch`, the one switch of the app.
+- `FrostTextField` in `FormFields.kt` is the one labelled text field. Do not go back to a filled
+  `OutlinedTextField`: its label cuts a gap that shows the page colour, and a two-line label covers
+  the value.
+- `Icon` tints with `LocalContentColor` unless told otherwise, so a white vector outside a
+  `FrostSurface` comes out in the page's `onBackground`.
 - Theme wiring lives in `Theme.kt` (`FrostTypography`, `FrostShapesForComposition`, `LocalStatusColors`).
+- Dynamic colour is on by default and gives `surface` and `background` one tone.
+  `ColorScheme.withCardStep` restores the step; without it every card disappears into the page.
 - `ColourSchemeTest` asserts the contrast thresholds. A colour that fails it is not a fix.
 
 ## Home screen state that is easy to break
@@ -277,6 +288,9 @@ them, and do not write a new clickable-plus-background combination by hand.
   palettes are checked by `HomeModelsTest` and `ColourSchemeTest`.
 - A status label never sits directly on a saturated accent: it travels in a chip with its own
   background (measured 1.08–1.29:1 otherwise, at every hue).
+- The logo is the only entry to the system menu and stands on its own plate. The "Rules" and "Servers"
+  headers carry a chevron beside the title. Both are user decisions.
+- From `LARGE_FONT_SCALE` the three card actions take a line each and "Add" keeps only its glyph.
 - Section expansion, the search text and the shown group must survive rotation; keys are domain ids
   (group id, server GUID), never list positions.
 - The configuration area has one vertical scroll owner. `LazyColumn` cannot be measured inside
@@ -307,7 +321,7 @@ them, and do not write a new clickable-plus-background combination by hand.
 
 Wireless adb devices can drop off between sessions; do not hardcode a serial — read `adb devices`
 each time. The app under test is `pro.depworks.frostmost`; the
-APK filename changes with every commit. Find it in
+APK filename follows `versionName`. Find it in
 `V2rayNG/app/build/outputs/apk/playstore/debug/output-metadata.json`. `adb shell
 pm clear` gives a true fresh install, and the stored index can be read without root through
 `adb shell "run-as pro.depworks.frostmost cat files/mmkv/MAIN" | strings`.
@@ -323,10 +337,11 @@ the file's timestamp before installing it.
   must survive save/load. The split-app URL is global, HTTPS-only, and supplies exact Android package
   names, one per line. A rejected or empty response must retain the previously applied selection.
   The applied selection enables bypass and must reach a running VPN through service restart.
-- Development `versionName` is `0.9.9rc+<first 8 characters of HEAD>`; the planned release base is
-  `1.0.0`. Commit changes before making a distributable APK, then check the SHA in
-  `output-metadata.json` against `git rev-parse --short=8 HEAD`. The updater compares base versions
-  without `+` build metadata. Do not mistake the SHA for an Android `versionCode` increment.
+- Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
+  stored "off" must be kept.
+- The current `versionName` is `1.0.0-2`; a numeric `-N` is a release revision, not a pre-release. Commit
+  changes before making a distributable APK. The updater compares base versions without `+` build
+  metadata. Do not mistake the revision for an Android `versionCode` increment.
 - The current behavior is documented in `docs/superpowers/specs/2026-12-08-current-build.md`.
   Update that file when these contracts change and record device checks actually performed.
 
@@ -371,10 +386,12 @@ plus the old wordmark) inside the FrostMost package until they were replaced fro
 
 ## Open work
 
-`docs/superpowers/plans/2026-11-08-post-rebuild-tasks.md` lists the tasks accepted at the first
-review of the rebuilt interface (remove the selected-server tick, replace borders with tonal
-separation, replace the default accent palette, toggle the VPN from the whole card, tint the whole
-page while connected, drop Restart and move Check into the Servers header).
+- `PendingSwitchTest.canStartAgainAfterCommitAndAfterCancel` fails in the full suite with an exception
+  leaked from another test (`UncaughtExceptionsBeforeTest`).
+- The changes of the 2026-12-15 design review were rendered on the JVM only. Their device checks are
+  listed in section 12 of the design map.
+
+The tasks in `docs/superpowers/plans/2026-11-08-post-rebuild-tasks.md` are implemented.
 
 The UI rework landed in `friendly-fork-ui` commits before this note. The previous backlog
 (`2026-11-08-ui-polish-backlog.md`) is closed by the rebuild (`2026-11-08-frostmost-rebuild-plan.md`).
