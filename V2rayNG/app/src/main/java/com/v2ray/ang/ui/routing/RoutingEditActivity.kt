@@ -4,14 +4,11 @@ import android.app.Activity
 import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -44,9 +41,10 @@ import com.v2ray.ang.ui.compose.AppTopBar
 import com.v2ray.ang.ui.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.compose.FormDropdownField
 import com.v2ray.ang.ui.compose.FormTextField
+import com.v2ray.ang.ui.compose.FrostFormSection
+import com.v2ray.ang.ui.compose.FrostSaveBar
 import com.v2ray.ang.ui.compose.FrostSecondaryButton
 import com.v2ray.ang.ui.compose.FrostSpacing
-import com.v2ray.ang.ui.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.compose.frostPageColors
 import com.v2ray.ang.ui.compose.verticalScrollbar
@@ -179,12 +177,19 @@ fun RoutingEditScreen(
         return rulesetItem
     }
 
+    val onSaveClick = {
+        isRemarksError = remarks.isBlank()
+        if (!isRemarksError) {
+            onSave(buildRuleset())
+        }
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         containerColor = frostPageColors().container,
         topBar = {
             AppTopBar(
-                title = stringResource(R.string.routing_settings_rule_title),
+                title = stringResource(R.string.routing_rule_title),
                 onBackClick = onBackClick,
                 actions = {
                     if (position >= 0) {
@@ -195,23 +200,10 @@ fun RoutingEditScreen(
                             )
                         }
                     }
-                    IconButton(onClick = {
-                        val remarksErr = remarks.isBlank()
-                        isRemarksError = remarksErr
-
-                        val hasError = remarksErr
-                        if (!hasError) {
-                            onSave(buildRuleset())
-                        }
-                    }) {
-                        Icon(
-                            painterResource(R.drawable.ic_fab_check),
-                            contentDescription = stringResource(R.string.acc_save)
-                        )
-                    }
                 }
             )
-        }
+        },
+        bottomBar = { FrostSaveBar(onSave = onSaveClick) }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -221,59 +213,66 @@ fun RoutingEditScreen(
                 .imePadding()
                 .verticalScroll(scrollState)
                 .verticalScrollbar(scrollState)
-                .padding(vertical = FrostSpacing.s)
+                .padding(horizontal = FrostSpacing.screenH)
+                .padding(top = FrostSpacing.l, bottom = FrostSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(FrostSpacing.cardGap),
         ) {
-            FormTextField(
-                label = stringResource(R.string.sub_setting_remarks),
-                value = remarks,
-                onValueChange = { remarks = it },
-                isError = isRemarksError
-            )
-            SettingsSwitchItem(
-                title = stringResource(R.string.routing_settings_locked),
-                checked = locked,
-                onCheckedChange = { locked = it }
-            )
-            Text(
-                text = stringResource(R.string.routing_settings_tips),
-                modifier = Modifier.padding(
-                    start = FrostSpacing.screenH,
-                    end = FrostSpacing.screenH,
-                    top = FrostSpacing.xs,
-                    bottom = FrostSpacing.s,
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            FormTextField(
-                label = stringResource(R.string.routing_settings_domain),
-                placeholder = stringResource(R.string.routing_settings_comma_tip),
-                value = domain,
-                onValueChange = { domain = it }
-            )
-            FormTextField(
-                label = stringResource(R.string.routing_settings_ip),
-                placeholder = stringResource(R.string.routing_settings_comma_tip),
-                value = ip,
-                onValueChange = { ip = it }
-            )
-            FormTextField(
-                label = stringResource(R.string.routing_settings_process),
-                placeholder = stringResource(R.string.routing_settings_comma_tip),
-                value = processText,
-                onValueChange = { processText = it },
-                enabled = canUseProcess
-            )
-            if (canUseProcess) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = FrostSpacing.screenH,
-                            end = FrostSpacing.screenH,
-                            top = FrostSpacing.xs,
-                        ),
-                ) {
+            FrostFormSection(title = stringResource(R.string.server_section_main)) {
+                FormTextField(
+                    label = stringResource(R.string.sub_setting_remarks),
+                    value = remarks,
+                    onValueChange = {
+                        remarks = it
+                        isRemarksError = false
+                    },
+                    isError = isRemarksError,
+                    supportingText = if (isRemarksError) stringResource(R.string.server_field_required) else null
+                )
+                FormDropdownField(
+                    label = stringResource(R.string.routing_settings_outbound_tag),
+                    placeholder = stringResource(
+                        R.string.routing_settings_outbound_tag_hint,
+                        stringResource(R.string.server_lab_remarks)
+                    ),
+                    value = outboundTag,
+                    options = outboundSuggestions,
+                    onValueChange = { outboundTag = it },
+                    editable = true
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.routing_settings_locked),
+                    checked = locked,
+                    onCheckedChange = { locked = it },
+                    horizontalInset = FrostSpacing.xs,
+                )
+            }
+            FrostFormSection(title = stringResource(R.string.routing_section_conditions)) {
+                Text(
+                    text = stringResource(R.string.routing_settings_tips),
+                    modifier = Modifier.padding(horizontal = FrostSpacing.xs, vertical = FrostSpacing.xs),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FormTextField(
+                    label = stringResource(R.string.routing_settings_domain),
+                    placeholder = stringResource(R.string.routing_settings_comma_tip),
+                    value = domain,
+                    onValueChange = { domain = it }
+                )
+                FormTextField(
+                    label = stringResource(R.string.routing_settings_ip),
+                    placeholder = stringResource(R.string.routing_settings_comma_tip),
+                    value = ip,
+                    onValueChange = { ip = it }
+                )
+                FormTextField(
+                    label = stringResource(R.string.routing_settings_process),
+                    placeholder = stringResource(R.string.routing_settings_comma_tip),
+                    value = processText,
+                    onValueChange = { processText = it },
+                    enabled = canUseProcess
+                )
+                if (canUseProcess) {
                     FrostSecondaryButton(
                         label = processSelectTitle,
                         icon = painterResource(R.drawable.ic_per_apps_24dp),
@@ -294,37 +293,24 @@ fun RoutingEditScreen(
                         },
                     )
                 }
+                FormTextField(
+                    label = stringResource(R.string.routing_settings_port),
+                    value = port,
+                    onValueChange = { port = it }
+                )
+                FormTextField(
+                    label = stringResource(R.string.routing_settings_protocol),
+                    placeholder = stringResource(R.string.routing_settings_protocol_tip),
+                    value = protocol,
+                    onValueChange = { protocol = it }
+                )
+                FormDropdownField(
+                    label = stringResource(R.string.routing_settings_network),
+                    value = selectedNetwork,
+                    options = ROUTING_NETWORK_OPTIONS,
+                    onValueChange = { network = it }
+                )
             }
-            FormTextField(
-                label = stringResource(R.string.routing_settings_port),
-                value = port,
-                onValueChange = { port = it }
-            )
-            FormTextField(
-                label = stringResource(R.string.routing_settings_protocol),
-                placeholder = stringResource(R.string.routing_settings_protocol_tip),
-                value = protocol,
-                onValueChange = { protocol = it }
-            )
-            FormDropdownField(
-                label = stringResource(R.string.routing_settings_network),
-                value = selectedNetwork,
-                options = ROUTING_NETWORK_OPTIONS,
-                onValueChange = { network = it }
-            )
-            FormDropdownField(
-                label = stringResource(R.string.routing_settings_outbound_tag),
-                placeholder = stringResource(
-                    R.string.routing_settings_outbound_tag_hint,
-                    stringResource(R.string.server_lab_remarks)
-                ),
-                value = outboundTag,
-                options = outboundSuggestions,
-                onValueChange = { outboundTag = it },
-                editable = true
-            )
-            Spacer(modifier = Modifier.height(FrostSpacing.xl))
-            NavigationBarsSpacer()
         }
 
         if (showDeleteConfirm) {

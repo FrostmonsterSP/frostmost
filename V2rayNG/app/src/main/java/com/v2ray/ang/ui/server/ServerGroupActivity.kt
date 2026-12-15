@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.graphics.RectangleShape
 import com.v2ray.ang.AppConfig.BUILTIN_OUTBOUND_TAGS
 import com.v2ray.ang.AppConfig.TAG_PROXY
 import com.v2ray.ang.R
@@ -42,14 +40,10 @@ import com.v2ray.ang.ui.compose.AppTopBar
 import com.v2ray.ang.ui.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.compose.FormDropdownField
 import com.v2ray.ang.ui.compose.FormTextField
-import com.v2ray.ang.ui.compose.FrostElevation
 import com.v2ray.ang.ui.compose.FrostFormSection
-import com.v2ray.ang.ui.compose.FrostPrimaryButton
+import com.v2ray.ang.ui.compose.FrostSaveBar
 import com.v2ray.ang.ui.compose.FrostSpacing
-import com.v2ray.ang.ui.compose.FrostSurface
-import com.v2ray.ang.ui.compose.FrostTextButton
 import com.v2ray.ang.ui.compose.SettingsSwitchItem
-import com.v2ray.ang.ui.compose.frostCardColors
 
 class ServerGroupActivity : BaseComponentActivity() {
 
@@ -261,7 +255,7 @@ fun ServerGroupScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             AppTopBar(
-                title = EConfigType.POLICYGROUP.toString(),
+                title = stringResource(R.string.server_title_policy_group),
                 onBackClick = onBackClick,
                 actions = {
                     if (showDelete) {
@@ -272,43 +266,7 @@ fun ServerGroupScreen(
                 }
             )
         },
-        bottomBar = {
-            // Same plate as the protocol editors: one filled action, the page edge as the shape.
-            FrostSurface(
-                colors = frostCardColors(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding(),
-                shape = RectangleShape,
-                elevation = FrostElevation.card,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = FrostSpacing.screenH,
-                            end = FrostSpacing.screenH,
-                            top = FrostSpacing.m,
-                            bottom = FrostSpacing.m,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
-                ) {
-                    FrostPrimaryButton(
-                        label = stringResource(R.string.acc_save),
-                        onClick = onSaveClick,
-                        modifier = Modifier.fillMaxWidth(),
-                        icon = painterResource(R.drawable.ic_fab_check),
-                    )
-                    if (showDelete) {
-                        FrostTextButton(
-                            label = stringResource(R.string.acc_delete),
-                            onClick = { showDeleteConfirm = true },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-            }
-        }
+        bottomBar = { FrostSaveBar(onSave = onSaveClick) }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -355,6 +313,7 @@ fun ServerGroupScreen(
                 if (supportsObservatory) {
                     FrostFormSection(title = stringResource(R.string.title_policy_group_test_outbounds)) {
                         SettingsSwitchItem(
+                            horizontalInset = FrostSpacing.xs,
                             title = stringResource(R.string.title_policy_group_test_outbounds),
                             checked = testOutbounds,
                             onCheckedChange = { testOutbounds = it }

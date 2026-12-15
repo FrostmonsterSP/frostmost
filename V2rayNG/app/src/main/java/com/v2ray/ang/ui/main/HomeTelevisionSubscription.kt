@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
@@ -70,7 +72,15 @@ internal fun HomeTelevisionSubscription(
                         val isCurrent = option.id == card.id
                         val focusTarget = if (isCurrent) Modifier.focusRequester(currentOptionFocus) else Modifier
                         DropdownMenuItem(
-                            text = { Text(option.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            text = {
+                                Text(
+                                    option.name,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    fontWeight = if (isCurrent) FontWeight.SemiBold else null,
+                                    color = if (isCurrent) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                                )
+                            },
                             modifier = focusTarget.semantics { selected = isCurrent },
                             onClick = {
                                 expanded = false

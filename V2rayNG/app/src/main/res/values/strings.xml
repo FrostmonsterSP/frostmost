@@ -278,8 +278,8 @@
     <string name="title_pref_local_dns_port">Local DNS port</string>
     <string name="summary_pref_local_dns_port">Local DNS port</string>
 
-    <string name="title_pref_confirm_remove">Delete config confirmation</string>
-    <string name="summary_pref_confirm_remove">Whether deleting a config requires a second confirmation by the user</string>
+    <string name="title_pref_confirm_remove">Confirm deletion</string>
+    <string name="summary_pref_confirm_remove">Ask before deleting a server or a subscription</string>
 
 
     <string name="title_pref_append_http_proxy">Add HTTP proxy to VPN</string>
@@ -390,7 +390,8 @@
     <string name="routing_settings_comma_tip">Separate multiple entries with commas (,).</string>
     <string name="routing_settings_save">Save</string>
     <string name="routing_settings_delete">Clear</string>
-    <string name="routing_settings_rule_title">Routing Rule Settings</string>
+    <string name="routing_settings_rule_title">Routing rules</string>
+    <string name="routing_rule_title">Routing rule</string>
     <string name="routing_settings_add_rule">Add rule</string>
     <string name="routing_settings_import_predefined_rulesets">Import predefined rulesets</string>
     <string name="routing_settings_import_rulesets_tip">Existing rulesets will be deleted. Continue?</string>
@@ -719,4 +720,19 @@
     <string name="acc_delete_asset_named">Delete asset “%1$s”</string>
     <string name="frost_state_on">On</string>
     <string name="frost_state_off">Off</string>
+
+    <!-- Design review 2026-12-15 -->
+    <string name="acc_close_search">Close search</string>
+    <string name="acc_show_value">Show value</string>
+    <string name="acc_hide_value">Hide value</string>
+    <string name="home_first_hint">Paste the link your VPN provider gave you. The servers will appear by themselves.</string>
+    <string name="home_subscription_position">Subscription %1$d of %2$d</string>
+    <string name="server_title_policy_group">Policy group</string>
+    <string name="server_title_proxy_chain">Proxy chain</string>
+    <string name="server_title_custom">Custom configuration</string>
+    <string name="tasker_title">Tasker action</string>
+    <string name="tasker_current_server">Current server</string>
+    <string name="home_search_nothing">No servers match “%1$s”</string>
+    <string name="sub_section_update">Updates</string>
+    <string name="routing_section_conditions">Conditions</string>
 </resources>

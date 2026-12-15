@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -17,7 +19,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,6 +43,7 @@ import com.v2ray.ang.ui.compose.ConfirmDialog
 import com.v2ray.ang.ui.compose.FrostPrimaryButton
 import com.v2ray.ang.ui.compose.FrostSpacing
 import com.v2ray.ang.ui.compose.FrostTextButton
+import com.v2ray.ang.ui.compose.FrostTextField
 import com.v2ray.ang.util.Utils
 
 /**
@@ -87,13 +89,11 @@ internal fun HomeFirstRun(
                     stringResource(R.string.home_first_title),
                     style = MaterialTheme.typography.headlineMedium,
                 )
-                OutlinedTextField(
+                Spacer(Modifier.height(FrostSpacing.s))
+                FrostTextField(
                     value = text,
                     onValueChange = { text = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = FrostSpacing.s),
-                    label = { Text(stringResource(R.string.home_first_field)) },
+                    label = stringResource(R.string.home_first_field),
                     trailingIcon = {
                         TextButton(onClick = { text = clipboardText(context) }) {
                             Text(stringResource(R.string.home_first_paste))
@@ -121,7 +121,7 @@ internal fun HomeFirstRun(
                     )
                 } else {
                     Text(
-                        stringResource(R.string.home_empty_hint),
+                        stringResource(R.string.home_first_hint),
                         modifier = Modifier.padding(top = FrostSpacing.xs),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

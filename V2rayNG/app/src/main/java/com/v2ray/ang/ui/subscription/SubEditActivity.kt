@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.subscription
 
 import android.os.Bundle
 import android.text.TextUtils
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -38,7 +39,8 @@ import com.v2ray.ang.ui.compose.AppTopBar
 import com.v2ray.ang.ui.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.compose.FormDropdownField
 import com.v2ray.ang.ui.compose.FormTextField
-import com.v2ray.ang.ui.compose.NavigationBarsSpacer
+import com.v2ray.ang.ui.compose.FrostFormSection
+import com.v2ray.ang.ui.compose.FrostSaveBar
 import com.v2ray.ang.ui.compose.FrostSpacing
 import com.v2ray.ang.ui.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.compose.frostPageColors
@@ -140,7 +142,7 @@ fun SubEditScreen(
     var nextProfile by rememberSaveable { mutableStateOf(initial.nextProfile ?: "") }
 
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
-    val confirmRemove = MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_REMOVE, false)
+    val confirmRemove = SettingsManager.confirmsRemoval()
     val scrollState = rememberScrollState()
 
     fun buildSubItem(): SubscriptionItem {
@@ -159,6 +161,19 @@ fun SubEditScreen(
         return subItem
     }
 
+    val onSaveClick = {
+        isRemarksError = remarks.isBlank()
+        isUrlError = url.isNotEmpty() && (
+            !Utils.isValidUrl(url) || (!Utils.isValidSubUrl(url) && !allowInsecureUrl)
+        )
+        isUpdateIntervalError = autoUpdate &&
+            updateInterval.toLongEx() < AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES
+
+        if (!isRemarksError && !isUrlError && !isUpdateIntervalError) {
+            onSave(buildSubItem())
+        }
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         containerColor = frostPageColors().container,
@@ -174,27 +189,10 @@ fun SubEditScreen(
                             Icon(painterResource(R.drawable.ic_delete_24dp), contentDescription = stringResource(R.string.acc_delete))
                         }
                     }
-                    IconButton(onClick = {
-                        val remarksErr = remarks.isBlank()
-                        val urlErr = url.isNotEmpty() && (
-                            !Utils.isValidUrl(url) || (!Utils.isValidSubUrl(url) && !allowInsecureUrl)
-                        )
-                        val intervalErr = autoUpdate && updateInterval.toLongEx() < AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES
-
-                        isRemarksError = remarksErr
-                        isUrlError = urlErr
-                        isUpdateIntervalError = intervalErr
-
-                        val hasError = remarksErr || urlErr || intervalErr
-                        if (!hasError) {
-                            onSave(buildSubItem())
-                        }
-                    }) {
-                        Icon(painterResource(R.drawable.ic_fab_check), contentDescription = stringResource(R.string.acc_save))
-                    }
                 }
             )
-        }
+        },
+        bottomBar = { FrostSaveBar(onSave = onSaveClick) }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -204,69 +202,96 @@ fun SubEditScreen(
                 .imePadding()
                 .verticalScroll(scrollState)
                 .verticalScrollbar(scrollState)
-                .padding(top = FrostSpacing.s, bottom = FrostSpacing.xl)
+                .padding(horizontal = FrostSpacing.screenH)
+                .padding(top = FrostSpacing.l, bottom = FrostSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(FrostSpacing.cardGap),
         ) {
-            FormTextField(
-                label = stringResource(R.string.sub_setting_remarks),
-                value = remarks,
-                onValueChange = { remarks = it },
-                isError = isRemarksError
-            )
-            FormTextField(
-                label = stringResource(R.string.sub_setting_url),
-                value = url,
-                onValueChange = { url = it },
-                isError = isUrlError,
-                supportingText = if (isUrlError) stringResource(R.string.toast_invalid_url) else null
-            )
-            FormTextField(stringResource(R.string.sub_setting_user_agent), userAgent, { userAgent = it })
-            FormTextField(stringResource(R.string.sub_setting_request_headers), requestHeaders, { requestHeaders = it })
-            FormTextField(stringResource(R.string.sub_setting_filter), filter, { filter = it })
-            SettingsSwitchItem(
-                title = stringResource(R.string.sub_setting_enable),
-                checked = enabled,
-                onCheckedChange = { enabled = it }
-            )
-
-            SettingsSwitchItem(
-                title = stringResource(R.string.sub_auto_update),
-                checked = autoUpdate,
-                onCheckedChange = { autoUpdate = it }
-            )
-
-            FormTextField(
-                label = stringResource(R.string.title_pref_auto_update_interval),
-                value = updateInterval,
-                onValueChange = { updateInterval = it },
-                keyboardType = KeyboardType.Number,
-                isError = isUpdateIntervalError,
-                supportingText = if (isUpdateIntervalError) stringResource(R.string.toast_invalid_update_interval) else null
-            )
-
-            SettingsSwitchItem(
-                title = stringResource(R.string.sub_allow_insecure_url),
-                checked = allowInsecureUrl,
-                onCheckedChange = { allowInsecureUrl = it }
-            )
-            FormDropdownField(
-                label = stringResource(R.string.sub_setting_pre_profile),
-                placeholder = stringResource(R.string.sub_setting_pre_profile_tip),
-                value = prevProfile,
-                options = profileSuggestions,
-                onValueChange = { prevProfile = it },
-                editable = true,
-                supportingText = stringResource(R.string.sub_setting_entry_proxy_tip)
-            )
-            FormDropdownField(
-                label = stringResource(R.string.sub_setting_next_profile),
-                placeholder = stringResource(R.string.sub_setting_pre_profile_tip),
-                value = nextProfile,
-                options = profileSuggestions,
-                onValueChange = { nextProfile = it },
-                editable = true,
-                supportingText = stringResource(R.string.sub_setting_exit_proxy_tip)
-            )
-            NavigationBarsSpacer()
+            FrostFormSection(title = stringResource(R.string.server_section_main)) {
+                FormTextField(
+                    label = stringResource(R.string.sub_setting_remarks),
+                    value = remarks,
+                    onValueChange = {
+                        remarks = it
+                        isRemarksError = false
+                    },
+                    isError = isRemarksError,
+                    supportingText = if (isRemarksError) stringResource(R.string.server_field_required) else null
+                )
+                FormTextField(
+                    label = stringResource(R.string.sub_setting_url),
+                    value = url,
+                    onValueChange = {
+                        url = it
+                        isUrlError = false
+                    },
+                    keyboardType = KeyboardType.Uri,
+                    isError = isUrlError,
+                    supportingText = if (isUrlError) stringResource(R.string.toast_invalid_url) else null
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.sub_allow_insecure_url),
+                    checked = allowInsecureUrl,
+                    onCheckedChange = {
+                        allowInsecureUrl = it
+                        isUrlError = false
+                    },
+                    horizontalInset = FrostSpacing.xs,
+                )
+            }
+            FrostFormSection(title = stringResource(R.string.sub_section_update)) {
+                SettingsSwitchItem(
+                    title = stringResource(R.string.sub_setting_enable),
+                    checked = enabled,
+                    onCheckedChange = { enabled = it },
+                    horizontalInset = FrostSpacing.xs,
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.sub_auto_update),
+                    checked = autoUpdate,
+                    onCheckedChange = {
+                        autoUpdate = it
+                        isUpdateIntervalError = false
+                    },
+                    horizontalInset = FrostSpacing.xs,
+                )
+                FormTextField(
+                    label = stringResource(R.string.title_pref_auto_update_interval),
+                    value = updateInterval,
+                    onValueChange = {
+                        updateInterval = it
+                        isUpdateIntervalError = false
+                    },
+                    enabled = autoUpdate,
+                    keyboardType = KeyboardType.Number,
+                    isError = isUpdateIntervalError,
+                    supportingText = if (isUpdateIntervalError) stringResource(R.string.toast_invalid_update_interval) else null
+                )
+            }
+            FrostFormSection(title = stringResource(R.string.server_title_proxy_chain)) {
+                FormDropdownField(
+                    label = stringResource(R.string.sub_setting_pre_profile),
+                    placeholder = stringResource(R.string.sub_setting_pre_profile_tip),
+                    value = prevProfile,
+                    options = profileSuggestions,
+                    onValueChange = { prevProfile = it },
+                    editable = true,
+                    supportingText = stringResource(R.string.sub_setting_entry_proxy_tip)
+                )
+                FormDropdownField(
+                    label = stringResource(R.string.sub_setting_next_profile),
+                    placeholder = stringResource(R.string.sub_setting_pre_profile_tip),
+                    value = nextProfile,
+                    options = profileSuggestions,
+                    onValueChange = { nextProfile = it },
+                    editable = true,
+                    supportingText = stringResource(R.string.sub_setting_exit_proxy_tip)
+                )
+            }
+            FrostFormSection(title = stringResource(R.string.server_section_extra)) {
+                FormTextField(stringResource(R.string.sub_setting_filter), filter, { filter = it })
+                FormTextField(stringResource(R.string.sub_setting_user_agent), userAgent, { userAgent = it })
+                FormTextField(stringResource(R.string.sub_setting_request_headers), requestHeaders, { requestHeaders = it })
+            }
         }
     }
 

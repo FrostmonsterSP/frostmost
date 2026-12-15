@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.compose
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.TextSelectionColors
@@ -60,9 +63,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -100,6 +105,8 @@ fun AppTopBar(
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val surface = frostPageColors()
+    // Back leaves the search first and the screen second, the same order as the arrow in the bar.
+    BackHandler(enabled = isSearchActive, onBack = onSearchClose)
     Column(
         Modifier
             .fillMaxWidth()
@@ -116,7 +123,7 @@ fun AppTopBar(
         ) {
             // The back arrow doubles as the search close control while the search field is open,
             // because stopping the search is what the icon means in that state.
-            val backLabel = stringResource(R.string.acc_back)
+            val backLabel = stringResource(if (isSearchActive) R.string.acc_close_search else R.string.acc_back)
             Box(
                 Modifier
                     .clip(CircleShape)
@@ -124,13 +131,16 @@ fun AppTopBar(
                         role = Role.Button,
                         onClickLabel = backLabel,
                         onClick = if (isSearchActive) onSearchClose else onBackClick,
-                    ),
+                    )
+                    // A click label is only the verb of the action; the node still needs a name.
+                    .semantics { contentDescription = backLabel },
             ) {
                 Row(
                     Modifier
-                        .heightIn(min = FrostSpacing.touchTarget)
+                        .defaultMinSize(FrostSpacing.touchTarget, FrostSpacing.touchTarget)
                         .padding(horizontal = FrostSpacing.s),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
                 ) {
                     // The caller's navigation icon inherits the bar's foreground like the rest of it.
                     CompositionLocalProvider(LocalContentColor provides surface.content) {
@@ -152,7 +162,9 @@ fun AppTopBar(
             } else {
                 Text(
                     text = title,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { heading() },
                     style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -192,19 +204,12 @@ private fun BackGlyph() {
     )
 }
 
-/**
- * "Clear" glyph for the search field.
- *
- * It is the platform's `ic_menu_close_clear_cancel`, which is the only cross-glyph the app already
- * relies on: the fork adds no drawable outside its own resource scope. The name is localized, which
- * the previous hardcoded `"Clear"` was not. Replace it with a project vector once one is added under
- * `res/drawable` (outside this task's scope).
- */
+/** "Clear" glyph for the search field. */
 @Composable
 private fun ClearGlyph() {
     val clearLabel = stringResource(R.string.acc_clear_search)
     Icon(
-        painter = painterResource(android.R.drawable.ic_menu_close_clear_cancel),
+        painter = painterResource(R.drawable.ic_close_24dp),
         contentDescription = clearLabel,
         modifier = Modifier.size(24.dp),
     )
@@ -273,21 +278,12 @@ fun AppListItem(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val toggleLabel = stringResource(
-        if (checked) R.string.acc_deselect_app else R.string.acc_select_app,
-        appName,
-    )
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(FrostRadius.tile)
-            .clickable(
-                role = Role.Checkbox,
-                onClickLabel = toggleLabel,
-                onClick = { onCheckedChange(!checked) }
-            )
-            .padding(horizontal = FrostSpacing.l, vertical = FrostSpacing.m)
-            .semantics(mergeDescendants = true) { contentDescription = appName },
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
+            .padding(horizontal = FrostSpacing.l, vertical = FrostSpacing.m),
         verticalAlignment = Alignment.CenterVertically
     ) {
         val model = remember(icon, packageName) {
@@ -326,7 +322,9 @@ fun AppListItem(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                // A package ID is for the eye; read aloud it only buries the app's name.
+                modifier = Modifier.clearAndSetSemantics {},
             )
         }
         Spacer(modifier = Modifier.width(FrostSpacing.s))
@@ -381,6 +379,11 @@ fun FrostCardGroup(
 fun NavigationBarsSpacer(modifier: Modifier = Modifier) {
     Spacer(modifier = modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
 }
+
+/** End of a scrolling list: clears the navigation bar and leaves the usual air under the last row. */
+@Composable
+fun frostListBottomPadding(): Dp =
+    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + FrostSpacing.xl
 
 @Composable
 fun NavigationBarsBottomPadding(): PaddingValues {

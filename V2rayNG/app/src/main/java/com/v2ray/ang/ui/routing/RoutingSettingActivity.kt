@@ -24,11 +24,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,10 +53,14 @@ import com.v2ray.ang.ui.base.HelperBaseComponentActivity
 import com.v2ray.ang.ui.compose.AppDropdownMenuItems
 import com.v2ray.ang.ui.compose.AppTopBar
 import com.v2ray.ang.ui.compose.FrostCardGroup
+import com.v2ray.ang.ui.compose.FrostEmptyNote
 import com.v2ray.ang.ui.compose.FrostRadius
+import com.v2ray.ang.ui.compose.FrostSectionTitle
 import com.v2ray.ang.ui.compose.FrostSpacing
+import com.v2ray.ang.ui.compose.FrostSwitch
 import com.v2ray.ang.ui.compose.LocalDarkTheme
 import com.v2ray.ang.ui.compose.ReorderableListItem
+import com.v2ray.ang.ui.compose.frostListBottomPadding
 import com.v2ray.ang.ui.compose.frostPageColors
 import com.v2ray.ang.ui.compose.SelectListDialog
 import com.v2ray.ang.ui.compose.SettingsListItem
@@ -208,7 +209,7 @@ fun RoutingSettingScreen(
     onExportClipboard: () -> Unit
 ) {
     val rulesets by viewModel.rulesetsFlow.collectAsStateWithLifecycle()
-    val domainStrategy by domainStrategyState.collectAsState()
+    val domainStrategy by domainStrategyState.collectAsStateWithLifecycle()
     var showMenu by remember { mutableStateOf(false) }
     var showPresetDialog by remember { mutableStateOf(false) }
 
@@ -274,7 +275,7 @@ fun RoutingSettingScreen(
                 start = FrostSpacing.screenH,
                 end = FrostSpacing.screenH,
                 top = FrostSpacing.s,
-                bottom = innerPadding.calculateBottomPadding() + FrostSpacing.xl,
+                bottom = frostListBottomPadding(),
             ),
             verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
         ) {
@@ -290,9 +291,15 @@ fun RoutingSettingScreen(
                 }
             }
             item(key = "rule_title") {
-                RoutingSectionTitle(stringResource(R.string.routing_settings_rule_title))
+                FrostSectionTitle(
+                    text = stringResource(R.string.routing_settings_rule_title),
+                    modifier = Modifier.padding(top = FrostSpacing.m),
+                )
             }
 
+            if (rulesets.isEmpty()) {
+                item(key = "empty") { FrostEmptyNote() }
+            }
             itemsIndexed(
                 items = rulesets,
                 key = { _, ruleset -> ruleset.id }
@@ -332,21 +339,6 @@ fun RoutingSettingScreen(
     }
 }
 
-/** A quiet heading above a list, so the page has sections without a coloured strip. */
-@Composable
-internal fun RoutingSectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(
-            start = FrostSpacing.xs,
-            top = FrostSpacing.m,
-            bottom = FrostSpacing.xxs,
-        ),
-    )
-}
-
 /**
  * One rule of the list.
  *
@@ -363,10 +355,8 @@ private fun RoutingRulesetItem(
     val remarks = ruleset.remarks ?: ""
     val domainIpInfo = (ruleset.domain ?: ruleset.ip ?: ruleset.process ?: ruleset.port)?.toString() ?: ""
     val editLabel = stringResource(R.string.acc_edit_rule_named, remarks)
-    val toggleLabel = stringResource(
-        if (ruleset.enabled) R.string.acc_disable_rule_named else R.string.acc_enable_rule_named,
-        remarks,
-    )
+    // One fixed name: the switch already says on or off, and "Disable…, on" says it twice, backwards.
+    val toggleLabel = stringResource(R.string.acc_enable_rule_named, remarks)
 
     Row(
         modifier = Modifier
@@ -422,19 +412,10 @@ private fun RoutingRulesetItem(
                 contentDescription = null
             )
         }
-        Switch(
+        FrostSwitch(
             checked = ruleset.enabled,
             onCheckedChange = onEnabledChange,
             modifier = Modifier.semantics { contentDescription = toggleLabel },
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                // Without these the unchecked track is surfaceContainerHighest, which is 1.19:1
-                // against the card: an "off" switch looked like a hole in the card.
-                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                uncheckedBorderColor = MaterialTheme.colorScheme.outline,
-            )
         )
     }
 }

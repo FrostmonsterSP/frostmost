@@ -16,7 +16,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -27,11 +26,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.SubscriptionFailure
@@ -43,6 +46,7 @@ import com.v2ray.ang.ui.compose.FrostPrimaryButton
 import com.v2ray.ang.ui.compose.FrostRadius
 import com.v2ray.ang.ui.compose.FrostSurface
 import com.v2ray.ang.ui.compose.FrostSpacing
+import com.v2ray.ang.ui.compose.FrostTextField
 import com.v2ray.ang.ui.compose.frostInnerColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -125,27 +129,34 @@ internal fun HomeSheetHost(
 private fun SheetTitle(@StringRes title: Int) {
     Text(
         stringResource(title),
-        modifier = Modifier.padding(start = FrostSpacing.xl, end = FrostSpacing.xl, top = FrostSpacing.s),
+        modifier = Modifier
+            .padding(start = FrostSpacing.xl, end = FrostSpacing.xl, top = FrostSpacing.s)
+            .semantics { heading() },
         style = MaterialTheme.typography.titleLarge,
     )
 }
 
 /**
  * One activation target: the whole row is a single semantic node named by its label. The block is a
- * [FrostSurface], so its background and its text colour always come in one pair.
+ * [FrostSurface], so its background and its text colour always come in one pair. [expanded] marks a
+ * row that unfolds more rows under itself: it gets a chevron and says whether it is open.
  */
 @Composable
 private fun SheetRow(
     label: String,
     iconRes: Int? = null,
+    expanded: Boolean? = null,
     onClick: () -> Unit,
 ) {
-    val labelPaintsItself = iconRes == null
+    val expansion = expanded?.let {
+        stringResource(if (it) R.string.home_section_expanded else R.string.home_section_collapsed)
+    }
     FrostSurface(
         colors = frostInnerColors(),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = FrostSpacing.l, vertical = FrostSpacing.xxs),
+            .padding(horizontal = FrostSpacing.l, vertical = FrostSpacing.xxs)
+            .semantics { if (expansion != null) stateDescription = expansion },
         shape = FrostRadius.tile,
         onClick = onClick,
         onClickLabel = label,
@@ -163,9 +174,18 @@ private fun SheetRow(
             }
             Text(
                 label,
+                modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyLarge,
-                maxLines = if (labelPaintsItself) 2 else 1,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
+            if (expanded != null) {
+                Icon(
+                    painterResource(R.drawable.ic_expand_more_24dp),
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp).rotate(if (expanded) 180f else 0f),
+                )
+            }
         }
     }
 }
@@ -198,11 +218,10 @@ private fun AddSheetContent(draft: String?, failure: SubscriptionFailure?, onAct
             Modifier.padding(horizontal = FrostSpacing.l),
             verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
         ) {
-            OutlinedTextField(
+            FrostTextField(
                 value = text,
                 onValueChange = { text = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.home_add_input_label)) },
+                label = stringResource(R.string.home_add_input_label),
                 isError = kind == ImportKind.Invalid || shownFailure != null,
                 maxLines = 4,
             )
@@ -236,7 +255,7 @@ private fun AddSheetContent(draft: String?, failure: SubscriptionFailure?, onAct
         ImportMenuAction.entries.filter { !it.isManual }.forEach { item ->
             SheetRow(stringResource(item.labelRes)) { onAction(item.action) }
         }
-        SheetRow(stringResource(R.string.home_add_other)) { showOther = !showOther }
+        SheetRow(stringResource(R.string.home_add_other), expanded = showOther) { showOther = !showOther }
         if (showOther) {
             ImportMenuAction.entries.filter { it.isManual }.forEach { item ->
                 SheetRow(stringResource(item.labelRes)) { onAction(item.action) }
@@ -266,14 +285,14 @@ private fun MoreSheetContent(
         verticalArrangement = Arrangement.spacedBy(FrostSpacing.xxs),
     ) {
         SheetTitle(R.string.home_menu)
-        SheetRow(stringResource(R.string.home_update_all)) {
+        SheetRow(stringResource(R.string.home_update_all), R.drawable.ic_refresh_24dp) {
             onAction(MainAction.UpdateGroupSubscription(ALL_SUBSCRIPTIONS_ID))
         }
         HOME_MORE_ITEMS.forEach { destination ->
             SheetRow(stringResource(destination.labelRes), destination.iconRes) { onNavigate(destination) }
         }
         // Other import paths remain available from the system menu.
-        SheetRow(stringResource(R.string.home_add_other)) { showOther = !showOther }
+        SheetRow(stringResource(R.string.home_add_other), R.drawable.ic_add_24dp, expanded = showOther) { showOther = !showOther }
         if (showOther) {
             ImportMenuAction.entries.forEach { item ->
                 SheetRow(stringResource(item.labelRes)) { onAction(item.action) }
@@ -302,7 +321,7 @@ private fun WaysSheetContent(
         SheetRow(stringResource(MainDestination.BackupRestore.labelRes), MainDestination.BackupRestore.iconRes) {
             onNavigate(MainDestination.BackupRestore)
         }
-        SheetRow(stringResource(R.string.home_first_manual)) { showManual = !showManual }
+        SheetRow(stringResource(R.string.home_first_manual), expanded = showManual) { showManual = !showManual }
         if (showManual) {
             ImportMenuAction.entries.filter { it.isManual }.forEach { item ->
                 SheetRow(stringResource(item.labelRes)) { onAction(item.action) }

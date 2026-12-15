@@ -61,9 +61,12 @@ import com.v2ray.ang.ui.compose.AppDropdownMenuItems
 import com.v2ray.ang.ui.compose.AppTopBar
 import com.v2ray.ang.ui.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.compose.FrostCardGroup
+import com.v2ray.ang.ui.compose.FrostEmptyNote
 import com.v2ray.ang.ui.compose.FrostRadius
+import com.v2ray.ang.ui.compose.FrostSectionTitle
 import com.v2ray.ang.ui.compose.FrostSpacing
 import com.v2ray.ang.ui.compose.SettingsListItem
+import com.v2ray.ang.ui.compose.frostListBottomPadding
 import com.v2ray.ang.ui.compose.frostPageColors
 import com.v2ray.ang.ui.compose.verticalScrollbar
 import com.v2ray.ang.util.LogUtil
@@ -321,7 +324,7 @@ internal fun UserAssetScreen(
                 start = FrostSpacing.screenH,
                 end = FrostSpacing.screenH,
                 top = FrostSpacing.s,
-                bottom = innerPadding.calculateBottomPadding() + FrostSpacing.xl,
+                bottom = frostListBottomPadding(),
             ),
             verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
         ) {
@@ -337,31 +340,14 @@ internal fun UserAssetScreen(
                 }
             }
             item(key = "assets_title") {
-                Text(
+                FrostSectionTitle(
                     text = stringResource(R.string.title_user_asset_setting),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(
-                        start = FrostSpacing.xs,
-                        top = FrostSpacing.m,
-                        bottom = FrostSpacing.xxs,
-                    ),
+                    modifier = Modifier.padding(top = FrostSpacing.m),
                 )
             }
             if (uiState.assets.isEmpty()) {
                 item(key = "empty") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = FrostSpacing.xxl),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.frost_empty_list),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    FrostEmptyNote()
                 }
             }
             itemsIndexed(items = uiState.assets, key = { _, item -> item.guid }) { _, item ->

@@ -218,7 +218,7 @@ private fun ServerRowMenu(
                 },
             )
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.acc_delete)) },
+                text = { Text(stringResource(R.string.acc_delete), color = MaterialTheme.colorScheme.error) },
                 onClick = {
                     menuOpen = false
                     dialogs.remove(confirmRemove, row.guid, row.remarks)

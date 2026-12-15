@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -41,7 +40,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -70,13 +68,11 @@ import com.v2ray.ang.ui.compose.AppTopBar
 import com.v2ray.ang.ui.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.compose.FormTextField
 import com.v2ray.ang.ui.compose.FrostFormSection
-import com.v2ray.ang.ui.compose.FrostPrimaryButton
-import com.v2ray.ang.ui.compose.FrostElevation
 import com.v2ray.ang.ui.compose.FrostRadius
+import com.v2ray.ang.ui.compose.FrostSaveBar
+import com.v2ray.ang.ui.compose.FrostSectionTitle
 import com.v2ray.ang.ui.compose.FrostSpacing
 import com.v2ray.ang.ui.compose.FrostSurface
-import com.v2ray.ang.ui.compose.FrostTextButton
-import com.v2ray.ang.ui.compose.frostCardColors
 import com.v2ray.ang.ui.compose.frostInnerColors
 import com.v2ray.ang.ui.compose.horizontalScrollbar
 import com.v2ray.ang.ui.compose.verticalScrollbar
@@ -334,7 +330,7 @@ fun ServerCustomConfigScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             AppTopBar(
-                title = EConfigType.CUSTOM.toString(),
+                title = stringResource(R.string.server_title_custom),
                 onBackClick = onBackClick,
                 actions = {
                     if (showDelete) {
@@ -348,42 +344,7 @@ fun ServerCustomConfigScreen(
                 }
             )
         },
-        bottomBar = {
-            FrostSurface(
-                colors = frostCardColors(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding(),
-                shape = RectangleShape,
-                elevation = FrostElevation.card,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = FrostSpacing.screenH,
-                            end = FrostSpacing.screenH,
-                            top = FrostSpacing.m,
-                            bottom = FrostSpacing.m,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
-                ) {
-                    FrostPrimaryButton(
-                        label = stringResource(R.string.acc_save),
-                        onClick = onSaveClick,
-                        modifier = Modifier.fillMaxWidth(),
-                        icon = painterResource(R.drawable.ic_fab_check),
-                    )
-                    if (showDelete) {
-                        FrostTextButton(
-                            label = stringResource(R.string.acc_delete),
-                            onClick = { showDeleteConfirm = true },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-            }
-        },
+        bottomBar = { FrostSaveBar(onSave = onSaveClick) },
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -392,7 +353,7 @@ fun ServerCustomConfigScreen(
                 .consumeWindowInsets(innerPadding)
                 .imePadding()
                 .padding(horizontal = FrostSpacing.screenH)
-                .padding(top = FrostSpacing.l),
+                .padding(vertical = FrostSpacing.l),
             verticalArrangement = Arrangement.spacedBy(FrostSpacing.cardGap),
         ) {
             FrostFormSection(title = stringResource(R.string.server_section_main)) {
@@ -418,12 +379,7 @@ fun ServerCustomConfigScreen(
                     .weight(1f),
                 verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
             ) {
-                Text(
-                    text = stringResource(R.string.server_lab_content),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(start = FrostSpacing.xs),
-                )
+                FrostSectionTitle(stringResource(R.string.server_lab_content))
                 FrostSurface(
                     colors = frostInnerColors(),
                     modifier = Modifier
@@ -442,7 +398,7 @@ fun ServerCustomConfigScreen(
                                 .verticalScroll(verticalScroll)
                         ) {
                             val lineNumberColor =
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             val layoutForLineNumbers = textLayoutResult
 
                             if (layoutForLineNumbers != null && layoutForLineNumbers.lineCount > 0) {

@@ -5,12 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 
 /**
  * One labelled card of a form: a section title above a [FrostSurface] card that holds the fields.
@@ -37,14 +34,7 @@ fun FrostFormSection(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelMedium,
-            color = frostPageColors().muted(),
-            modifier = Modifier
-                .padding(start = FrostSpacing.xs)
-                .semantics { heading() },
-        )
+        FrostSectionTitle(title)
         FrostSurface(
             colors = frostCardColors(),
             modifier = Modifier.fillMaxWidth(),

@@ -4,26 +4,29 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,28 +37,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.extension.toast
-import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
+import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.base.BaseComponentActivity
 import com.v2ray.ang.ui.compose.AppTopBar
 import com.v2ray.ang.ui.compose.DeleteConfirmDialog
+import com.v2ray.ang.ui.compose.FrostEmptyNote
 import com.v2ray.ang.ui.compose.FrostRadius
 import com.v2ray.ang.ui.compose.FrostSpacing
+import com.v2ray.ang.ui.compose.FrostSwitch
 import com.v2ray.ang.ui.compose.FrostTextButton
 import com.v2ray.ang.ui.compose.QRCodeDialog
 import com.v2ray.ang.ui.compose.ReorderableListItem
 import com.v2ray.ang.ui.compose.SelectListDialog
 import com.v2ray.ang.ui.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.compose.frostCardColors
+import com.v2ray.ang.ui.compose.frostListBottomPadding
 import com.v2ray.ang.ui.compose.frostPageColors
 import com.v2ray.ang.ui.compose.verticalScrollbar
 import com.v2ray.ang.util.Utils
@@ -122,7 +130,7 @@ fun SubSettingScreen(
     val subscriptions by viewModel.subsFlow.collectAsStateWithLifecycle()
     var showUpdateDialog by remember { mutableStateOf(false) }
     var removeTarget by remember { mutableStateOf<SubscriptionDeleteTarget?>(null) }
-    val confirmRemove = MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_REMOVE, false)
+    val confirmRemove = SettingsManager.confirmsRemoval()
 
     var shareTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     val qrCodeBitmap by viewModel.qrCode.collectAsStateWithLifecycle()
@@ -145,7 +153,7 @@ fun SubSettingScreen(
                         Icon(painterResource(R.drawable.ic_add_24dp), contentDescription = stringResource(R.string.acc_add_subscription))
                     }
                     IconButton(onClick = { showUpdateDialog = true }) {
-                        Icon(painterResource(R.drawable.ic_restore_24dp), contentDescription = stringResource(R.string.acc_update_subscriptions))
+                        Icon(painterResource(R.drawable.ic_refresh_24dp), contentDescription = stringResource(R.string.acc_update_subscriptions))
                     }
                 }
             )
@@ -158,13 +166,16 @@ fun SubSettingScreen(
                 .padding(innerPadding)
                 .verticalScrollbar(lazyListState),
             contentPadding = PaddingValues(
-                start = FrostSpacing.s,
-                end = FrostSpacing.s,
+                start = FrostSpacing.screenH,
+                end = FrostSpacing.screenH,
                 top = FrostSpacing.s,
-                bottom = innerPadding.calculateBottomPadding() + FrostSpacing.xl,
+                bottom = frostListBottomPadding(),
             ),
-            verticalArrangement = Arrangement.spacedBy(FrostSpacing.xxs),
+            verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
         ) {
+            if (subscriptions.isEmpty() && !isLoading) {
+                item(key = "empty") { FrostEmptyNote() }
+            }
             itemsIndexed(
                 items = subscriptions,
                 key = { _, item -> item.guid }
@@ -256,43 +267,50 @@ fun SubSettingScreen(
                 )
             },
             text = {
-                Column {
+                // Six rows with explanations are taller than a phone: the rows scroll, the actions stay.
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     SettingsSwitchItem(
                         title = stringResource(R.string.title_sub_update),
                         checked = updateSubscription,
-                        onCheckedChange = { updateSubscription = it }
+                        onCheckedChange = { updateSubscription = it },
+                        horizontalInset = 0.dp
                     )
                     SettingsSwitchItem(
                         title = stringResource(R.string.title_pref_auto_test_after_update_subscription),
                         summary = stringResource(R.string.summary_pref_auto_test_after_update_subscription),
                         checked = autoTestAfterUpdateSubscription,
-                        onCheckedChange = { autoTestAfterUpdateSubscription = it }
+                        onCheckedChange = { autoTestAfterUpdateSubscription = it },
+                        horizontalInset = 0.dp
                     )
                     SettingsSwitchItem(
                         title = stringResource(R.string.title_pref_auto_remove_invalid_after_test),
                         summary = stringResource(R.string.summary_pref_auto_remove_invalid_after_test),
                         checked = autoRemoveInvalidAfterTest,
                         enabled = autoTestAfterUpdateSubscription,
-                        onCheckedChange = { autoRemoveInvalidAfterTest = it }
+                        onCheckedChange = { autoRemoveInvalidAfterTest = it },
+                        horizontalInset = 0.dp
                     )
                     SettingsSwitchItem(
                         title = stringResource(R.string.title_pref_auto_sort_after_test),
                         summary = stringResource(R.string.summary_pref_auto_sort_after_test),
                         checked = autoSortAfterTest,
                         enabled = autoTestAfterUpdateSubscription,
-                        onCheckedChange = { autoSortAfterTest = it }
+                        onCheckedChange = { autoSortAfterTest = it },
+                        horizontalInset = 0.dp
                     )
                     SettingsSwitchItem(
                         title = stringResource(R.string.title_pref_subscription_traffic_notification),
                         summary = stringResource(R.string.summary_pref_subscription_traffic_notification),
                         checked = trafficNotificationEnabled,
-                        onCheckedChange = { trafficNotificationEnabled = it }
+                        onCheckedChange = { trafficNotificationEnabled = it },
+                        horizontalInset = 0.dp
                     )
                     SettingsSwitchItem(
                         title = stringResource(R.string.title_pref_subscription_expiry_notification),
                         summary = stringResource(R.string.summary_pref_subscription_expiry_notification),
                         checked = expiryNotificationEnabled,
-                        onCheckedChange = { expiryNotificationEnabled = it }
+                        onCheckedChange = { expiryNotificationEnabled = it },
+                        horizontalInset = 0.dp
                     )
                 }
             },
@@ -321,10 +339,12 @@ fun SubSettingScreen(
 }
 
 /**
- * One subscription: name, link, last update, and the three actions on the row.
+ * One subscription: the text opens its editor, the rare actions sit in an overflow menu, the switch
+ * turns it on and off. It is the pattern of a server row on the home screen; three icons and a switch
+ * in one line left the name about 120 dp on a phone.
  *
- * The three icons are separate focus targets with their own names ("Share subscription X"), and the
- * switch is a fourth; the text block is one merged node, so the row does not read as six fragments.
+ * The line under the name is the host and not the address: a subscription address carries the
+ * owner's token, and a list is what people show to others or take a screenshot of.
  */
 @Composable
 private fun SubscriptionRow(
@@ -336,96 +356,84 @@ private fun SubscriptionRow(
 ) {
     val remarks = item.subscription.remarks
     val url = item.subscription.url
-    val shareSubscriptionLabel = stringResource(R.string.acc_share_subscription_named, remarks)
+    val host = remember(url) { url.toUri().host.orEmpty() }
+    val updated = Utils.formatTimestamp(item.subscription.lastUpdated)
     val editSubscriptionLabel = stringResource(R.string.acc_edit_subscription_named, remarks)
-    val deleteSubscriptionLabel = stringResource(R.string.acc_delete_subscription_named, remarks)
+    val actionsLabel = stringResource(R.string.home_server_actions_named, remarks)
     val toggleSubscriptionLabel = stringResource(R.string.acc_toggle_subscription_named, remarks)
+    var menuOpen by remember { mutableStateOf(false) }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(
-                start = FrostSpacing.l,
-                end = FrostSpacing.s,
-                top = FrostSpacing.m,
-                bottom = FrostSpacing.m,
-            ),
+            .padding(end = FrostSpacing.m),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .semantics(mergeDescendants = true) {},
+                .clickable(role = Role.Button, onClickLabel = editSubscriptionLabel, onClick = onEdit)
+                .heightIn(min = FrostSpacing.rowHeight)
+                .padding(start = FrostSpacing.l, end = FrostSpacing.s, top = FrostSpacing.m, bottom = FrostSpacing.m),
+            verticalArrangement = Arrangement.Center,
         ) {
             Text(
                 text = remarks,
                 style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            if (url.isNotEmpty()) {
+            if (host.isNotEmpty()) {
                 Text(
-                    text = url,
+                    text = host,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Text(
-                text = Utils.formatTimestamp(item.subscription.lastUpdated),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (updated.isNotEmpty()) {
+                Text(
+                    text = updated,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (url.isNotEmpty()) {
-                IconButton(
-                    onClick = onShare,
-                    modifier = Modifier.semantics {
-                        contentDescription = shareSubscriptionLabel
-                    }
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_share_24dp),
-                        contentDescription = null
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(painterResource(R.drawable.ic_more_vert_24dp), contentDescription = actionsLabel)
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_edit)) },
+                    onClick = {
+                        menuOpen = false
+                        onEdit()
+                    },
+                )
+                if (url.isNotEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.acc_share_subscription)) },
+                        onClick = {
+                            menuOpen = false
+                            onShare()
+                        },
                     )
                 }
-            }
-            IconButton(
-                onClick = onEdit,
-                modifier = Modifier.semantics { contentDescription = editSubscriptionLabel }
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_edit_24dp),
-                    contentDescription = null
-                )
-            }
-            IconButton(
-                onClick = onRemove,
-                modifier = Modifier.semantics { contentDescription = deleteSubscriptionLabel }
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_delete_24dp),
-                    contentDescription = null
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) },
+                    onClick = {
+                        menuOpen = false
+                        onRemove()
+                    },
                 )
             }
         }
-        Spacer(modifier = Modifier.width(FrostSpacing.xs))
-        Switch(
+        FrostSwitch(
             checked = item.subscription.enabled,
             onCheckedChange = onEnabledChange,
             modifier = Modifier.semantics { contentDescription = toggleSubscriptionLabel },
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                // Without these the unchecked track is surfaceContainerHighest, which is 1.19:1
-                // against the card: an "off" switch looked like a hole in the card.
-                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                uncheckedBorderColor = MaterialTheme.colorScheme.outline,
-            )
         )
     }
 }

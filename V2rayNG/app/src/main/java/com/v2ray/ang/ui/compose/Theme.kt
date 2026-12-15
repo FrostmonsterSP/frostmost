@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
@@ -245,6 +246,17 @@ fun resolveDarkTheme(): Boolean {
 
 val LocalDarkTheme = compositionLocalOf { false }
 
+/**
+ * Puts the tone step between a card and the page back into a system palette.
+ *
+ * Material's dynamic scheme gives `surface` and `background` one and the same tone. The app draws a
+ * card as `surface` on `background` without an outline, so with the system palette, which is on by
+ * default, every card dissolved into the page. The step runs the same way as in [LightColor] and
+ * [DarkColor]: the card is the lighter of the two.
+ */
+internal fun ColorScheme.withCardStep(dark: Boolean): ColorScheme =
+    copy(surface = if (dark) surfaceContainer else surfaceContainerLowest)
+
 @Composable
 fun AppTheme(
     darkTheme: Boolean = resolveDarkTheme(),
@@ -268,7 +280,7 @@ fun AppTheme(
                 onError = frost.onError,
                 errorContainer = frost.errorContainer,
                 onErrorContainer = frost.onErrorContainer,
-            )
+            ).withCardStep(darkTheme)
         }
 
         else -> frost

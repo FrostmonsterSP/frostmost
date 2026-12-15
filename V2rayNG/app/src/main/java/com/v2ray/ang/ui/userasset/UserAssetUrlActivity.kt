@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.AssetUrlItem
@@ -31,8 +32,9 @@ import com.v2ray.ang.ui.base.BaseComponentActivity
 import com.v2ray.ang.ui.compose.AppTopBar
 import com.v2ray.ang.ui.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.compose.FormTextField
+import com.v2ray.ang.ui.compose.FrostFormSection
+import com.v2ray.ang.ui.compose.FrostSaveBar
 import com.v2ray.ang.ui.compose.FrostSpacing
-import com.v2ray.ang.ui.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.compose.frostPageColors
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
@@ -144,6 +146,14 @@ fun UserAssetUrlScreen(
     var isUrlError by rememberSaveable(editAssetId) { mutableStateOf(false) }
     var showDeleteConfirm by rememberSaveable(editAssetId) { mutableStateOf(false) }
 
+    val onSaveClick = {
+        isRemarksError = remarks.isBlank()
+        isUrlError = url.isBlank()
+        if (!isRemarksError && !isUrlError) {
+            onSave(remarks, url)
+        }
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         containerColor = frostPageColors().container,
@@ -160,26 +170,10 @@ fun UserAssetUrlScreen(
                             )
                         }
                     }
-                    IconButton(onClick = {
-                        val remarksErr = remarks.isBlank()
-                        val urlErr = url.isBlank()
-
-                        isRemarksError = remarksErr
-                        isUrlError = urlErr
-
-                        val hasError = remarksErr || urlErr
-                        if (!hasError) {
-                            onSave(remarks, url)
-                        }
-                    }) {
-                        Icon(
-                            painterResource(R.drawable.ic_fab_check),
-                            contentDescription = stringResource(R.string.acc_save)
-                        )
-                    }
                 }
             )
-        }
+        },
+        bottomBar = { FrostSaveBar(onSave = onSaveClick) }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -188,21 +182,32 @@ fun UserAssetUrlScreen(
                 .consumeWindowInsets(innerPadding)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(vertical = FrostSpacing.s)
+                .padding(horizontal = FrostSpacing.screenH)
+                .padding(top = FrostSpacing.l, bottom = FrostSpacing.xl)
         ) {
-            FormTextField(
-                label = stringResource(R.string.sub_setting_remarks),
-                value = remarks,
-                onValueChange = { remarks = it },
-                isError = isRemarksError
-            )
-            FormTextField(
-                label = stringResource(R.string.title_url),
-                value = url,
-                onValueChange = { url = it },
-                isError = isUrlError
-            )
-            NavigationBarsSpacer()
+            FrostFormSection(title = stringResource(R.string.server_section_main)) {
+                FormTextField(
+                    label = stringResource(R.string.sub_setting_remarks),
+                    value = remarks,
+                    onValueChange = {
+                        remarks = it
+                        isRemarksError = false
+                    },
+                    isError = isRemarksError,
+                    supportingText = if (isRemarksError) stringResource(R.string.server_field_required) else null
+                )
+                FormTextField(
+                    label = stringResource(R.string.title_url),
+                    value = url,
+                    onValueChange = {
+                        url = it
+                        isUrlError = false
+                    },
+                    keyboardType = KeyboardType.Uri,
+                    isError = isUrlError,
+                    supportingText = if (isUrlError) stringResource(R.string.server_field_required) else null
+                )
+            }
         }
     }
 

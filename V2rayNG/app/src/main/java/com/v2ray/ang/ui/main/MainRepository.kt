@@ -130,7 +130,7 @@ class MainRepository(
     }
 
     override fun getConfirmRemove(): Boolean =
-        MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_REMOVE, false)
+        SettingsManager.confirmsRemoval()
 
     override fun getDoubleColumnDisplay(): Boolean =
         MmkvManager.decodeSettingsBool(AppConfig.PREF_DOUBLE_COLUMN_DISPLAY, false)

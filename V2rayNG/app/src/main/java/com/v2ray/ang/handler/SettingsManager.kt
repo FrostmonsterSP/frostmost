@@ -535,6 +535,13 @@ object SettingsManager {
     }
 
     /**
+     * Whether deleting a server or a subscription asks first. On unless the user turned it off:
+     * a deletion cannot be undone.
+     */
+    fun confirmsRemoval(): Boolean =
+        MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_REMOVE, true)
+
+    /**
      * Ensure default settings are present in MMKV.
      */
     private fun ensureDefaultSettings() {

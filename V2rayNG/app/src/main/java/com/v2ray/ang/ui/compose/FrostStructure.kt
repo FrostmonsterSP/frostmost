@@ -1,251 +1,102 @@
 package com.v2ray.ang.ui.compose
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
-import androidx.compose.ui.res.stringResource
 
 /**
- * Structural primitives shared by every rebuilt screen.
- *
- * These live in the design system rather than in a feature package because several screens need the
- * same grouping and, crucially, the same correctness guarantees: a card group supplies the surface
- * pair to its rows, so a row can never end up with a foreground meant for a different background.
+ * Structural primitives shared by every screen: the section title, the pinned save bar of an editor
+ * and the note of an empty list. Card groups live in `Components.kt`, settings rows in
+ * `SettingsItem.kt`.
  */
 
 /**
- * A titled group of rows on one card, with dividers between them.
+ * The title above a card or a list. One style for settings, forms and lists, and always a heading,
+ * so TalkBack can jump between sections.
  *
- * This is the main layout unit of the rebuilt app: settings groups, form sections, lists. The card
- * and its content colour are created together here, so rows drawn inside inherit the right colour
- * instead of guessing one.
+ * It takes `primary`, not `tertiary`: the tertiary tone of this scheme is the green that means
+ * "connected" elsewhere in the app.
  */
 @Composable
-fun FrostCardGroup(
-    modifier: Modifier = Modifier,
-    title: String? = null,
-    subtitle: String? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(modifier.fillMaxWidth()) {
-        if (title != null) {
-            Column(Modifier.padding(start = FrostSpacing.xs, bottom = FrostSpacing.s)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                if (subtitle != null) {
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        FrostSurface(
-            colors = frostCardColors(),
-            modifier = Modifier.fillMaxWidth(),
-            shape = FrostRadius.card,
-        ) {
-            Column(content = content)
-        }
-    }
-}
-
-/** A divider between rows of a [FrostCardGroup], inset from the card edge. */
-@Composable
-fun FrostRowDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(start = FrostSpacing.cardPadding),
-        thickness = 1.dp,
-        color = MaterialTheme.colorScheme.outlineVariant,
+fun FrostSectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier
+            .padding(horizontal = FrostSpacing.xs)
+            .semantics { heading() },
     )
 }
 
 /**
- * A labelled section of a form: heading plus the fields under it, on their own card. Editors use
- * this instead of one long flat list of text fields.
- */
-@Composable
-fun FrostFormSection(
-    title: String,
-    modifier: Modifier = Modifier,
-    description: String? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    FrostCardGroup(modifier = modifier, title = title, subtitle = description) {
-        Column(
-            Modifier.padding(FrostSpacing.cardPadding),
-            verticalArrangement = Arrangement.spacedBy(FrostSpacing.m),
-        ) {
-            content()
-        }
-    }
-}
-
-/**
- * A settings row: title, optional description, optional leading icon, and a trailing slot.
+ * The pinned bar of an editor. Save is its only action: deleting sits in the top bar, away from the
+ * button the thumb aims at.
  *
- * When [onClick] is supplied the whole row is one focusable node with one activation; when it also
- * [checked] the state is exposed to accessibility services, so TalkBack reads "on"/"off" and the
- * action once — not a row plus a separate switch target.
+ * The insets pad the inside of the plate, so the plate itself reaches the screen edge, and the IME
+ * is one of them: with the keyboard open the bar rides above it and the form can be saved without
+ * closing the keyboard. A window too short for both (a phone on its side) keeps the bar under the
+ * keyboard instead, because the field being typed into matters more. The scaffold's `innerPadding` then already includes the keyboard, so the
+ * form must call `consumeWindowInsets(innerPadding)` before its own `imePadding()`.
  */
 @Composable
-fun FrostRow(
-    title: String,
-    modifier: Modifier = Modifier,
-    description: String? = null,
-    icon: Painter? = null,
-    enabled: Boolean = true,
-    checked: Boolean? = null,
-    onClick: (() -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    val contentColor = if (enabled) {
-        MaterialTheme.colorScheme.onSurface
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val stateText = checked?.let {
-        stringResource(if (it) R.string.frost_state_on else R.string.frost_state_off)
-    }
-    val rowModifier = Modifier
-        .fillMaxWidth()
-        .defaultMinSize(minHeight = FrostSpacing.rowHeight)
-        .let { base ->
-            when {
-                onClick == null -> base
-                checked != null -> base.toggleable(
-                    value = checked,
-                    enabled = enabled,
-                    role = Role.Switch,
-                    onValueChange = { onClick() },
-                )
-                else -> base.clickable(
-                    enabled = enabled,
-                    role = Role.Button,
-                    onClick = onClick,
-                )
-            }
-        }
-        .padding(horizontal = FrostSpacing.cardPadding, vertical = FrostSpacing.m)
-        .let { if (checked != null) it.semantics { if (stateText != null) stateDescription = stateText } else it }
-
-    Row(
-        rowModifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(FrostSpacing.m),
+fun FrostSaveBar(onSave: () -> Unit) {
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val bars = WindowInsets.navigationBars
+    val insets = if (windowHeight < MIN_HEIGHT_OVER_IME) bars else bars.union(WindowInsets.ime)
+    FrostSurface(
+        colors = frostCardColors(),
+        modifier = Modifier.fillMaxWidth(),
+        // The bar is the screen edge, not a card resting on it.
+        shape = RectangleShape,
     ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(22.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = contentColor,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (description != null) {
-                Text(
-                    description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        trailing?.invoke()
+        FrostPrimaryButton(
+            label = stringResource(R.string.acc_save),
+            onClick = onSave,
+            modifier = Modifier
+                .windowInsetsPadding(insets)
+                .padding(horizontal = FrostSpacing.screenH, vertical = FrostSpacing.m)
+                .fillMaxWidth(),
+            icon = painterResource(R.drawable.ic_fab_check),
+        )
     }
 }
 
-/**
- * The one switch of the app.
- *
- * It exists because the previous code configured only the CHECKED colours, so an unchecked track
- * (#E8E5E8) sat at 1.19:1 against the page and a disabled one dimmed into the same tone — controls
- * that were effectively invisible. Every state is set here explicitly, and the unchecked track keeps
- * a visible outline border, which is what makes an "off" switch legible rather than a pale hole.
- *
- * The borders below stay on purpose: they are the only thing that makes an unchecked control
- * visible (WCAG 1.4.11 non-text contrast), not decoration. That is why this is the one place in the
- * app where an always-drawn outline remains.
- */
-@Composable
-fun FrostSwitch(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    Switch(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        modifier = modifier,
-        enabled = enabled,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-            checkedTrackColor = MaterialTheme.colorScheme.primary,
-            checkedBorderColor = MaterialTheme.colorScheme.primary,
-            uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            uncheckedBorderColor = MaterialTheme.colorScheme.outline,
-            disabledCheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            disabledCheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            disabledCheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-            disabledUncheckedThumbColor = MaterialTheme.colorScheme.outlineVariant,
-            disabledUncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainer,
-            disabledUncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-        ),
-    )
-}
+/** Below this the keyboard, the top bar and the save bar leave less than one field of the form. */
+private val MIN_HEIGHT_OVER_IME = 480.dp
 
-/** A round leading icon used by list rows: tonal circle, scheme colours, never a literal. */
+/** One quiet line instead of a blank page, so an empty list or search result says what it is. */
 @Composable
-fun FrostLeadingIcon(painter: Painter, modifier: Modifier = Modifier, contentDescription: String? = null) {
+fun FrostEmptyNote(modifier: Modifier = Modifier) {
     Box(
-        modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = FrostSpacing.xxl),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            painter,
-            contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(20.dp),
+        Text(
+            text = stringResource(R.string.frost_empty_list),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

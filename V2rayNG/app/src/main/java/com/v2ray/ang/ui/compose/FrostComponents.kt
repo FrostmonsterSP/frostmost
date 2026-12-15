@@ -17,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -62,6 +63,8 @@ fun FrostPrimaryButton(
     ) {
         Row(
             Modifier
+                // A stretched button is wider than its label: keep the label in the middle of it.
+                .align(Alignment.Center)
                 .defaultMinSize(minHeight = 56.dp)
                 .padding(horizontal = FrostSpacing.xl),
             verticalAlignment = Alignment.CenterVertically,
@@ -97,6 +100,7 @@ fun FrostSecondaryButton(
     ) {
         Row(
             Modifier
+                .align(Alignment.Center)
                 .defaultMinSize(minHeight = 48.dp)
                 .padding(horizontal = FrostSpacing.l),
             verticalAlignment = Alignment.CenterVertically,
@@ -108,17 +112,20 @@ fun FrostSecondaryButton(
     }
 }
 
-/** A text-only action, for the least important path. */
+/**
+ * A text-only action, for the least important path. [color] is `error` for a destructive action, or
+ * the foreground of the surface the button sits on when that surface is not a scheme one.
+ */
 @Composable
 fun FrostTextButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
 ) {
-    val color = MaterialTheme.colorScheme.primary
     Box(
         modifier
-            .defaultMinSize(minHeight = 44.dp)
+            .defaultMinSize(minHeight = FrostSpacing.touchTarget)
             .clip(FrostRadius.tile)
             .clickable(onClick = onClick, role = Role.Button, onClickLabel = label)
             .padding(horizontal = FrostSpacing.m),
@@ -200,6 +207,8 @@ fun FrostChip(
     // Background first, then the clickable, so the ripple draws on top of the chip rather than
     // being covered by it.
     val base = modifier
+        // The plate stays 32 dp tall; a clickable chip still answers on a 48 dp target.
+        .then(if (onClick != null) Modifier.minimumInteractiveComponentSize() else Modifier)
         .clip(shape)
         .background(container)
         .then(

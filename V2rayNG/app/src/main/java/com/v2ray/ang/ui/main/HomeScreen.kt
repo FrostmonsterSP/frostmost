@@ -9,20 +9,23 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -33,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,17 +63,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
-import com.v2ray.ang.ui.compose.FrostChip
 import com.v2ray.ang.ui.compose.FrostRadius
 import com.v2ray.ang.ui.compose.FrostSecondaryButton
-import com.v2ray.ang.ui.compose.FrostSwitch
 import com.v2ray.ang.ui.compose.FrostSurface
 import com.v2ray.ang.ui.compose.FrostSurfaceColors
 import com.v2ray.ang.ui.compose.FrostSpacing
@@ -146,7 +147,7 @@ fun HomeScreen(
         background,
         readableHomeText(if (onAccent) ACCENT_ON_PAGE else neutralPage.content, background),
     )
-    LightStatusBarIcons(darkIcons = page.content.luminance() < 0.5f)
+    SystemBarIcons(darkIcons = page.content.luminance() < 0.5f)
 
     // Every rememberSaveable of the screen lives above the early returns below: the downloading and
     // first-run branches skip the rest of the composable, and a slot created on only one side of
@@ -208,8 +209,16 @@ fun HomeScreen(
         return
     }
 
+    // The server search is the only text input of the page itself. With the keyboard up, the fixed
+    // connection area would leave its results no room, so it steps aside until the keyboard closes.
+    // A sheet has its own input and its own window: the page behind it must not move.
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    val imeVisible by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
+
     HomeFixedZoneLayout(
         page = page,
+        showConnectionArea = !imeVisible || sheet != null,
         header = {
             HomeTopBar(
                 connection = connection,
@@ -317,22 +326,30 @@ fun HomeScreen(
     )
 }
 
-/** Keep the system icons readable against the current frame of the page. */
+/**
+ * Keep the system icons readable against the current frame of the page. Both bars: the accent fills
+ * the page behind the navigation buttons as well as behind the clock.
+ */
 @Composable
-private fun LightStatusBarIcons(darkIcons: Boolean) {
+private fun SystemBarIcons(darkIcons: Boolean) {
     val view = LocalView.current
     val latestDark by rememberUpdatedState(LocalDarkTheme.current)
     // SideEffect, not an effect keyed once: AppTheme resets the icons in its own SideEffect, and a
     // child's SideEffect runs after the parent's in the same frame, so this one wins.
     SideEffect {
         val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
-        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = darkIcons
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = darkIcons
+            isAppearanceLightNavigationBars = darkIcons
+        }
     }
     DisposableEffect(view) {
         onDispose {
             val window = (view.context as? android.app.Activity)?.window ?: return@onDispose
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars =
-                !latestDark
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !latestDark
+                isAppearanceLightNavigationBars = !latestDark
+            }
         }
     }
 }
@@ -363,9 +380,9 @@ private fun HomeTopBar(
         Modifier
             .fillMaxWidth()
             .heightIn(min = FrostSpacing.touchTarget)
-            .padding(start = FrostSpacing.screenH, end = FrostSpacing.s, top = FrostSpacing.s, bottom = FrostSpacing.s),
+            .padding(start = FrostSpacing.screenH, end = FrostSpacing.screenH, top = FrostSpacing.s, bottom = FrostSpacing.s),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
+        horizontalArrangement = Arrangement.spacedBy(FrostSpacing.m),
     ) {
         BrandMark(onAccent = onAccent, onClick = onMore)
         Column(
@@ -396,29 +413,32 @@ private fun HomeTopBar(
  * The brand mark leading the top bar, so the bar opens with the product's own sign rather than with
  * bare text.
  *
- * It is two flat vectors in the brand colours, not one vector tinted at draw time: a branded mark
- * keeps its colour on the neutral page, and the accent page needs the white copy because the brand
- * blue on a blue accent reads as a smudge. Both files carry the same geometry — see
- * `drawable/ic_brand_mark.xml`. The mark opens the system menu and has its own focus target.
+ * It opens the system menu, and nothing else on the page does, so it stands on a plate of its own:
+ * a bare mark read as decoration. The plate has the size and the corner of the "Add" button at the
+ * other end of the bar, in a quieter tone, so "Add" stays the main action. The mark takes the
+ * plate's foreground; both vectors carry the same geometry, see `drawable/ic_brand_mark.xml`.
  *
  * Box size: the mark is drawn 14..86 on its 100-unit canvas, so the ink is 72 % of
- * [BRAND_MARK_SIZE]. 28 dp of box gives 20 dp of ink, the same optical weight as the `titleLarge`
- * name and the 20 dp glyphs of the tiles beside it. The box sits one step higher than the row's
- * centre so the mark centres on the name alone instead of on the name plus its status line.
+ * [BRAND_MARK_SIZE]. 32 dp of box gives 23 dp of ink on the 48 dp plate.
  */
 @Composable
 private fun BrandMark(onAccent: Boolean, onClick: () -> Unit) {
     val openMenu = stringResource(R.string.home_open_menu)
-    Box(
-        Modifier
-            .size(FrostSpacing.touchTarget)
-            .clickable(
-                role = Role.Button,
-                onClickLabel = openMenu,
-                onClick = onClick,
+    FrostSurface(
+        colors = if (onAccent) {
+            topBarOnAccentColors()
+        } else {
+            FrostSurfaceColors(
+                MaterialTheme.colorScheme.primaryContainer,
+                MaterialTheme.colorScheme.onPrimaryContainer,
             )
+        },
+        modifier = Modifier
+            .size(FrostSpacing.touchTarget)
             .semantics { contentDescription = openMenu },
-        contentAlignment = Alignment.Center,
+        shape = FrostRadius.tile,
+        onClick = onClick,
+        onClickLabel = openMenu,
     ) {
         Icon(
             painterResource(
@@ -426,12 +446,16 @@ private fun BrandMark(onAccent: Boolean, onClick: () -> Unit) {
             ),
             contentDescription = null,
             modifier = Modifier
-                .size(BRAND_MARK_SIZE)
-                .offset(y = BRAND_MARK_RAISE),
+                .align(Alignment.Center)
+                .size(BRAND_MARK_SIZE),
         )
     }
 }
 
+/**
+ * The entry to the app bypass settings. It opens a screen, so it states its value in words and ends
+ * with a chevron: it used to draw a switch, which promised a toggle that a tap did not perform.
+ */
 @Composable
 private fun HomeBypassAppsRow(enabled: Boolean, onAccent: Boolean, onClick: () -> Unit) {
     val label = stringResource(R.string.home_bypass_apps)
@@ -441,34 +465,32 @@ private fun HomeBypassAppsRow(enabled: Boolean, onAccent: Boolean, onClick: () -
         shape = FrostRadius.tile,
         onClick = onClick,
         onClickLabel = stringResource(R.string.home_bypass_settings),
-        modifier = Modifier.fillMaxWidth().semantics { stateDescription = state },
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = FrostSpacing.touchTarget)
-                .padding(horizontal = FrostSpacing.m),
+                .padding(horizontal = FrostSpacing.m, vertical = FrostSpacing.s),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
         ) {
             Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-            FrostSwitch(checked = enabled, onCheckedChange = null, modifier = Modifier.clearAndSetSemantics { })
+            Text(state, style = MaterialTheme.typography.bodySmall)
+            Icon(
+                painterResource(R.drawable.ic_chevron_right_24dp),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }
 
 /**
  * Side of the brand mark's box. The mark is drawn 14..86 on its 100-unit canvas, so the ink is
- * 72 % of this value; 28 dp of box gives 20 dp of ink.
+ * 72 % of this value; 32 dp of box gives 23 dp of ink.
  */
-private val BRAND_MARK_SIZE = 28.dp
-
-/**
- * How far the mark rises above the row's centre. The column beside it is the name over a smaller
- * status line, so the row's centre is between the two; without this the mark hangs under the name
- * and reads as a bullet next to the status.
- */
-private val BRAND_MARK_RAISE = (-4).dp
+private val BRAND_MARK_SIZE = 32.dp
 
 /**
  * Secondary line on a surface: one alpha for every muted label of the screen. It is a property of
@@ -488,6 +510,8 @@ internal const val SECONDARY_ALPHA = 0.72f
  */
 @Composable
 private fun AddButton(onAccent: Boolean, onClick: () -> Unit) {
+    // Enlarged text leaves no room for both the label and the product name beside it.
+    val labelled = LocalDensity.current.fontScale < LARGE_FONT_SCALE
     FrostSurface(
         colors = if (onAccent) {
             topBarOnAccentColors()
@@ -508,14 +532,16 @@ private fun AddButton(onAccent: Boolean, onClick: () -> Unit) {
         ) {
             Icon(
                 painterResource(R.drawable.ic_add_24dp),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
+                contentDescription = if (labelled) null else stringResource(R.string.home_add),
+                modifier = Modifier.size(if (labelled) 18.dp else 24.dp),
             )
-            Text(
-                stringResource(R.string.home_add),
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-            )
+            if (labelled) {
+                Text(
+                    stringResource(R.string.home_add),
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -571,15 +597,26 @@ private fun HomeFixedZoneLayout(
     connectionArea: @Composable () -> Unit,
     configuration: @Composable () -> Unit,
     fixedZone: HomeZonePolicy,
+    showConnectionArea: Boolean,
     undo: @Composable () -> Unit,
 ) {
     val televisionColumns = fixedZone == HomeZonePolicy.TelevisionColumns
     val insets = if (televisionColumns) {
         Modifier.windowInsetsPadding(WindowInsets.safeDrawing).imePadding()
     } else {
-        Modifier.statusBarsPadding()
+        // The bottom stays open: the list scrolls behind the navigation bar and pads its own end.
+        Modifier
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+            )
+            .imePadding()
     }
     Box(Modifier.fillMaxSize().background(page.container).then(insets)) {
+        // A stacked page stops growing on a tablet; the accent behind it still fills the window.
+        val stackedPage = Modifier
+            .align(Alignment.TopCenter)
+            .widthIn(max = FrostSpacing.maxContentWidth)
+            .fillMaxSize()
         when (fixedZone) {
             HomeZonePolicy.TelevisionColumns -> Column(
                 Modifier
@@ -601,21 +638,21 @@ private fun HomeFixedZoneLayout(
                 }
                 undo()
             }
-            HomeZonePolicy.Fixed -> Column(Modifier.fillMaxSize()) {
+            HomeZonePolicy.Fixed -> Column(stackedPage) {
                 header()
                 // A fixed area of natural height: the card decides how tall it is, never a constant.
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(start = FrostSpacing.screenH, end = FrostSpacing.screenH, top = FrostSpacing.xs),
-                ) { connectionArea() }
+                if (showConnectionArea) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = FrostSpacing.screenH, end = FrostSpacing.screenH, top = FrostSpacing.xs),
+                    ) { connectionArea() }
+                }
                 // Filling what the connection area leaves: the list, not the page, scrolls here.
                 Box(Modifier.weight(1f)) { configuration() }
             }
             HomeZonePolicy.ScrollAll -> Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
+                stackedPage.verticalScroll(rememberScrollState()),
             ) {
                 header()
                 Column(
@@ -650,7 +687,7 @@ internal fun formatHomeDate(millis: Long): String {
  *
  * These are controls, so they keep their own backgrounds on the accent page: a white-filled action
  * with the scheme's primary as its glyph, which reads on any accent, and the highlighted one takes
- * the role's chip pair. Neither can end up as dark text on a saturated background.
+ * the warning chip pair of the strip that explains it. Neither can end up as dark text on a saturated background.
  */
 @Composable
 private fun HomeActionRow(
@@ -664,7 +701,15 @@ private fun HomeActionRow(
     val actions = homeActions(card)
     if (actions.isEmpty()) return
     val hot = visibleHighlight(card, issue)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s)) {
+    val warning = LocalStatusColors.current.warning
+    // With enlarged text three labels no longer fit side by side, so the actions take a line each.
+    val onePerLine = actions.size > 2 && LocalDensity.current.fontScale >= LARGE_FONT_SCALE
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
+        verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
+        maxItemsInEachRow = if (onePerLine) 1 else actions.size,
+    ) {
         actions.forEach { action ->
             val (labelRes, iconRes, onClick) = when (action) {
                 HomeAction.UPDATE -> Triple(
@@ -694,45 +739,39 @@ private fun HomeActionRow(
                 )
             }
             val label = stringResource(labelRes)
-            if (action == hot) {
-                // The row's own highlight: the primary role's filled pair, which carries its
-                // foreground with it in either theme.
-                FrostChip(
-                    label = label,
-                    modifier = Modifier.weight(1f),
-                    container = MaterialTheme.colorScheme.primary,
-                    content = MaterialTheme.colorScheme.onPrimary,
-                    icon = painterResource(iconRes),
-                    onClick = onClick,
-                    onClickLabel = label,
-                )
-            } else {
-                RowActionButton(
-                    label = label,
-                    iconRes = iconRes,
-                    onClick = onClick,
-                    modifier = Modifier.weight(1f),
-                    colors = if (onAccent) {
-                        // The translucent white plate every other block below the card uses, with
-                        // the page's own white foreground. It was a solid white plate with
-                        // `colorScheme.primary` as its glyph, and in the dark theme that primary is
-                        // a pale blue: 1.70:1 on white, i.e. the label was nearly invisible while
-                        // the plate itself glared out of the accent field.
-                        FrostSurfaceColors(
-                            Color.White.copy(alpha = HOME_ON_ACCENT_OVERLAY),
-                            ACCENT_ON_PAGE,
-                        )
-                    } else {
-                        frostSecondaryActionColors(enabled = true)
-                    },
-                )
-            }
+            RowActionButton(
+                label = label,
+                iconRes = iconRes,
+                onClick = onClick,
+                modifier = Modifier.weight(1f),
+                // Three labels do not fit one line beside their glyphs on a 360 dp phone.
+                stacked = actions.size > 2 && !onePerLine,
+                colors = when {
+                    // The action that resolves the issue wears the colour of the strip that explains
+                    // it. It is the same button as its neighbours: it used to be a 32 dp chip, so the
+                    // one action that mattered was the smallest target of the row.
+                    action == hot -> FrostSurfaceColors(warning.chip, warning.onChip)
+                    // The translucent white plate every other block below the card uses, with
+                    // the page's own white foreground. It was a solid white plate with
+                    // `colorScheme.primary` as its glyph, and in the dark theme that primary is
+                    // a pale blue: 1.70:1 on white, i.e. the label was nearly invisible while
+                    // the plate itself glared out of the accent field.
+                    onAccent -> FrostSurfaceColors(
+                        Color.White.copy(alpha = HOME_ON_ACCENT_OVERLAY),
+                        ACCENT_ON_PAGE,
+                    )
+                    else -> frostSecondaryActionColors(enabled = true)
+                },
+            )
         }
     }
 }
 
+/** The text size from which side-by-side labels of this screen are ellipsized on a 360 dp wide phone. */
+private const val LARGE_FONT_SCALE = 1.3f
+
 /**
- * One secondary action of the row. It is the same tile as [FrostSecondaryButton], drawn with an
+ * One secondary action of the row; [stacked] puts the glyph above the label. It is the same tile as [FrostSecondaryButton], drawn with an
  * explicit pair so the action row can sit on the accent without leaving a scheme colour on a
  * background it was not measured against. The row is the only caller.
  */
@@ -741,6 +780,7 @@ private fun RowActionButton(
     label: String,
     @DrawableRes iconRes: Int,
     onClick: () -> Unit,
+    stacked: Boolean,
     modifier: Modifier = Modifier,
     colors: FrostSurfaceColors,
 ) {
@@ -751,14 +791,7 @@ private fun RowActionButton(
         onClick = onClick,
         onClickLabel = label,
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = FrostSpacing.touchTarget)
-                .padding(horizontal = FrostSpacing.m),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.xs),
-        ) {
+        val glyphAndLabel = @Composable {
             Icon(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(18.dp))
             Text(
                 label,
@@ -766,6 +799,24 @@ private fun RowActionButton(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        if (stacked) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = FrostSpacing.xs, vertical = FrostSpacing.s),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(FrostSpacing.xs),
+            ) { glyphAndLabel() }
+        } else {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = FrostSpacing.touchTarget)
+                    .padding(horizontal = FrostSpacing.m),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(FrostSpacing.xs, Alignment.CenterHorizontally),
+            ) { glyphAndLabel() }
         }
     }
 }

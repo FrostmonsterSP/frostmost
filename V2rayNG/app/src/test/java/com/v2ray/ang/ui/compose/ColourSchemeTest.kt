@@ -384,4 +384,23 @@ class ColourSchemeTest {
             assertTrue(contrast(lit, rest) >= 1.30, "lit card at ${accent.toString(16)} is $lit, too near the rest")
         }
     }
+
+    /**
+     * Material's dynamic palettes use one tone for `surface` and `background`. Cards have no outline,
+     * so without a step of their own they are invisible on the page in the default configuration.
+     */
+    @Test
+    fun cardsSeparateFromThePageInASystemPalette() {
+        val light = androidx.compose.material3.lightColorScheme()
+        val dark = androidx.compose.material3.darkColorScheme()
+        listOf(light to false, dark to true).forEach { (system, isDark) ->
+            val fixed = system.withCardStep(isDark)
+            val card = colorOf(fixed.surface)
+            val page = colorOf(fixed.background)
+            assertTrue(luminance(card) > luminance(page), "dark=$isDark: the card is not lighter than the page")
+            // The same order of step as the app's own light palette, whose card is 1.05:1.
+            assertTrue(contrast(card, page) >= 1.04, "dark=$isDark: card on page is ${contrast(card, page)}")
+            assertTrue(contrast(colorOf(fixed.onSurface), card) >= TEXT, "dark=$isDark: text on the card")
+        }
+    }
 }

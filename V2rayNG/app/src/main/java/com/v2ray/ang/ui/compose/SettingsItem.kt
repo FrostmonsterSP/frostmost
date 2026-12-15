@@ -2,7 +2,6 @@ package com.v2ray.ang.ui.compose
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,13 +31,14 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 
@@ -106,26 +107,18 @@ fun frostSwitchColors(): SwitchColors = SwitchDefaults.colors(
 // ---------- surfaces ----------
 
 /**
- * Section header: a small caps-ish label in the tertiary tone above its card.
+ * Section header: a [FrostSectionTitle] with the air a settings group needs above its card.
  *
  * Sticky Material labels sat inside the list; here the header belongs to the group, so it repeats
  * when the group is collapsed and the user can always see what the open card is about.
  */
 @Composable
 fun PreferenceGroupHeader(title: String, modifier: Modifier = Modifier) {
-    Text(
+    FrostSectionTitle(
         text = title,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.tertiary,
         modifier = modifier
             .fillMaxWidth()
-            .semantics { heading() }
-            .padding(
-                start = FrostSpacing.xs,
-                end = FrostSpacing.xs,
-                top = FrostSpacing.l,
-                bottom = FrostSpacing.s,
-            ),
+            .padding(top = FrostSpacing.l, bottom = FrostSpacing.s),
     )
 }
 
@@ -143,6 +136,9 @@ fun CollapsiblePreferenceGroupHeader(
 ) {
     val toggleLabel = stringResource(
         if (expanded) R.string.settings_section_collapse else R.string.settings_section_expand
+    )
+    val expansion = stringResource(
+        if (expanded) R.string.home_section_expanded else R.string.home_section_collapsed
     )
     val turn by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
@@ -165,19 +161,22 @@ fun CollapsiblePreferenceGroupHeader(
                 top = FrostSpacing.l,
                 bottom = FrostSpacing.s,
             )
-            .semantics(mergeDescendants = true) { heading() },
+            .semantics(mergeDescendants = true) {
+                heading()
+                stateDescription = expansion
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.tertiary,
+            color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.weight(1f),
         )
         Icon(
             painter = painterResource(R.drawable.ic_expand_more_24dp),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.tertiary,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier
                 .size(20.dp)
                 .rotate(turn),
@@ -210,7 +209,7 @@ fun SettingsCard(
 @Composable
 fun SettingsDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(
-        modifier = modifier.padding(start = FrostSpacing.cardPadding),
+        modifier = modifier.padding(horizontal = FrostSpacing.cardPadding),
         thickness = 1.dp,
         color = MaterialTheme.colorScheme.outlineVariant,
     )
@@ -229,8 +228,8 @@ fun SettingsCardGap(modifier: Modifier = Modifier) {
  *
  * Accessibility: a row that activates merges its descendants into one node, so a screen reader
  * reads the title and its description as one item and never stops on the label. A toggle page also
- * passes [role] and [toggleState], so the merged node is announced as a switch with its on/off
- * state; the descendant [Switch] is drawn with a null callback and therefore adds no second stop.
+ * passes [toggleState], so the merged node is announced as a switch with its on/off state, and as
+ * unavailable when it is disabled; the descendant [Switch] is drawn with a null callback and therefore adds no second stop.
  *
  * The icon is decorative (`contentDescription = null`): inside a merged row its meaning is already
  * carried by the title, and outside one no row exists to be named by it.
@@ -243,45 +242,38 @@ private fun SettingsRow(
     enabled: Boolean,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    role: Role = Role.Button,
     toggleState: Boolean? = null,
+    horizontalInset: Dp = FrostSpacing.cardPadding,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     val colors = frostCardColors()
     val titleColor = if (enabled) colors.content else colors.muted()
     val detailColor = if (enabled) colors.muted() else colors.muted().copy(alpha = DETAIL_DISABLED_ALPHA)
-    val interactive = enabled && onClick != null
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = FrostSpacing.rowHeight)
             .then(
-                if (onClick != null) {
-                    Modifier.clickable(
+                when {
+                    onClick == null -> Modifier.semantics(mergeDescendants = true) {}
+                    toggleState != null -> Modifier.toggleable(
+                        value = toggleState,
                         enabled = enabled,
-                        role = role,
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = androidx.compose.foundation.LocalIndication.current,
-                        onClick = onClick,
+                        role = Role.Switch,
+                        onValueChange = { onClick() },
                     )
-                } else {
-                    Modifier
+                    else -> Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 }
-            )
-            .semantics(mergeDescendants = true) {
-                if (toggleState != null) {
-                    toggleableState = if (toggleState) ToggleableState.On else ToggleableState.Off
-                }
-            },
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
                 .padding(
-                    start = FrostSpacing.cardPadding,
-                    end = FrostSpacing.m,
+                    start = horizontalInset,
+                    end = if (trailing != null) FrostSpacing.m else horizontalInset,
                     top = FrostSpacing.m,
                     bottom = FrostSpacing.m,
                 ),
@@ -292,7 +284,7 @@ private fun SettingsRow(
                     painter = icon,
                     contentDescription = null,
                     modifier = Modifier.size(22.dp),
-                    tint = if (interactive || onClick == null) colors.muted() else titleColor,
+                    tint = colors.muted(),
                 )
                 Spacer(modifier = Modifier.width(FrostSpacing.m))
             }
@@ -301,7 +293,7 @@ private fun SettingsRow(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
                     color = titleColor,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!description.isNullOrEmpty()) {
@@ -310,7 +302,7 @@ private fun SettingsRow(
                         text = description,
                         style = MaterialTheme.typography.bodySmall,
                         color = detailColor,
-                        maxLines = 3,
+                        maxLines = 8,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -318,7 +310,7 @@ private fun SettingsRow(
         }
         if (trailing != null) {
             Box(
-                modifier = Modifier.padding(end = FrostSpacing.cardPadding, top = FrostSpacing.s, bottom = FrostSpacing.s),
+                modifier = Modifier.padding(end = horizontalInset, top = FrostSpacing.s, bottom = FrostSpacing.s),
                 contentAlignment = Alignment.Center,
             ) {
                 trailing()
@@ -357,9 +349,7 @@ fun SettingsEditItem(
         title = title,
         description = description,
         enabled = enabled,
-        onClick = if (enabled) {
-            { showDialog = true }
-        } else null,
+        onClick = { showDialog = true },
         modifier = modifier
     )
 
@@ -373,7 +363,8 @@ fun SettingsEditItem(
                 InputField(
                     label = title,
                     value = text,
-                    visualTransformation = VisualTransformation.None
+                    keyboardType = if (keyboardNumber) KeyboardType.Number else KeyboardType.Text,
+                    isSecret = isPassword,
                 )
             ),
             onFieldChange = { _, v -> text = v },
@@ -410,9 +401,7 @@ fun SettingsListItem(
         title = title,
         description = summary.ifEmpty { null },
         enabled = enabled,
-        onClick = if (enabled) {
-            { showDialog = true }
-        } else null,
+        onClick = { showDialog = true },
         modifier = modifier
     )
 
@@ -466,24 +455,24 @@ fun SettingsSwitchItem(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    /** Side padding of the row; a form card or a dialog already pads its content and passes zero. */
+    horizontalInset: Dp = FrostSpacing.cardPadding,
 ) {
     SettingsRow(
         icon = icon,
         title = title,
         description = summary,
         enabled = enabled,
-        onClick = if (enabled) {
-            { onCheckedChange(!checked) }
-        } else null,
+        onClick = { onCheckedChange(!checked) },
         modifier = modifier,
-        role = Role.Switch,
         toggleState = checked,
+        horizontalInset = horizontalInset,
         trailing = {
             FrostSwitch(
                 checked = checked,
                 enabled = enabled,
-                onCheckedChange = if (enabled) onCheckedChange else null,
+                onCheckedChange = null,
             )
         }
     )

@@ -9,15 +9,12 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,7 +25,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.input.KeyboardType
 import com.v2ray.ang.AppConfig.REALITY
 import com.v2ray.ang.AppConfig.TLS
@@ -47,14 +43,10 @@ import com.v2ray.ang.ui.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.compose.FormDropdownField
 import com.v2ray.ang.ui.compose.FormTextField
 import com.v2ray.ang.ui.compose.FrostFormSection
-import com.v2ray.ang.ui.compose.FrostPrimaryButton
-import com.v2ray.ang.ui.compose.FrostElevation
-import com.v2ray.ang.ui.compose.FrostRadius
+import com.v2ray.ang.ui.compose.FrostSaveBar
 import com.v2ray.ang.ui.compose.FrostSpacing
-import com.v2ray.ang.ui.compose.FrostSurface
 import com.v2ray.ang.ui.compose.FrostTextButton
 import com.v2ray.ang.ui.compose.SettingsSwitchItem
-import com.v2ray.ang.ui.compose.frostCardColors
 import com.v2ray.ang.ui.compose.verticalScrollbar
 import com.v2ray.ang.util.JsonUtil
 import kotlinx.coroutines.CoroutineScope
@@ -322,6 +314,7 @@ abstract class BaseServerActivity : BaseComponentActivity() {
 
             if (state.streamSecurity == TLS) {
                 SettingsSwitchItem(
+                    horizontalInset = FrostSpacing.xs,
                     title = stringResource(R.string.server_lab_allow_insecure),
                     checked = state.allowInsecure,
                     onCheckedChange = { state.allowInsecure = it }
@@ -495,10 +488,10 @@ abstract class BaseServerActivity : BaseComponentActivity() {
 
     /**
      * The editor shell: a title bar, a scrolling column of sections, and a bottom bar with the
-     * primary action ([FrostPrimaryButton]) plus a delete action when the profile can be removed.
+     * primary action ([FrostSaveBar]). Deleting, when the profile can be removed, is in the title bar.
      *
-     * The scroll container keeps `imePadding()`, and the bottom bar sits outside the scrolling
-     * column in the same inset chain, so the last field can always be scrolled above the keyboard.
+     * The save bar rides above the keyboard and its height reaches the form through `innerPadding`;
+     * `imePadding()` covers the short window, where the bar stays under the keyboard.
      */
     @Composable
     protected fun ServerEditorScaffold(
@@ -527,16 +520,7 @@ abstract class BaseServerActivity : BaseComponentActivity() {
                     }
                 )
             },
-            bottomBar = {
-                EditorBottomBar(
-                    onSaveClick = onSaveClick,
-                    onDeleteClick = if (showDelete) {
-                        { showDeleteDialog = true }
-                    } else {
-                        null
-                    }
-                )
-            }
+            bottomBar = { FrostSaveBar(onSave = onSaveClick) }
         ) { innerPadding ->
             Column(
                 modifier = Modifier
@@ -579,50 +563,6 @@ abstract class BaseServerActivity : BaseComponentActivity() {
         content: @Composable ColumnScope.() -> Unit
     ) {
         FrostFormSection(title = title, content = content)
-    }
-
-    /** Pinned action bar. Save is the only filled action on the screen. */
-    @Composable
-    private fun EditorBottomBar(
-        onSaveClick: () -> Unit,
-        onDeleteClick: (() -> Unit)?,
-    ) {
-        // A full-bleed plate: `RectangleShape` rather than a Frost radius, because this bar is the
-        // screen edge itself, not a card resting on it.
-        FrostSurface(
-            colors = frostCardColors(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding(),
-            shape = RectangleShape,
-            elevation = FrostElevation.card,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = FrostSpacing.screenH,
-                        end = FrostSpacing.screenH,
-                        top = FrostSpacing.m,
-                        bottom = FrostSpacing.m,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
-            ) {
-                FrostPrimaryButton(
-                    label = stringResource(R.string.acc_save),
-                    onClick = onSaveClick,
-                    modifier = Modifier.fillMaxWidth(),
-                    icon = painterResource(R.drawable.ic_fab_check),
-                )
-                if (onDeleteClick != null) {
-                    FrostTextButton(
-                        label = stringResource(R.string.acc_delete),
-                        onClick = onDeleteClick,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
     }
 
     private fun deleteServer(guid: String) {

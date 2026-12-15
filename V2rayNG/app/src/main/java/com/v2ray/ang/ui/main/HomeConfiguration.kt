@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.main
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -119,6 +121,8 @@ internal fun HomeConfigurationList(
         Column(
             Modifier
                 .fillMaxWidth()
+                // The same side offset as the card above it and as the lazy list of the other mode.
+                .padding(horizontal = FrostSpacing.screenH)
                 .padding(top = FrostSpacing.cardGap, bottom = bottomBar + CONFIGURATION_END_GAP),
             verticalArrangement = Arrangement.spacedBy(FrostSpacing.cardGap),
         ) {
@@ -461,7 +465,12 @@ private fun ServersSectionRows(
     ServerSearchField(query = searchQuery, onQueryChange = onSearchQueryChange, onAccent = onAccent)
     if (rows.isEmpty()) {
         Text(
-            stringResource(R.string.home_servers_empty),
+            // The rows are already filtered, so an empty list during a search is about the query.
+            if (searchQuery.isBlank()) {
+                stringResource(R.string.home_servers_empty)
+            } else {
+                stringResource(R.string.home_search_nothing, searchQuery.trim())
+            },
             modifier = Modifier.padding(horizontal = FrostSpacing.cardPadding, vertical = FrostSpacing.m),
             style = MaterialTheme.typography.bodyMedium,
             color = sectionMuted(onAccent),
@@ -553,8 +562,7 @@ private fun ServersSectionBlock(
  * them would leave TalkBack reading one node for two different actions and would let the toggle
  * swallow the button's tap. Clearing the toggle's descendants also drops the plain-text title, so
  * the name it was read by travels in its `stateDescription` together with the expansion state and
- * the summary. With no chevron left, that state text is the only channel saying whether the
- * section is open, which is why it is mandatory rather than decorative.
+ * the summary. The chevron beside the title says the same to the eye and is silent for TalkBack.
  */
 @Composable
 private fun SectionHeader(
@@ -570,6 +578,7 @@ private fun SectionHeader(
     val expansion = stringResource(
         if (expanded) R.string.home_section_expanded else R.string.home_section_collapsed
     )
+    val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "sectionChevron")
     val name = title + ", " + summary + ", " + expansion
     Row(
         Modifier.fillMaxWidth(),
@@ -602,14 +611,32 @@ private fun SectionHeader(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleMedium,
-                        // A section with nothing to open yet keeps the muted tone; on the accent
-                        // page both tones are the page's own, never an `onSurface` chosen for a
-                        // background this section is not drawn on.
-                        color = if (enabled) sectionContent(onAccent) else sectionMuted(onAccent),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(FrostSpacing.xs),
+                    ) {
+                        Text(
+                            title,
+                            modifier = Modifier.weight(1f, fill = false),
+                            style = MaterialTheme.typography.titleMedium,
+                            // A section with nothing to open yet keeps the muted tone; on the accent
+                            // page both tones are the page's own, never an `onSurface` chosen for a
+                            // background this section is not drawn on.
+                            color = if (enabled) sectionContent(onAccent) else sectionMuted(onAccent),
+                        )
+                        // Beside the title, not at the edge: "Servers" keeps its actions there, and
+                        // both sections show the sign in the same place.
+                        if (enabled) {
+                            Icon(
+                                painterResource(R.drawable.ic_expand_more_24dp),
+                                contentDescription = null,
+                                tint = sectionMuted(onAccent),
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .rotate(turn),
+                            )
+                        }
+                    }
                     Text(
                         summary,
                         style = MaterialTheme.typography.bodySmall,
@@ -625,8 +652,8 @@ private fun SectionHeader(
 }
 
 /**
- * "Check" / "Stop" of the servers section, in the section header where the expansion chevron used
- * to be: an icon button whose state is the label too, so it is never an unlabelled glyph.
+ * "Check" / "Stop" of the servers section, at the end of the section
+ * header: an icon button whose state is the label too, so it is never an unlabelled glyph.
  * The group travels with the action, so a tap measures the list on screen.
  */
 @Composable
@@ -647,7 +674,7 @@ private fun CheckTestButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painterResource(if (isTesting) R.drawable.ic_stop_24dp else R.drawable.ic_qu_start_24dp),
+            painterResource(if (isTesting) R.drawable.ic_stop_24dp else R.drawable.ic_speed_24dp),
             contentDescription = label,
             tint = sectionMuted(onAccent),
             modifier = Modifier.size(24.dp),
@@ -840,7 +867,8 @@ private fun SearchTextField(
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
                     color = sectionContent(onAccent),
                 ),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                // The section's own foreground: the scheme's primary is a blue cursor on a blue accent.
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(sectionContent(onAccent)),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     imeAction = androidx.compose.ui.text.input.ImeAction.Search,
                 ),
@@ -860,7 +888,8 @@ private fun SearchTextField(
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
                     Icon(
-                        painterResource(R.drawable.ic_delete_24dp),
+                        // A cross, not a bin: above a list of servers a bin reads as "delete them".
+                        painterResource(R.drawable.ic_close_24dp),
                         contentDescription = stringResource(R.string.home_search_clear),
                         modifier = Modifier.size(18.dp),
                     )

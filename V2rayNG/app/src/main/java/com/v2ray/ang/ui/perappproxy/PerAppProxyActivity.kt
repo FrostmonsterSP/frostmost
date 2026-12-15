@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -27,7 +26,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,12 +39,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,9 +59,11 @@ import com.v2ray.ang.ui.base.BaseComponentActivity
 import com.v2ray.ang.ui.compose.AppDropdownMenuItems
 import com.v2ray.ang.ui.compose.AppTopBar
 import com.v2ray.ang.ui.compose.ConfirmDialog
+import com.v2ray.ang.ui.compose.FormTextField
+import com.v2ray.ang.ui.compose.FrostCardGroup
+import com.v2ray.ang.ui.compose.FrostEmptyNote
 import com.v2ray.ang.ui.compose.FrostRadius
 import com.v2ray.ang.ui.compose.FrostTextButton
-import com.v2ray.ang.ui.compose.FrostScreenPadding
 import com.v2ray.ang.ui.compose.FrostSpacing
 import com.v2ray.ang.ui.compose.FrostSurface
 import com.v2ray.ang.ui.compose.FrostSwitch
@@ -237,41 +239,52 @@ fun PerAppProxyScreen(
                 .verticalScrollbar(listState),
             contentPadding = NavigationBarsBottomPadding(),
         ) {
-            item(key = "mode") {
-                Column(Modifier.padding(FrostScreenPadding)) {
-                    SettingsCard {
-                        PerAppSwitchRow(
-                            title = stringResource(R.string.per_app_proxy_settings_enable),
-                            checked = perAppProxyEnabled,
-                            onCheckedChange = onPerAppProxyChanged,
-                        )
-                        SettingsDivider()
-                        PerAppSwitchRow(
-                            title = stringResource(R.string.switch_bypass_apps_mode),
-                            checked = bypassApps,
-                            onCheckedChange = onBypassAppsChanged,
-                        )
-                        SettingsDivider()
-                        PerAppInfoRow(onClick = onInfoClick)
+            // While searching, the list is the answer: the settings above it would push it off the screen.
+            if (!showSearch) {
+                item(key = "mode") {
+                    Column(Modifier.padding(horizontal = FrostSpacing.screenH, vertical = FrostSpacing.l)) {
+                        SettingsCard {
+                            PerAppSwitchRow(
+                                title = stringResource(R.string.per_app_proxy_settings_enable),
+                                checked = perAppProxyEnabled,
+                                onCheckedChange = onPerAppProxyChanged,
+                            )
+                            SettingsDivider()
+                            PerAppSwitchRow(
+                                title = stringResource(R.string.switch_bypass_apps_mode),
+                                checked = bypassApps,
+                                onCheckedChange = onBypassAppsChanged,
+                            )
+                            SettingsDivider()
+                            PerAppInfoRow(onClick = onInfoClick)
+                        }
+                    }
+                }
+                item(key = "subscription") {
+                    FrostCardGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
+                        Column(Modifier.padding(FrostSpacing.l)) {
+                            FormTextField(
+                                label = stringResource(R.string.split_subscription_url),
+                                value = subscriptionUrl,
+                                onValueChange = onSubscriptionUrlChange,
+                                keyboardType = KeyboardType.Uri,
+                                isError = subscriptionError,
+                                supportingText = if (subscriptionError) {
+                                    stringResource(R.string.split_subscription_error)
+                                } else {
+                                    null
+                                },
+                            )
+                            FrostTextButton(
+                                label = stringResource(R.string.split_subscription_update),
+                                onClick = onUpdateSubscription,
+                            )
+                        }
                     }
                 }
             }
-            item(key = "subscription") {
-                Column(Modifier.padding(FrostScreenPadding)) {
-                    OutlinedTextField(
-                        value = subscriptionUrl,
-                        onValueChange = onSubscriptionUrlChange,
-                        label = { Text(stringResource(R.string.split_subscription_url)) },
-                        isError = subscriptionError,
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    if (subscriptionError) Text(stringResource(R.string.split_subscription_error))
-                    FrostTextButton(
-                        label = stringResource(R.string.split_subscription_update),
-                        onClick = onUpdateSubscription,
-                    )
-                }
+            if (apps.isEmpty() && !isLoading) {
+                item(key = "empty") { FrostEmptyNote() }
             }
             itemsIndexed(items = apps, key = { _, app -> app.packageName }) { index, app ->
                 val colors = frostInnerColors()
@@ -282,7 +295,7 @@ fun PerAppProxyScreen(
                         .padding(
                             start = FrostSpacing.screenH,
                             end = FrostSpacing.screenH,
-                            top = if (index == 0) FrostSpacing.s else 0.dp,
+                            top = if (index == 0) FrostSpacing.l else 0.dp,
                             bottom = FrostSpacing.xs,
                         ),
                     shape = FrostRadius.tile,
@@ -388,7 +401,7 @@ private fun PerAppInfoRow(onClick: () -> Unit) {
  * One application: icon, name, package name, selection mark.
  *
  * The row is one activation with `Role.Checkbox` and the merged descendants carry its checked
- * state, so TalkBack reads "app name, package name, checked" as one item instead of walking three
+ * state, so TalkBack reads "app name, checked" as one item instead of walking three
  * stops. The icon and the mark are decorative inside it.
  */
 @Composable
@@ -439,6 +452,8 @@ private fun PerAppRow(
                 color = colors.muted(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                // A package ID is for the eye; read aloud it only buries the app's name.
+                modifier = Modifier.clearAndSetSemantics {},
             )
         }
         Spacer(Modifier.width(FrostSpacing.m))

@@ -34,6 +34,9 @@ object FrostSpacing {
 
     /** Minimum height of a list row. */
     val rowHeight = 64.dp
+
+    /** Widest a page grows; past it a row's label and its control drift too far apart to be read together. */
+    val maxContentWidth = 840.dp
 }
 
 /** Standard screen content padding. */

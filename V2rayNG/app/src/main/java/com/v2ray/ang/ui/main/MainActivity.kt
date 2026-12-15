@@ -67,6 +67,9 @@ class MainActivity : HelperBaseComponentActivity() {
         const val EXTRA_IMPORT_SPLIT_LINK = "com.v2ray.ang.extra.IMPORT_SPLIT_LINK"
     }
 
+    /** The page is painted with the subscription accent while connected, so it owns the side insets. */
+    override val drawsToSideEdges = true
+
     private val mainViewModel: MainViewModel by viewModels {
         MainViewModel.Factory(application, MainRepository(application as AngApplication))
     }

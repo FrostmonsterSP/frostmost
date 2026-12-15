@@ -278,8 +278,8 @@
     <string name="title_pref_local_dns_port">Порт локального сервера DNS</string>
     <string name="summary_pref_local_dns_port">Порт локального сервера DNS</string>
 
-    <string name="title_pref_confirm_remove">Подтверждать удаление профиля</string>
-    <string name="summary_pref_confirm_remove">Обязательное подтверждение удаления профиля</string>
+    <string name="title_pref_confirm_remove">Подтверждать удаление</string>
+    <string name="summary_pref_confirm_remove">Спрашивать перед удалением сервера или подписки</string>
 
 
     <string name="title_pref_append_http_proxy">Дополнительный HTTP-прокси</string>
@@ -340,7 +340,7 @@
     <string name="title_del_duplicate_config">Удалить дубликаты профилей</string>
     <string name="title_del_invalid_config">Удалить нерабочие профили</string>
     <string name="title_export_all">Экспорт профилей в буфер обмена</string>
-    <string name="title_sub_setting">Группы</string>
+    <string name="title_sub_setting">Подписки</string>
     <string name="sub_setting_remarks">Название</string>
     <string name="sub_setting_url">URL (необязательно)</string>
     <string name="sub_setting_user_agent" translatable="false">User Agent</string>
@@ -394,7 +394,8 @@
     <string name="routing_settings_comma_tip">Разделяйте несколько значений запятыми (,).</string>
     <string name="routing_settings_save">Сохранить</string>
     <string name="routing_settings_delete">Очистить</string>
-    <string name="routing_settings_rule_title">Настройка правил маршрутизации</string>
+    <string name="routing_settings_rule_title">Правила маршрутизации</string>
+    <string name="routing_rule_title">Правило</string>
     <string name="routing_settings_add_rule">Добавить правило</string>
     <string name="routing_settings_import_predefined_rulesets">Импорт набора правил</string>
     <string name="routing_settings_import_rulesets_tip">Существующие правила будут удалены. Продолжить?</string>
@@ -722,4 +723,19 @@
     <string name="acc_delete_asset_named">Удалить ресурс «%1$s»</string>
     <string name="frost_state_on">Включено</string>
     <string name="frost_state_off">Выключено</string>
+
+    <!-- Design review 2026-12-15 -->
+    <string name="acc_close_search">Закрыть поиск</string>
+    <string name="acc_show_value">Показать значение</string>
+    <string name="acc_hide_value">Скрыть значение</string>
+    <string name="home_first_hint">Вставьте ссылку, которую дал ваш VPN-провайдер. Серверы появятся сами.</string>
+    <string name="home_subscription_position">Подписка %1$d из %2$d</string>
+    <string name="server_title_policy_group">Политика группы</string>
+    <string name="server_title_proxy_chain">Цепочка прокси</string>
+    <string name="server_title_custom">Своя конфигурация</string>
+    <string name="tasker_title">Действие Tasker</string>
+    <string name="tasker_current_server">Текущий сервер</string>
+    <string name="home_search_nothing">По запросу «%1$s» серверов нет</string>
+    <string name="sub_section_update">Обновление</string>
+    <string name="routing_section_conditions">Условия</string>
 </resources>

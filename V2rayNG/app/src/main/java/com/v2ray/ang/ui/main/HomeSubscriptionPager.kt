@@ -99,7 +99,8 @@ private fun swipeDotColor(current: Boolean, onAccent: Boolean): Color = when {
     onAccent && current -> ACCENT_ON_PAGE
     onAccent -> Color.White.copy(alpha = 0.55f)
     current -> MaterialTheme.colorScheme.primary
-    else -> MaterialTheme.colorScheme.outlineVariant
+    // `outline`, not `outlineVariant`: the variant is 1.70:1 on the page, below the 3:1 this mark needs.
+    else -> MaterialTheme.colorScheme.outline
 }
 
 /**
@@ -113,7 +114,7 @@ private fun swipeDotColor(current: Boolean, onAccent: Boolean): Color = when {
  */
 @Composable
 private fun SwipeDots(count: Int, selected: Int, onAccent: Boolean) {
-    val label = stringResource(R.string.home_subscriptions)
+    val label = stringResource(R.string.home_subscription_position, selected + 1, count)
     Row(
         Modifier
             .fillMaxWidth()
@@ -331,7 +332,9 @@ internal fun HomeHeroCard(
     val focusTarget = if (televisionFocus != null) plate.focusRequester(televisionFocus) else plate
     FrostSurface(
         colors = FrostSurfaceColors(surface, onCard),
-        border = if (televisionFocus != null && focused) BorderStroke(FrostSpacing.xxs, onCard) else null,
+        // The card draws no ripple, so this ring is the only focus mark for a keyboard or a D-pad. It is
+        // not limited to television: a phone or a tablet with a keyboard reaches the same card.
+        border = if (focused) BorderStroke(FrostSpacing.xxs, onCard) else null,
         modifier = if (active) {
             focusTarget.toggleable(
                 value = on,
@@ -567,7 +570,8 @@ private fun StatusPanel(
         HomeStatus.CONNECTED -> roles.success.chip to roles.success.onChip
         HomeStatus.CONNECTING, HomeStatus.SWITCHING -> roles.warning.chip to roles.warning.onChip
         HomeStatus.FAILED -> roles.danger.chip to roles.danger.onChip
-        HomeStatus.DISCONNECTED -> Color.White.copy(alpha = 0.18f) to onAccent
+        // A darker plate, not a lighter one: white on a lighter plate misses 4.5:1 and turned black.
+        HomeStatus.DISCONNECTED -> Color.Black.copy(alpha = 0.22f) to onAccent
     }
     val panelColor = Color.White.copy(alpha = 0.14f)
     val chipContainer by animateColorAsState(
@@ -601,7 +605,7 @@ private fun StatusPanel(
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FrostSpacing.xs)) {
                 Text(
-                    stringResource(statusLabel(status)),
+                    stringResource(homeStatusLabelRes(status)),
                     style = MaterialTheme.typography.labelLarge,
                     color = readableHomeText(chipContent, chipBackground),
                     modifier = Modifier
@@ -620,16 +624,6 @@ private fun StatusPanel(
         }
     }
 }
-
-@Composable
-private fun statusLabel(status: HomeStatus): Int = when (status) {
-    HomeStatus.DISCONNECTED -> R.string.home_status_disconnected
-    HomeStatus.CONNECTING -> R.string.home_status_connecting
-    HomeStatus.SWITCHING -> R.string.home_status_switching
-    HomeStatus.CONNECTED -> R.string.home_status_connected
-    HomeStatus.FAILED -> R.string.home_status_failed
-}
-
 
 /**
  * The server the switch acts on, and its ping: the name as the user typed it, then the delay alone.

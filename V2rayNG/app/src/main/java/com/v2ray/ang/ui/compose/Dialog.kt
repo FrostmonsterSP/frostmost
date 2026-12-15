@@ -15,19 +15,26 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.text.selection.TextSelectionColors
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,8 +45,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 
@@ -63,10 +71,11 @@ private fun DialogAction(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
     leadingIcon: @Composable (() -> Unit)? = null,
 ) {
     if (leadingIcon == null) {
-        FrostTextButton(label = label, onClick = onClick, modifier = modifier)
+        FrostTextButton(label = label, onClick = onClick, modifier = modifier, color = color)
         return
     }
     Row(
@@ -78,11 +87,11 @@ private fun DialogAction(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(FrostSpacing.xs),
     ) {
-        leadingIcon()
+        CompositionLocalProvider(LocalContentColor provides color) { leadingIcon() }
         Text(
             label,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+            color = color,
             maxLines = 1,
         )
     }
@@ -95,7 +104,7 @@ fun ConfirmDialog(
     confirmText: String = stringResource(R.string.action_ok),
     dismissText: String? = stringResource(R.string.action_cancel),
     confirmIcon: @Composable (() -> Unit)? = null,
-    messageTextAlign: TextAlign = TextAlign.Start,
+    destructive: Boolean = false,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -125,7 +134,6 @@ fun ConfirmDialog(
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = card.muted(),
-                textAlign = messageTextAlign
             )
         },
         confirmButton = {
@@ -133,6 +141,8 @@ fun ConfirmDialog(
                 label = confirmText,
                 onClick = { onConfirm(); onDismiss() },
                 modifier = Modifier.focusRequester(confirmFocusRequester),
+                // Deleting must not look like "OK": the error tone comes with the trash glyph and the verb.
+                color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                 leadingIcon = confirmIcon,
             )
         },
@@ -162,7 +172,7 @@ fun DeleteConfirmDialog(
 ) {
     ConfirmDialog(
         message = if (itemName.isNullOrBlank()) message else "$message\n\n$itemName",
-        messageTextAlign = TextAlign.Center,
+        destructive = true,
         confirmText = stringResource(R.string.action_delete),
         confirmIcon = {
             Icon(
@@ -179,8 +189,9 @@ fun DeleteConfirmDialog(
 data class InputField(
     val label: String,
     val value: String,
-    val singleLine: Boolean = true,
-    val visualTransformation: VisualTransformation = VisualTransformation.None
+    val keyboardType: KeyboardType = KeyboardType.Text,
+    /** Masked until the user asks to see it. */
+    val isSecret: Boolean = false,
 )
 
 @Composable
@@ -206,27 +217,41 @@ fun InputDialog(
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                // Four fields and a keyboard do not fit a phone: the fields scroll, the actions stay.
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(FrostSpacing.m)
             ) {
                 fields.forEachIndexed { index, field ->
-                    OutlinedTextField(
+                    var revealed by rememberSaveable { mutableStateOf(false) }
+                    val masked = field.isSecret && !revealed
+                    FrostTextField(
                         value = field.value,
                         onValueChange = { onFieldChange(index, it) },
-                        label = { Text(field.label) },
-                        singleLine = false,
-                        maxLines = 5,
-                        visualTransformation = field.visualTransformation,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            cursorColor = MaterialTheme.colorScheme.primary,
-                            selectionColors = TextSelectionColors(
-                                handleColor = MaterialTheme.colorScheme.primary,
-                                backgroundColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-                            )
+                        label = field.label,
+                        singleLine = field.isSecret,
+                        maxLines = if (field.isSecret) 1 else 5,
+                        visualTransformation = if (masked) PasswordVisualTransformation() else VisualTransformation.None,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = if (field.isSecret) KeyboardType.Password else field.keyboardType,
                         ),
-                        modifier = Modifier.fillMaxWidth()
+                        trailingIcon = if (field.isSecret) {
+                            {
+                                IconButton(onClick = { revealed = !revealed }) {
+                                    Icon(
+                                        painterResource(
+                                            if (masked) R.drawable.ic_visibility_24dp else R.drawable.ic_visibility_off_24dp
+                                        ),
+                                        contentDescription = stringResource(
+                                            if (masked) R.string.acc_show_value else R.string.acc_hide_value
+                                        ),
+                                    )
+                                }
+                            }
+                        } else {
+                            null
+                        },
                     )
                 }
             }
@@ -310,6 +335,7 @@ fun <T> SelectListDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = FrostSpacing.touchTarget)
                             .clip(FrostRadius.tile)
                             .then(
                                 if (showRadio) Modifier.selectable(

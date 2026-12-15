@@ -14,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,10 +21,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.v2ray.ang.AppConfig
@@ -195,8 +194,8 @@ fun BackupScreen(
     onWebDavSave: (WebDavConfig) -> Unit,
     onBackClick: () -> Unit
 ) {
-    val isLoading by isLoadingState.collectAsState()
-    val currentWebDavConfig by webDavConfigState.collectAsState()
+    val isLoading by isLoadingState.collectAsStateWithLifecycle()
+    val currentWebDavConfig by webDavConfigState.collectAsStateWithLifecycle()
     var showBackupDialog by remember { mutableStateOf(false) }
     var showRestoreDialog by remember { mutableStateOf(false) }
     var showCleanupDialog by remember { mutableStateOf(false) }
@@ -320,7 +319,8 @@ private fun WebDavInputDialog(
     val fields = listOf(
         InputField(
             label = stringResource(R.string.title_webdav_url),
-            value = url
+            value = url,
+            keyboardType = KeyboardType.Uri
         ),
         InputField(
             label = stringResource(R.string.title_webdav_user),
@@ -329,7 +329,7 @@ private fun WebDavInputDialog(
         InputField(
             label = stringResource(R.string.title_webdav_pass),
             value = password,
-            visualTransformation = VisualTransformation.None
+            isSecret = true
         ),
         InputField(
             label = stringResource(R.string.title_webdav_remote_path),
@@ -348,7 +348,7 @@ private fun WebDavInputDialog(
                 3 -> remotePath = value
             }
         },
-        confirmText = stringResource(R.string.menu_item_save_config),
+        confirmText = stringResource(R.string.acc_save),
         dismissText = stringResource(R.string.action_cancel),
         onConfirm = {
             onSave(

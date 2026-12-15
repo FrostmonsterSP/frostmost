@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -149,7 +148,6 @@ fun AppSnackbarBridge(
     }
 }
 
-private val ToastCornerRadius = 24.dp
 private val ToastHorizontalPad = 16.dp
 private val ToastVerticalPad = 12.dp
 private const val ToastMaxLines = 8
@@ -195,7 +193,7 @@ fun AppSnackbarHost(
                     modifier = Modifier
                         .wrapContentWidth()
                         .widthIn(max = maxSnackbarWidth),
-                    shape = RoundedCornerShape(ToastCornerRadius),
+                    shape = FrostRadius.tile,
                     color = bgColor,
                     shadowElevation = 0.dp,
                 ) {
@@ -210,7 +208,7 @@ fun AppSnackbarHost(
                         Text(
                             text = data.visuals.message,
                             color = snackbarText,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             maxLines = ToastMaxLines,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.wrapContentWidth()
