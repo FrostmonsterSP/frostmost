@@ -339,7 +339,7 @@ the file's timestamp before installing it.
   The applied selection enables bypass and must reach a running VPN through service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The current `versionName` is `1.0.0-2`; a numeric `-N` is a release revision, not a pre-release. Commit
+- The current `versionName` is `1.0.1`; a numeric `-N` is a release revision, not a pre-release. Commit
   changes before making a distributable APK. The updater compares base versions without `+` build
   metadata. Do not mistake the revision for an Android `versionCode` increment.
 - The current behavior is documented in `docs/superpowers/specs/2026-12-08-current-build.md`.
