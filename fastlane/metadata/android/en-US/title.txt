@@ -1,1 +1,1 @@
-FrostMost - Modern V2Ray client
+FrostMost: Modern V2Ray client
