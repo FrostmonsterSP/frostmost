@@ -449,6 +449,9 @@
     <string name="update_new_version_found">Найдена новая версия: %s</string>
     <string name="update_now">Обновить</string>
     <string name="update_downloading">Загрузка обновления…</string>
+    <string name="update_downloading_progress">Загрузка обновления… %1$d%%</string>
+    <string name="update_download_apk">Скачать APK</string>
+    <string name="update_signed_by_other_key">Эта сборка подписана другим ключом, поэтому Android не установит релиз поверх неё. Сохраните настройки в разделе «%s», удалите приложение и установите скачанный APK.</string>
     <string name="update_install">Установить</string>
     <string name="update_install_permission_required">Разрешите FrostMost устанавливать приложения и повторите попытку.</string>
     <string name="update_prepare_failed">Не удалось скачать или проверить обновление. Повторите попытку.</string>

@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -49,6 +50,7 @@ import com.v2ray.ang.ui.compose.frostPageColors
 import com.v2ray.ang.ui.compose.muted
 import com.v2ray.ang.ui.compose.verticalScrollbar
 import com.v2ray.ang.util.LogUtil
+import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.launch
 
 class CheckUpdateActivity : BaseComponentActivity() {
@@ -108,6 +110,7 @@ fun CheckUpdateScreen(
     val updateResult by viewModel.updateResult.collectAsStateWithLifecycle()
 
     val isDownloading by viewModel.isDownloading.collectAsStateWithLifecycle()
+    val downloadProgress by viewModel.downloadProgress.collectAsStateWithLifecycle()
     val readyToInstall by viewModel.readyToInstall.collectAsStateWithLifecycle()
     val libVersion by viewModel.coreVersion.collectAsStateWithLifecycle()
 
@@ -158,6 +161,7 @@ fun CheckUpdateScreen(
     if (showUpdateDialog && updateResult != null) {
         val result = updateResult!!
         val card = frostCardColors()
+        val context = LocalContext.current
         AlertDialog(
             onDismissRequest = { viewModel.dismissUpdateDialog() },
             title = {
@@ -170,13 +174,26 @@ fun CheckUpdateScreen(
             text = {
                 if (isDownloading) {
                     Column(verticalArrangement = Arrangement.spacedBy(FrostSpacing.m)) {
-                        CircularProgressIndicator()
-                        Text(stringResource(R.string.update_downloading))
+                        val percent = downloadProgress
+                        if (percent == null) {
+                            CircularProgressIndicator()
+                            Text(stringResource(R.string.update_downloading))
+                        } else {
+                            CircularProgressIndicator(progress = { percent / 100f })
+                            Text(stringResource(R.string.update_downloading_progress, percent))
+                        }
                     }
                 } else {
                     val scrollState = rememberScrollState()
                     Text(
-                        text = result.releaseNotes.orEmpty(),
+                        text = if (result.canInstallOver) {
+                            result.releaseNotes.orEmpty()
+                        } else {
+                            stringResource(
+                                R.string.update_signed_by_other_key,
+                                stringResource(R.string.title_configuration_backup_restore),
+                            )
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = card.muted(),
                         modifier = Modifier
@@ -187,7 +204,13 @@ fun CheckUpdateScreen(
                 }
             },
             confirmButton = {
-                if (!isDownloading) {
+                val downloadUrl = result.downloadUrl
+                if (!result.canInstallOver && downloadUrl != null) {
+                    FrostTextButton(
+                        label = stringResource(R.string.update_download_apk),
+                        onClick = { Utils.openUri(context, downloadUrl) },
+                    )
+                } else if (!isDownloading) {
                     FrostTextButton(
                         label = stringResource(if (readyToInstall) R.string.update_install else R.string.update_now),
                         onClick = { viewModel.installUpdate() },

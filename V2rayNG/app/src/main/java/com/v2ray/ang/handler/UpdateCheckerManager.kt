@@ -1,8 +1,10 @@
 package com.v2ray.ang.handler
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.os.Build
 import android.os.Process
 import androidx.core.content.pm.PackageInfoCompat
@@ -17,6 +19,7 @@ import com.v2ray.ang.util.LogUtil
 import java.io.File
 import java.io.IOException
 import java.net.URI
+import java.security.MessageDigest
 import java.util.zip.ZipFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -72,6 +75,7 @@ object UpdateCheckerManager {
                 downloadUrl = selected.asset.browserDownloadUrl,
                 isPreRelease = latestRelease.prerelease,
                 apkAbi = selected.abi,
+                canInstallOver = canInstallOver(installedSigners(context), BuildConfig.RELEASE_CERT_SHA256),
             )
         } else {
             CheckUpdateResult(hasUpdate = false)
@@ -81,18 +85,60 @@ object UpdateCheckerManager {
     private const val RELEASE_PAGE_SIZE = 30
     private const val FDROID_FLAVOR = "fdroid"
 
-    private fun fetch(url: String): String {
-        val response = HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = 5000))
-        if (!response.isNullOrEmpty()) return response
-        return HttpUtil.getUrlContent(
-            UrlContentRequest(
-                url = url,
-                timeout = 5000,
-                httpPort = SettingsManager.getHttpPort(),
-                proxyUsername = SettingsManager.getSocksUsername(),
-                proxyPassword = SettingsManager.getSocksPassword(),
-            )
-        ) ?: throw IllegalStateException("Failed to get response")
+    private fun fetch(url: String): String =
+        currentRoutes(UrlContentRequest(url = url, timeout = 5000))
+            .firstNotNullOfOrNull { route -> HttpUtil.getUrlContent(route)?.takeIf { it.isNotEmpty() } }
+            ?: throw IllegalStateException("Failed to get response")
+
+    private fun currentRoutes(request: UrlContentRequest): List<UrlContentRequest> = routes(
+        request,
+        httpPort = SettingsManager.getHttpPort(),
+        proxyUsername = SettingsManager.getSocksUsername(),
+        proxyPassword = SettingsManager.getSocksPassword(),
+    )
+
+    /**
+     * Ways to reach GitHub, in order: the local proxy, then a direct connection.
+     *
+     * The app is excluded from its own VPN, so a direct request bypasses the tunnel. Where GitHub is
+     * throttled such a download trickles without ever hitting the read timeout, and a proxy placed
+     * second would never be tried. With the core stopped the loopback port refuses at once.
+     */
+    internal fun routes(
+        direct: UrlContentRequest,
+        httpPort: Int,
+        proxyUsername: String?,
+        proxyPassword: String?,
+    ): List<UrlContentRequest> = listOf(
+        direct.copy(httpPort = httpPort, proxyUsername = proxyUsername, proxyPassword = proxyPassword),
+        direct,
+    )
+
+    /** Whether Android accepts a release APK over this build. Unreadable signers do not block it. */
+    internal fun canInstallOver(installedSigners: Set<String>, releaseCertSha256: String): Boolean =
+        installedSigners.isEmpty() || installedSigners == setOf(releaseCertSha256.lowercase())
+
+    /** SHA-256 digests of the certificates the installed APK is signed with. */
+    private fun installedSigners(context: Context): Set<String> = runCatching {
+        readSignatures(context).map { signature ->
+            MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
+                .joinToString("") { "%02x".format(it) }
+        }.toSet()
+    }.onFailure { LogUtil.w(AppConfig.TAG, "Cannot read signers of the installed app", it) }.getOrDefault(emptySet())
+
+    // Android 7-8.1 have no GET_SIGNING_CERTIFICATES. Remove the fallback when minSdk reaches 28.
+    // The result only selects a message; Android itself verifies the signature on install.
+    @Suppress("DEPRECATION")
+    @SuppressLint("PackageManagerGetSignatures")
+    private fun readSignatures(context: Context): List<Signature> {
+        val manager = context.packageManager
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                .signingInfo?.apkContentsSigners
+        } else {
+            manager.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES).signatures
+        }
+        return signatures?.filterNotNull().orEmpty()
     }
 
     /**
@@ -251,7 +297,16 @@ object UpdateCheckerManager {
             (fileName == null || assetPath[1] == fileName)
     }
 
-    suspend fun downloadUpdate(context: Context, update: CheckUpdateResult): File = withContext(Dispatchers.IO) {
+    /** Percentage of a download, or null when the server did not announce its size. */
+    internal fun downloadPercent(downloaded: Long, total: Long): Int? =
+        if (total > 0) (downloaded * 100 / total).toInt().coerceIn(0, 100) else null
+
+    /** @param onProgress receives the percentage, or null while it is unknown. */
+    suspend fun downloadUpdate(
+        context: Context,
+        update: CheckUpdateResult,
+        onProgress: (Int?) -> Unit = {},
+    ): File = withContext(Dispatchers.IO) {
         val url = requireNotNull(update.downloadUrl)
         val version = requireNotNull(update.latestVersion)
         val abi = requireNotNull(update.apkAbi)
@@ -268,17 +323,12 @@ object UpdateCheckerManager {
         try {
             val request = UrlContentRequest(url = url, timeout = 15_000)
             val checkActive = { coroutineContext.ensureActive() }
-            val downloaded = HttpUtil.downloadToFile(request, apk, httpsOnly = true, checkActive = checkActive) ||
-                HttpUtil.downloadToFile(
-                    request.copy(
-                        httpPort = SettingsManager.getHttpPort(),
-                        proxyUsername = SettingsManager.getSocksUsername(),
-                        proxyPassword = SettingsManager.getSocksPassword(),
-                    ),
-                    apk,
-                    httpsOnly = true,
-                    checkActive = checkActive,
-                )
+            val downloaded = currentRoutes(request).any { route ->
+                onProgress(null)
+                HttpUtil.downloadToFile(route, apk, httpsOnly = true, checkActive = checkActive) { done, total ->
+                    onProgress(downloadPercent(done, total))
+                }
+            }
             if (!downloaded) throw IOException("APK download failed")
             coroutineContext.ensureActive()
             val installed = readPackageInfo(context)

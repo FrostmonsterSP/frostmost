@@ -18,12 +18,13 @@ android {
         applicationId = property("fork.applicationId") as String
         minSdk = 24
         targetSdk = 37
-        versionCode = 760
-        versionName = "1.0.1"
+        versionCode = 761
+        versionName = "1.0.2rc+$commitSha"
 
         buildConfigField("String", "FORK_APPLICATION_ID", "\"${property("fork.applicationId")}\"")
         buildConfigField("String", "LINK_SCHEME", "\"${property("fork.linkScheme")}\"")
         buildConfigField("String", "REPOSITORY", "\"${property("fork.repository")}\"")
+        buildConfigField("String", "RELEASE_CERT_SHA256", "\"${property("fork.releaseCertSha256")}\"")
         manifestPlaceholders["linkScheme"] = property("fork.linkScheme") as String
         resValue("string", "app_name", property("fork.appName") as String)
 

@@ -1,8 +1,16 @@
 package com.v2ray.ang
 
+import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.util.HttpUtil
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 
 class HttpUtilTest {
 
@@ -37,5 +45,31 @@ class HttpUtilTest {
         assertEquals(nonAsciiAuth, HttpUtil.toIdnUrl(nonAsciiAuth))
     }
 
+    @Test
+    fun downloadReportsProgressUpToTheAnnouncedSize(@TempDir dir: File) {
+        val body = ByteArray(50_000) { it.toByte() }
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+            val serving = thread {
+                server.accept().use { socket ->
+                    val reader = socket.getInputStream().bufferedReader()
+                    while (!reader.readLine().isNullOrEmpty()) Unit
+                    socket.getOutputStream().run {
+                        write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                        write(body)
+                        flush()
+                    }
+                }
+            }
+            val target = File(dir, "file")
+            val progress = mutableListOf<Pair<Long, Long>>()
+            val request = UrlContentRequest(url = "http://127.0.0.1:${server.localPort}/file", timeout = 5000)
 
+            assertTrue(HttpUtil.downloadToFile(request, target) { done, total -> progress += done to total })
+
+            serving.join(5000)
+            assertArrayEquals(body, target.readBytes())
+            assertEquals(body.size.toLong() to body.size.toLong(), progress.last())
+            assertEquals(progress.sortedBy { it.first }, progress)
+        }
+    }
 }

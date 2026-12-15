@@ -44,6 +44,10 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
     private val _isDownloading = MutableStateFlow(false)
     val isDownloading = _isDownloading.asStateFlow()
 
+    /** Download percentage, or null while the size is unknown. */
+    private val _downloadProgress = MutableStateFlow<Int?>(null)
+    val downloadProgress = _downloadProgress.asStateFlow()
+
     private val _readyToInstall = MutableStateFlow(false)
     val readyToInstall = _readyToInstall.asStateFlow()
 
@@ -90,12 +94,13 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
 
     fun installUpdate(returnedFromSettings: Boolean = false) {
         val update = _updateResult.value ?: return
-        if (_isDownloading.value) return
+        if (_isDownloading.value || !update.canInstallOver) return
         downloadJob = viewModelScope.launch {
+            _downloadProgress.value = null
             _isDownloading.value = true
             try {
                 val cached = downloadedApk?.takeIf { file -> withContext(Dispatchers.IO) { file.isFile } }
-                val apk = cached ?: UpdateCheckerManager.downloadUpdate(app, update)
+                val apk = cached ?: UpdateCheckerManager.downloadUpdate(app, update) { _downloadProgress.value = it }
                 downloadedApk = apk
                 _readyToInstall.value = true
 

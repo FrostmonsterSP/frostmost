@@ -282,6 +282,7 @@ object HttpUtil {
         targetFile: File,
         httpsOnly: Boolean = false,
         checkActive: (() -> Unit)? = null,
+        onProgress: ((downloaded: Long, total: Long) -> Unit)? = null,
     ): Boolean {
         val url = request.url ?: return false
         if (httpsOnly && !url.startsWith("https://", ignoreCase = true)) return false
@@ -302,6 +303,8 @@ object HttpUtil {
                     LogUtil.w(AppConfig.TAG, "Failed to download file, code=${response.code}, url=$url")
                     return false
                 }
+                val total = response.body.contentLength()
+                var downloaded = 0L
                 response.body.byteStream().use { input ->
                     targetFile.outputStream().use { output ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -310,6 +313,8 @@ object HttpUtil {
                             val count = input.read(buffer)
                             if (count == -1) break
                             output.write(buffer, 0, count)
+                            downloaded += count
+                            onProgress?.invoke(downloaded, total)
                         }
                     }
                 }

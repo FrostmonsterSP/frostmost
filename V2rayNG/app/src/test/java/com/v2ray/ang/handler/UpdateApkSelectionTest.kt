@@ -2,6 +2,7 @@ package com.v2ray.ang.handler
 
 import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.dto.GitHubRelease
+import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.handler.UpdateCheckerManager.UpdateChannel
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -33,6 +34,35 @@ class UpdateApkSelectionTest {
         assertEquals(fdroidArm32, UpdateCheckerManager.selectApk(assets, listOf("armeabi-v7a"), fdroid = true)?.asset)
         assertEquals("armeabi-v7a", UpdateCheckerManager.selectApk(assets, listOf("armeabi-v7a"), fdroid = true)?.abi)
         assertNull(UpdateCheckerManager.selectApk(assets, listOf("x86"), fdroid = true))
+    }
+
+    @Test
+    fun triesTheLocalProxyBeforeTheDirectConnection() {
+        val direct = UrlContentRequest(url = "https://github.com/a.apk", timeout = 15_000)
+        assertEquals(
+            listOf(direct.copy(httpPort = 10808, proxyUsername = "u", proxyPassword = "p"), direct),
+            UpdateCheckerManager.routes(direct, 10808, "u", "p"),
+        )
+    }
+
+    @Test
+    fun onlyABuildWithTheReleaseSignerCanBeUpdatedInPlace() {
+        val release = BuildConfig.RELEASE_CERT_SHA256
+        assertEquals(64, release.length)
+        assertTrue(UpdateCheckerManager.canInstallOver(setOf(release), release))
+        assertFalse(UpdateCheckerManager.canInstallOver(setOf("00".repeat(32)), release))
+        assertFalse(UpdateCheckerManager.canInstallOver(setOf(release, "00".repeat(32)), release))
+        // Unreadable signers leave the decision to Android.
+        assertTrue(UpdateCheckerManager.canInstallOver(emptySet(), release))
+    }
+
+    @Test
+    fun downloadPercentIsUnknownWithoutASize() {
+        assertNull(UpdateCheckerManager.downloadPercent(10, -1))
+        assertNull(UpdateCheckerManager.downloadPercent(0, 0))
+        assertEquals(0, UpdateCheckerManager.downloadPercent(0, 200))
+        assertEquals(50, UpdateCheckerManager.downloadPercent(100, 200))
+        assertEquals(100, UpdateCheckerManager.downloadPercent(200, 200))
     }
 
     @Test

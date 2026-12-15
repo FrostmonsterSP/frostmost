@@ -445,6 +445,9 @@
     <string name="update_new_version_found">New version found: %s</string>
     <string name="update_now">Update now</string>
     <string name="update_downloading">Downloading update…</string>
+    <string name="update_downloading_progress">Downloading update… %1$d%%</string>
+    <string name="update_download_apk">Download APK</string>
+    <string name="update_signed_by_other_key">This build is signed with a different key, so Android cannot install the release over it. Save your settings in “%s”, uninstall the app, then install the downloaded APK.</string>
     <string name="update_install">Install</string>
     <string name="update_install_permission_required">Allow FrostMost to install apps, then try again.</string>
     <string name="update_prepare_failed">Could not download or verify the update. Try again.</string>
