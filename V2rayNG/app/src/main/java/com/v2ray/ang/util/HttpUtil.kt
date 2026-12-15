@@ -158,7 +158,7 @@ object HttpUtil {
             val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = false)
             val finalUserAgent = if (request.userAgent.isNullOrBlank()) {
                 // Identifies this app to servers that asked. It names the fork, not upstream: a
-                // FrostMost request must not report itself as v2rayNG.
+                // FrostMost request must not report itself as the upstream app.
                 "${BuildConfig.FORK_APPLICATION_ID}/${BuildConfig.VERSION_NAME}"
             } else {
                 request.userAgent

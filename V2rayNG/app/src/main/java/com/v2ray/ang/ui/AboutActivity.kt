@@ -132,7 +132,7 @@ fun AboutScreen(
                     verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
                 ) {
                     // States plainly what this build is. Without it the screen names a version and
-                    // a repository that look like upstream v2rayNG's, which misleads the user about
+                    // a repository that look like upstream's, which misleads the user about
                     // who made the build and where its bugs belong.
                     Text(
                         text = stringResource(R.string.about_fork_notice),

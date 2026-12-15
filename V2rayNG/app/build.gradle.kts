@@ -152,7 +152,7 @@ android {
 
     lint {
         // The fork ships only the locales in androidResources.localeFilters above, but keeps the
-        // upstream translation folders in the tree so merges from 2dust/v2rayNG do not conflict.
+        // upstream translation folders in the tree so merges from upstream do not conflict.
         // Lint still treats those now-unshipped folders as shipped: every fork string is reported
         // MissingTranslation for them, and the upstream app_name slip left by the fork rename is
         // reported ExtraTranslation. Both are about translations this build cannot display.
