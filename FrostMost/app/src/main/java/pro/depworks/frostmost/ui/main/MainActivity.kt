@@ -1,0 +1,341 @@
+package pro.depworks.frostmost.ui.main
+
+import android.content.Intent
+import android.net.VpnService
+import android.os.Build
+import android.os.Bundle
+import android.view.KeyEvent
+import androidx.activity.compose.BackHandler
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.runtime.Composable
+import androidx.lifecycle.lifecycleScope
+import pro.depworks.frostmost.FrostMostApplication
+import pro.depworks.frostmost.AppConfig
+import pro.depworks.frostmost.R
+import pro.depworks.frostmost.core.LauncherManager
+import pro.depworks.frostmost.dto.entities.ProfileItem
+import pro.depworks.frostmost.enums.EConfigType
+import pro.depworks.frostmost.enums.PermissionType
+import pro.depworks.frostmost.extension.toast
+import pro.depworks.frostmost.extension.toastError
+import pro.depworks.frostmost.extension.toastSuccess
+import pro.depworks.frostmost.handler.ProfileConfigManager
+import pro.depworks.frostmost.handler.MmkvManager
+import pro.depworks.frostmost.handler.SettingsChangeManager
+import pro.depworks.frostmost.handler.SettingsManager
+import pro.depworks.frostmost.handler.SubscriptionInfoParser
+import pro.depworks.frostmost.ui.AboutActivity
+import pro.depworks.frostmost.ui.backup.BackupActivity
+import pro.depworks.frostmost.ui.base.HelperBaseComponentActivity
+import pro.depworks.frostmost.ui.checkupdate.CheckUpdateActivity
+import pro.depworks.frostmost.ui.logcat.LogcatActivity
+import pro.depworks.frostmost.ui.perappproxy.PerAppProxyActivity
+import pro.depworks.frostmost.ui.routing.RoutingSettingActivity
+import pro.depworks.frostmost.ui.server.ProfileEditorResult
+import pro.depworks.frostmost.ui.server.ServerCustomConfigActivity
+import pro.depworks.frostmost.ui.server.ServerGroupActivity
+import pro.depworks.frostmost.ui.server.ServerHttpActivity
+import pro.depworks.frostmost.ui.server.ServerHysteria2Activity
+import pro.depworks.frostmost.ui.server.ServerProxyChainActivity
+import pro.depworks.frostmost.ui.server.ServerShadowsocksActivity
+import pro.depworks.frostmost.ui.server.ServerSocksActivity
+import pro.depworks.frostmost.ui.server.ServerTrojanActivity
+import pro.depworks.frostmost.ui.server.ServerVlessActivity
+import pro.depworks.frostmost.ui.server.ServerVmessActivity
+import pro.depworks.frostmost.ui.server.ServerWireguardActivity
+import pro.depworks.frostmost.ui.settings.SettingsActivity
+import pro.depworks.frostmost.ui.subscription.SubEditActivity
+import pro.depworks.frostmost.ui.subscription.SubSettingActivity
+import pro.depworks.frostmost.ui.userasset.UserAssetActivity
+import pro.depworks.frostmost.util.LogUtil
+import pro.depworks.frostmost.util.Utils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class MainActivity : HelperBaseComponentActivity() {
+
+    companion object {
+        /** Address from a deep link or "share" for the home screen to import; "" when the link was not acceptable. */
+        const val EXTRA_IMPORT_LINK = "pro.depworks.frostmost.extra.IMPORT_LINK"
+
+        /** http(s) URL a `routing` deep link downloads its ruleset from (see [MainAction.OpenRoutingLink]). */
+        const val EXTRA_IMPORT_ROUTING_LINK = "pro.depworks.frostmost.extra.IMPORT_ROUTING_LINK"
+
+        /** http(s) URL a `split` deep link downloads its app-bypass list from (see [MainAction.OpenSplitLink]). */
+        const val EXTRA_IMPORT_SPLIT_LINK = "pro.depworks.frostmost.extra.IMPORT_SPLIT_LINK"
+    }
+
+    /** The page is painted with the subscription accent while connected, so it owns the side insets. */
+    override val drawsToSideEdges = true
+
+    private val mainViewModel: MainViewModel by viewModels {
+        MainViewModel.Factory(application, MainRepository(application as FrostMostApplication))
+    }
+
+    private val requestVpnPermission =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            if (it.resultCode == RESULT_OK) startV2Ray()
+            else mainViewModel.onAction(MainAction.VpnPermissionDenied)
+        }
+
+    private val profileEditorLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != RESULT_OK) return@registerForActivityResult
+            val data = result.data ?: return@registerForActivityResult
+            val action = data.getStringExtra(ProfileEditorResult.EXTRA_ACTION)
+                ?: return@registerForActivityResult
+            if (action != ProfileEditorResult.ACTION_SAVED &&
+                action != ProfileEditorResult.ACTION_DELETED
+            ) return@registerForActivityResult
+            val restartService = data.getBooleanExtra(
+                ProfileEditorResult.EXTRA_RESTART_SERVICE, false
+            )
+            val selectedProfileSaved = action == ProfileEditorResult.ACTION_SAVED &&
+                    data.getStringExtra(ProfileEditorResult.EXTRA_GUID) == mainViewModel.uiState.value.selectedGuid
+            mainViewModel.onAction(MainAction.RefreshGroups)
+            if (restartService || selectedProfileSaved) LauncherManager.restartService(this)
+        }
+
+    private val settingsActivityLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            val restartService = SettingsChangeManager.consumeRestartService()
+            val refreshGroups = SettingsChangeManager.consumeSetupGroupTab()
+            mainViewModel.refreshUiSettings()
+            if (refreshGroups) mainViewModel.onAction(MainAction.RefreshGroups)
+            if (restartService) LauncherManager.restartService(this)
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        mainViewModel.onAction(MainAction.Initialize)
+
+        // Only a fresh launch: after recreation the extra was already handled (and cleared).
+        if (savedInstanceState == null) handleImportLink(intent)
+        checkAndRequestPermission(PermissionType.POST_NOTIFICATIONS) {}
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleImportLink(intent)
+    }
+
+    /**
+     * Hands a link from [pro.depworks.frostmost.ui.UrlSchemeActivity] to the view model, then removes the extra so
+     * recreation or a later onNewIntent does not import it again. A blank value means an invalid link.
+     */
+    private fun handleImportLink(source: Intent) {
+        if (source.hasExtra(EXTRA_IMPORT_ROUTING_LINK)) {
+            val routing = source.getStringExtra(EXTRA_IMPORT_ROUTING_LINK).orEmpty()
+            source.removeExtra(EXTRA_IMPORT_ROUTING_LINK)
+            if (routing.isNotEmpty()) mainViewModel.onAction(MainAction.OpenRoutingLink(routing))
+            return
+        }
+        if (source.hasExtra(EXTRA_IMPORT_SPLIT_LINK)) {
+            val split = source.getStringExtra(EXTRA_IMPORT_SPLIT_LINK).orEmpty()
+            source.removeExtra(EXTRA_IMPORT_SPLIT_LINK)
+            if (split.isNotEmpty()) mainViewModel.onAction(MainAction.OpenSplitLink(split))
+            return
+        }
+        if (!source.hasExtra(EXTRA_IMPORT_LINK)) return
+        val link = source.getStringExtra(EXTRA_IMPORT_LINK).orEmpty()
+        source.removeExtra(EXTRA_IMPORT_LINK)
+        mainViewModel.onAction(MainAction.OpenLink(link))
+    }
+
+    @Composable
+    override fun ScreenContent() {
+        BackHandler { moveTaskToBack(false) }
+        HomeScreen(
+            mainViewModel = mainViewModel,
+            onAction = { action ->
+                when (action) {
+                    MainAction.ToggleService -> handleFabAction()
+                    MainAction.TestCurrentServer -> handleLayoutTestClick()
+                    MainAction.ImportQRcode -> importQRcode()
+                    MainAction.ImportClipboard -> importClipboard()
+                    MainAction.ImportConfigLocal -> importConfigLocal()
+                    is MainAction.ImportManually -> importManually(action.type)
+                    MainAction.RestartService -> LauncherManager.restartServiceOrStart(this, ::requestServiceStart)
+                    MainAction.LocateSelectedServer -> mainViewModel.triggerLocateSelectedServer()
+                    is MainAction.EditServer -> editServer(action.guid, action.profile)
+                    is MainAction.ShareClipboard -> shareToClipboard(action.guid)
+                    is MainAction.ShareFullContent -> shareFullContentAsync(action.guid)
+                    is MainAction.OpenSubscriptionLink -> openSubscriptionLink(action.url)
+                    else -> mainViewModel.onAction(action)
+                }
+            },
+            onNavigate = { route -> navigateTo(route) },
+            onEditSubscription = { id -> editSubscription(id) },
+        )
+    }
+
+    /** "Configure" uses the existing subscription editor in this first version. */
+    private fun editSubscription(subId: String) {
+        settingsActivityLauncher.launch(Intent(this, SubEditActivity::class.java).putExtra("subId", subId))
+    }
+
+    private fun shareToClipboard(guid: String): Boolean =
+        ProfileConfigManager.share2Clipboard(this, guid) == 0
+
+    private fun shareFullContentAsync(guid: String) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val result = ProfileConfigManager.shareFullContent2Clipboard(this@MainActivity, guid)
+            withContext(Dispatchers.Main) {
+                if (result == 0) toastSuccess(R.string.toast_success)
+                else toastError(R.string.toast_failure)
+            }
+        }
+    }
+
+    private fun openSubscriptionLink(url: String) {
+        // Links come from a remote panel, so only http(s) and tg:// are ever handed to ACTION_VIEW.
+        val safeUrl = SubscriptionInfoParser.sanitizeLink(url) ?: return
+        Utils.openUri(this, safeUrl)
+    }
+
+    private fun navigateTo(destination: MainDestination) {
+        val intent = when (destination) {
+            MainDestination.Subscriptions -> Intent(this, SubSettingActivity::class.java)
+            MainDestination.PerAppProxy -> Intent(this, PerAppProxyActivity::class.java)
+            MainDestination.Routing -> Intent(this, RoutingSettingActivity::class.java)
+            MainDestination.UserAssets -> Intent(this, UserAssetActivity::class.java)
+            MainDestination.Settings -> Intent(this, SettingsActivity::class.java)
+            MainDestination.Logcat -> Intent(this, LogcatActivity::class.java)
+            MainDestination.CheckUpdate -> Intent(this, CheckUpdateActivity::class.java)
+            MainDestination.BackupRestore -> Intent(this, BackupActivity::class.java)
+            MainDestination.About -> Intent(this, AboutActivity::class.java)
+            MainDestination.Promotion -> {
+                Utils.openUri(
+                    this,
+                    "${Utils.decode(AppConfig.APP_PROMOTION_URL)}?t=${System.currentTimeMillis()}"
+                )
+                return
+            }
+        }
+        settingsActivityLauncher.launch(intent)
+    }
+
+    private fun handleFabAction() {
+        if (mainViewModel.uiState.value.isRunning) {
+            mainViewModel.userStopped()
+            LauncherManager.stopService(this)
+        } else {
+            requestServiceStart()
+        }
+    }
+
+    private fun requestServiceStart() {
+        if (!SettingsManager.isVpnMode()) {
+            startV2Ray()
+            return
+        }
+        val intent = VpnService.prepare(this)
+        if (intent == null) startV2Ray() else requestVpnPermission.launch(intent)
+    }
+
+    private fun handleLayoutTestClick() {
+        if (mainViewModel.uiState.value.isRunning) {
+            mainViewModel.testCurrentServerRealPing()
+        }
+    }
+
+    private fun startV2Ray() {
+        if (mainViewModel.uiState.value.selectedGuid.isNullOrEmpty()) {
+            toast(R.string.title_file_chooser)
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN
+        ) {
+            checkAndRequestPermission(PermissionType.ACCESS_LOCAL_NETWORK) {}
+        }
+        mainViewModel.beginConnecting()
+        if (!LauncherManager.startService(this)) mainViewModel.startRejected()
+    }
+
+    private fun importManually(createConfigType: Int) {
+        val intent = when (createConfigType) {
+            EConfigType.POLICYGROUP.value -> Intent(this, ServerGroupActivity::class.java)
+            EConfigType.PROXYCHAIN.value -> Intent(this, ServerProxyChainActivity::class.java)
+            EConfigType.VMESS.value -> Intent(this, ServerVmessActivity::class.java)
+            EConfigType.VLESS.value -> Intent(this, ServerVlessActivity::class.java)
+            EConfigType.SHADOWSOCKS.value -> Intent(this, ServerShadowsocksActivity::class.java)
+            EConfigType.SOCKS.value -> Intent(this, ServerSocksActivity::class.java)
+            EConfigType.HTTP.value -> Intent(this, ServerHttpActivity::class.java)
+            EConfigType.TROJAN.value -> Intent(this, ServerTrojanActivity::class.java)
+            EConfigType.WIREGUARD.value -> Intent(this, ServerWireguardActivity::class.java)
+            EConfigType.HYSTERIA2.value -> Intent(this, ServerHysteria2Activity::class.java)
+            else -> Intent(this, ServerHttpActivity::class.java).apply {
+                putExtra("createConfigType", createConfigType)
+            }
+        }.apply {
+            putExtra("subscriptionId", mainViewModel.uiState.value.selectedGroupId)
+        }
+        profileEditorLauncher.launch(intent)
+    }
+
+    private fun importQRcode() {
+        launchQRCodeScanner { scanResult ->
+            if (scanResult != null) {
+                mainViewModel.onAction(MainAction.PrefillImport(scanResult))
+            }
+        }
+    }
+
+    private fun importClipboard() {
+        try {
+            val text = Utils.getClipboard(this)
+            mainViewModel.onAction(MainAction.PrefillImport(text))
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to import config from clipboard", e)
+        }
+    }
+
+    private fun importConfigLocal() {
+        launchFileChooser { uri ->
+            if (uri == null) return@launchFileChooser
+            lifecycleScope.launch(Dispatchers.IO) {
+                try {
+                    val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    if (text != null) withContext(Dispatchers.Main) { mainViewModel.onAction(MainAction.PrefillImport(text)) }
+                } catch (e: Exception) {
+                    LogUtil.e(AppConfig.TAG, "Failed to read content from URI", e)
+                }
+            }
+        }
+    }
+
+    private fun editServer(guid: String, profile: ProfileItem) {
+        val activityClass = when (profile.configType) {
+            EConfigType.CUSTOM -> ServerCustomConfigActivity::class.java
+            EConfigType.POLICYGROUP -> ServerGroupActivity::class.java
+            EConfigType.PROXYCHAIN -> ServerProxyChainActivity::class.java
+            EConfigType.VMESS -> ServerVmessActivity::class.java
+            EConfigType.VLESS -> ServerVlessActivity::class.java
+            EConfigType.SHADOWSOCKS -> ServerShadowsocksActivity::class.java
+            EConfigType.SOCKS -> ServerSocksActivity::class.java
+            EConfigType.HTTP -> ServerHttpActivity::class.java
+            EConfigType.TROJAN -> ServerTrojanActivity::class.java
+            EConfigType.WIREGUARD -> ServerWireguardActivity::class.java
+            EConfigType.HYSTERIA2 -> ServerHysteria2Activity::class.java
+            else -> ServerHttpActivity::class.java
+        }
+        val intent = Intent(this, activityClass).apply {
+            putExtra("guid", guid)
+            putExtra("isRunning", mainViewModel.uiState.value.isRunning)
+            putExtra("createConfigType", profile.configType.value)
+            putExtra("subscriptionId", mainViewModel.uiState.value.selectedGroupId)
+        }
+        profileEditorLauncher.launch(intent)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BUTTON_B) {
+            moveTaskToBack(false)
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+}

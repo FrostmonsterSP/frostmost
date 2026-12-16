@@ -1,0 +1,76 @@
+package pro.depworks.frostmost.ui.server
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.res.stringResource
+import pro.depworks.frostmost.R
+import pro.depworks.frostmost.dto.entities.ProfileItem
+import pro.depworks.frostmost.enums.EConfigType
+import pro.depworks.frostmost.ui.compose.FormTextField
+
+class ServerTrojanActivity : BaseServerActivity() {
+
+    override val serverConfigType: EConfigType = EConfigType.TROJAN
+
+    @Composable
+    override fun ScreenContent() {
+        val options = rememberFieldOptions()
+        val scope = rememberCoroutineScope()
+        val uiState = rememberSaveable(saver = ServerUiState.Saver) {
+            ServerUiState.from(
+                initialConfig = initialConfig
+            )
+        }.apply {
+            configType = EConfigType.TROJAN
+        }
+
+        ServerEditorScaffold(
+            title = serverConfigType.toString(),
+            onSaveClick = { saveServer(uiState) }
+        ) {
+            EditorSection(stringResource(R.string.server_section_main)) {
+                CommonBasicFields(uiState)
+            }
+            EditorSection(stringResource(R.string.server_section_protocol)) {
+                TrojanProtocolFields(uiState)
+            }
+            EditorSection(stringResource(R.string.server_section_transport)) {
+                CommonNetworkFields(uiState, options)
+            }
+            EditorSection(stringResource(R.string.server_section_security)) {
+                CommonStreamSecurityFields(
+                    state = uiState,
+                    options = options,
+                    scope = scope,
+                    buildProfileItem = { uiState.toProfileItem(initialConfig) }
+                )
+            }
+        }
+    }
+
+    override fun validateProtocolConfig(config: ProfileItem): Boolean {
+        if (config.password.isNullOrBlank()) {
+            return false
+        }
+        if (config.security.isNullOrBlank()) {
+            return false
+        }
+        return true
+    }
+
+    @Composable
+    private fun TrojanProtocolFields(state: ServerUiState) {
+        FormTextField(
+            label = stringResource(R.string.server_lab_id3),
+            value = state.password,
+            onValueChange = { state.password = it },
+            isError = state.isPasswordError,
+            supportingText = if (state.isPasswordError) {
+                stringResource(R.string.server_field_required)
+            } else {
+                null
+            }
+        )
+    }
+}

@@ -159,7 +159,7 @@ def main():
     print("=" * 72)
     print("WCAG 2.1 relative luminance, sRGB threshold %.5f, all ratios rounded DOWN to 2 dp."
           % SRGB_THRESHOLD)
-    print("Source of every colour: V2rayNG/app/src/main/java/com/v2ray/ang/ui/main/HomeModels.kt")
+    print("Source of every colour: FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeModels.kt")
     print("and .../ui/compose/Theme.kt. Nothing here is quoted from a document.")
 
     # ---- 1. white on the bare accent -------------------------------------

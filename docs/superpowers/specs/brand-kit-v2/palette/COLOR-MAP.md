@@ -3,9 +3,9 @@
 Дата: 2026-11-08. Статус: комплект v2, значения воспроизведены из кода.
 
 **Источник истины — код, не этот документ.** Вся палитра скопирована из
-`V2rayNG/app/src/main/java/com/v2ray/ang/ui/main/HomeModels.kt` (`HOME_ACCENTS`,
+`FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeModels.kt` (`HOME_ACCENTS`,
 `HOME_ACCENTS_DARK`, `HOME_ON_ACCENT_OVERLAY`, `ACCENT_ON_PAGE`, `ACCENT_ON_PAGE_MUTED`)
-и `V2rayNG/app/src/main/java/com/v2ray/ang/ui/compose/Theme.kt`. Любое расхождение решается в
+и `FrostMost/app/src/main/java/pro/depworks/frostmost/ui/compose/Theme.kt`. Любое расхождение решается в
 пользу кода.
 
 **Каждое число контраста здесь посчитано, а не написано.** Источник — `../proof/contrast.py`

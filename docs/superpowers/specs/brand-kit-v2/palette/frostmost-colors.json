@@ -2,7 +2,7 @@
   "name": "FrostMost",
   "version": "2.0.0",
   "date": "2026-11-08",
-  "sourceOfTruth": "V2rayNG/app/src/main/java/com/v2ray/ang/ui/main/HomeModels.kt and V2rayNG/app/src/main/java/com/v2ray/ang/ui/compose/Theme.kt. Where this file and the code disagree, the code wins.",
+  "sourceOfTruth": "FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeModels.kt and FrostMost/app/src/main/java/pro/depworks/frostmost/ui/compose/Theme.kt. Where this file and the code disagree, the code wins.",
   "contrastMethod": "WCAG 2.1 relative luminance, sRGB threshold 0.03928, all ratios rounded DOWN to two decimals. Every value in this file is produced by proof/contrast.py; see proof/palette-contrast.txt for the full run.",
   "brand": {
     "note": "One pair only. The brand blue IS subscription accent 0; there is no separate brand colour and no gradient in any version. `primary` (#0B57D0 light / #AAC7FF dark) is a different role meaning 'the main action on this screen' and is deliberately not the brand.",

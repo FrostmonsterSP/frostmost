@@ -1,7 +1,7 @@
 FrostMost brand kit v2 - contrast proof
 ========================================================================
 WCAG 2.1 relative luminance, sRGB threshold 0.03928, all ratios rounded DOWN to 2 dp.
-Source of every colour: V2rayNG/app/src/main/java/com/v2ray/ang/ui/main/HomeModels.kt
+Source of every colour: FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeModels.kt
 and .../ui/compose/Theme.kt. Nothing here is quoted from a document.
 
 1. White #FFFFFF on the bare accent (light palette HOME_ACCENTS)

@@ -117,7 +117,7 @@ Background: `#3D57B2` (светлая тема). Тёмная тема сист�
 ## 3. Палитра подписок
 
 **Источник истины — код, не документ.** Значения ниже скопированы из
-`V2rayNG/app/src/main/java/com/v2ray/ang/ui/main/HomeModels.kt`
+`FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeModels.kt`
 (`HOME_ACCENTS` / `HOME_ACCENTS_DARK`). Любое расхождение с `COLOR-MAP.md` решается в пользу кода.
 
 | # | Светлая | Тёмная | Имя | Иконка подписки |
