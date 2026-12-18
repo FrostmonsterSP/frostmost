@@ -69,5 +69,6 @@ FrostMost/app/google-services.json
 Thumbs.db
 .DS_Store
 
-# Local Claude Code state and skills
+# Local harnesses state and skills
 .claude/
+.agents/
