@@ -1,10 +1,14 @@
 # FrostMost
 
-Work is underway on a standalone FrostMost Android client with direct integration of networking
-libraries and feature parity with the current app. [Design draft](docs/superpowers/specs/2026-12-08-standalone-frostmost-design.md)
+The [implementation plan](docs/superpowers/plans/2026-12-22-frostmost-legacy.md) covers the
+[18 decisions on inherited features](docs/2026-12-21-frostmost-audit.md#legacy). The
+[standalone client design](docs/superpowers/specs/2026-12-08-standalone-frostmost-design.md)
+describes the proposed architecture.
 
-Готовим самостоятельный Android-клиент FrostMost с прямым подключением сетевых библиотек и сохранением
-текущих возможностей. [Черновик спеки](docs/superpowers/specs/2026-12-08-standalone-frostmost-design.md)
+[План переработки FrostMost](docs/superpowers/plans/2026-12-22-frostmost-legacy.md) объединяет
+[18 решений по унаследованным функциям](docs/2026-12-21-frostmost-audit.md#legacy).
+[Описание текущей сборки](docs/superpowers/specs/2026-12-08-current-build.md) фиксирует
+уже реализованное поведение.
 
 **FrostMost is an Android client based on [v2rayNG](https://github.com/2dust/v2rayNG).**
 The current development build changes the interface, default routing, subscription defaults and
