@@ -7,6 +7,7 @@ import pro.depworks.frostmost.dto.UrlContentRequest
 import okhttp3.Credentials
 import okhttp3.Headers
 import okhttp3.OkHttpClient
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
@@ -14,9 +15,7 @@ import java.net.IDN
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.MalformedURLException
 import java.net.Proxy
-import java.net.URI
 import java.net.URL
 import java.util.concurrent.TimeUnit
 
@@ -119,9 +118,6 @@ object HttpUtil {
             .url(url)
             .get()
             .header("Connection", "close")
-        if (request.httpPort != 0 && !request.proxyUsername.isNullOrBlank() && !request.proxyPassword.isNullOrBlank()) {
-            requestBuilder.header("Proxy-Authorization", Credentials.basic(request.proxyUsername, request.proxyPassword))
-        }
         try {
             client.newCall(requestBuilder.build()).execute().use { response ->
                 if (!response.isSuccessful) {
@@ -179,15 +175,14 @@ object HttpUtil {
             applyEmbeddedBasicAuthHeader(currentUrl, requestBuilder)
 
 
-            if (sendCustomHeaders && configuredOrigin != null && originOf(currentUrl) != configuredOrigin) {
+            // Fail closed: headers go out only while the hop's origin is known and equals the configured one.
+            if (sendCustomHeaders && (configuredOrigin == null || originOf(currentUrl) != configuredOrigin)) {
                 sendCustomHeaders = false
                 LogUtil.d(AppConfig.TAG, "Redirect left the subscription origin, custom headers dropped")
             }
             if (sendCustomHeaders) {
                 val headersMap = JsonUtil.parseHeadersToMap(request.requestHeaders)
                 for ((key, value) in headersMap) {
-                    // Only the name: a header value is often a token.
-                    LogUtil.d(AppConfig.TAG, "Adding custom header: $key")
                     try {
                         requestBuilder.header(key, value)
                     } catch (_: IllegalArgumentException) {
@@ -195,9 +190,6 @@ object HttpUtil {
                 }
             }
 
-            if (request.httpPort != 0 && !request.proxyUsername.isNullOrBlank() && !request.proxyPassword.isNullOrBlank()) {
-                requestBuilder.header("Proxy-Authorization", Credentials.basic(request.proxyUsername, request.proxyPassword))
-            }
 
             client.newCall(requestBuilder.build()).execute().use { response ->
                 when {
@@ -277,29 +269,13 @@ object HttpUtil {
 
     /** The scheme, host and effective port of [url], or null when it does not parse. */
     private fun originOf(url: String): String? {
-        val parsed = runCatching { URL(url) }.getOrNull() ?: return null
-        val port = if (parsed.port == -1) parsed.defaultPort else parsed.port
-        return "${parsed.protocol.lowercase()}://${parsed.host.lowercase()}:$port"
+        // The same parser OkHttp sends the request with, so the origin checked is the origin contacted.
+        val parsed = url.toHttpUrlOrNull() ?: return null
+        return "${parsed.scheme}://${parsed.host}:${parsed.port}"
     }
 
-    private fun resolveLocation(baseUrl: String, raw: String): String? {
-        return try {
-            val locUri = URI(raw)
-            val baseUri = URI(baseUrl)
-            val resolved = if (locUri.isAbsolute) locUri else baseUri.resolve(locUri)
-            resolved.toURL().toString()
-        } catch (_: Exception) {
-            try {
-                URL(raw).toString()
-            } catch (_: MalformedURLException) {
-                try {
-                    URL(URL(baseUrl), raw).toString()
-                } catch (_: MalformedURLException) {
-                    null
-                }
-            }
-        }
-    }
+    private fun resolveLocation(baseUrl: String, raw: String): String? =
+        baseUrl.toHttpUrlOrNull()?.resolve(raw)?.toString()
 
     fun downloadToFile(
         request: UrlContentRequest,
@@ -315,9 +291,6 @@ object HttpUtil {
             .url(url)
             .get()
             .header("Connection", "close")
-        if (request.httpPort != 0 && !request.proxyUsername.isNullOrBlank() && !request.proxyPassword.isNullOrBlank()) {
-            requestBuilder.header("Proxy-Authorization", Credentials.basic(request.proxyUsername, request.proxyPassword))
-        }
 
         return try {
             checkActive?.invoke()

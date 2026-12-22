@@ -70,7 +70,6 @@ class HttpUtilSecretsTest : MmkvStorageTestCase() {
 
         assertEquals("body", content)
         assertEquals(MARKER, origin.requests.single().header(SECRET_HEADER))
-        assertTrue(logged.isNotEmpty(), "the debug log must be captured")
         assertNoMarkerLogged()
     }
 
@@ -159,6 +158,75 @@ class HttpUtilSecretsTest : MmkvStorageTestCase() {
         assertNoMarkerLogged()
     }
 
+    @Test
+    fun proxyCredentialsAnswerOnlyTheProxyChallenge() {
+        val proxy = proxyDemandingAuth()
+
+        val content = HttpUtil.getUrlContentWithUserAgent(proxied(proxy))
+
+        assertEquals("body", content)
+        assertEquals(listOf(null, expectedProxyAuth()), proxy.requests.map { it.header("Proxy-Authorization") })
+    }
+
+    @Test
+    fun proxyCredentialsAreNotSentUnpromptedByContentFetch() {
+        val proxy = proxyDemandingAuth()
+
+        assertEquals("body", HttpUtil.getUrlContent(proxied(proxy)))
+
+        assertEquals(listOf(null, expectedProxyAuth()), proxy.requests.map { it.header("Proxy-Authorization") })
+    }
+
+    @Test
+    fun proxyCredentialsAreNotSentUnpromptedByDownload(@TempDir dir: File) {
+        val proxy = proxyDemandingAuth()
+
+        assertTrue(HttpUtil.downloadToFile(proxied(proxy), File(dir, "file")))
+
+        assertEquals(listOf(null, expectedProxyAuth()), proxy.requests.map { it.header("Proxy-Authorization") })
+    }
+
+    @Test
+    fun headersOfTheWrongShapeAreNotLogged() {
+        val origin = server { ok("body") }
+        val request = subscription(origin.url("/sub")).copy(requestHeaders = """["Authorization: Bearer $MARKER"]""")
+
+        assertEquals("body", HttpUtil.getUrlContentWithUserAgent(request))
+
+        assertTrue(logged.isNotEmpty(), "the debug log must be captured")
+        assertNoMarkerLogged()
+    }
+
+    @Test
+    fun customHeaderNameIsNotLogged() {
+        val origin = server { ok("body") }
+        val request = subscription(origin.url("/sub")).copy(requestHeaders = """{"$MARKER":"value"}""")
+
+        assertEquals("body", HttpUtil.getUrlContentWithUserAgent(request))
+
+        assertEquals("value", origin.requests.single().header(MARKER))
+        assertNoMarkerLogged()
+    }
+
+    private fun proxyDemandingAuth(): FakeServer = server { request ->
+        if (request.header("Proxy-Authorization") == null) {
+            "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"fm\"\r\n" +
+                "Content-Length: 0\r\nConnection: close\r\n\r\n"
+        } else {
+            ok("body")
+        }
+    }
+
+    private fun proxied(proxy: FakeServer) = UrlContentRequest(
+        url = "http://fm-origin.invalid/sub",
+        timeout = 5000,
+        httpPort = proxy.port,
+        proxyUsername = "proxy-user",
+        proxyPassword = "proxy-$MARKER",
+    )
+
+    private fun expectedProxyAuth() = okhttp3.Credentials.basic("proxy-user", "proxy-$MARKER")
+
     private fun assertNoMarkerLogged() {
         val leaked = logged.filter { it.contains(MARKER) }
         assertTrue(leaked.isEmpty(), "marker logged: $leaked")
@@ -207,6 +275,8 @@ class HttpUtilSecretsTest : MmkvStorageTestCase() {
                 }
             }
         }
+
+        val port: Int get() = socket.localPort
 
         fun url(path: String) = "http://127.0.0.1:${socket.localPort}$path"
 

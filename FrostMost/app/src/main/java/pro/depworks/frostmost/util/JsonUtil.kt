@@ -99,8 +99,9 @@ object JsonUtil {
 
     fun parseHeadersToMap(headersJson: String?): Map<String, String> {
         val headerMap = mutableMapOf<String, String>()
-        val jsonObject = parseString(headersJson) ?: return headerMap
+        if (headersJson.isNullOrBlank()) return headerMap
         try {
+            val jsonObject = JsonParser.parseString(headersJson).getAsJsonObject()
             for ((key, jsonElement) in jsonObject.entrySet()) {
                 if (key.isNullOrBlank() || jsonElement == null || jsonElement.isJsonNull) {
                     continue
@@ -111,7 +112,9 @@ object JsonUtil {
                 }
             }
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to parse headers JSON", e)
+            // Not the exception itself: Gson puts the offending JSON, here an Authorization value, in its message.
+            LogUtil.e(AppConfig.TAG, "Failed to parse headers JSON: ${e.javaClass.simpleName}")
+            headerMap.clear()
         }
         return headerMap
     }
