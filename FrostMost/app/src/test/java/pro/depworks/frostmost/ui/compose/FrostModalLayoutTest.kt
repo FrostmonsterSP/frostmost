@@ -33,4 +33,13 @@ class FrostModalLayoutTest {
     @Test
     fun everyOtherKindClosesOnScrim() =
         assertTrue(FrostModalKind.entries.filter { it != FrostModalKind.Input }.all { it.dismissOnScrimTap })
+
+    @Test
+    fun choiceFocusesTheSelectedOption() = assertEquals(2, choiceFocusIndex(listOf("a", "b", "c"), "c"))
+
+    @Test
+    fun choiceFocusesTheFirstWithoutSelection() = assertEquals(0, choiceFocusIndex(listOf("a", "b"), null))
+
+    @Test
+    fun choiceFocusesTheFirstWhenSelectionIsGone() = assertEquals(0, choiceFocusIndex(listOf("a", "b"), "z"))
 }

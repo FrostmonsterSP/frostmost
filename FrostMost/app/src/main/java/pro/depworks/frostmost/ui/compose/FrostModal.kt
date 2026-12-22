@@ -1,18 +1,22 @@
 package pro.depworks.frostmost.ui.compose
 
+import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -23,20 +27,30 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.ZeroCornerSize
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -44,8 +58,12 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -347,3 +365,298 @@ private fun ModalGrid(columns: Int, gap: Dp, content: @Composable () -> Unit) {
 
 /** Scrim strength: the page stays recognisable behind the window, as with Material's own scrim. */
 private const val FROST_MODAL_SCRIM_ALPHA = 0.32f
+
+/** One field of [FrostInputModal]. */
+data class InputField(
+    val label: String,
+    val value: String,
+    val keyboardType: KeyboardType = KeyboardType.Text,
+    /** Masked until the user asks to see it. */
+    val isSecret: Boolean = false,
+)
+
+/**
+ * A question about one thing, always in the centre. [itemName] names what the answer acts on, on a
+ * line of its own. The initial focus is on "Cancel" when there is one, so an accidental Enter or a
+ * remote's centre key never confirms a deletion.
+ */
+@Composable
+fun FrostConfirmModal(
+    message: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    title: String? = null,
+    confirmLabel: String = stringResource(R.string.action_ok),
+    dismissLabel: String? = stringResource(R.string.action_cancel),
+    danger: Boolean = false,
+    itemName: String? = null,
+) {
+    val confirmFocus = remember { FocusRequester() }
+    val dismissFocus = remember { FocusRequester() }
+    FrostModalFrame(
+        title = title,
+        onDismiss = onDismiss,
+        kind = FrostModalKind.Confirm,
+        autoFocusFirstItem = false,
+        footer = {
+            ModalButtonRow {
+                if (dismissLabel != null) {
+                    FrostTextButton(
+                        label = dismissLabel,
+                        onClick = onDismiss,
+                        modifier = Modifier.focusRequester(dismissFocus),
+                    )
+                }
+                ConfirmAction(
+                    label = confirmLabel,
+                    danger = danger,
+                    onClick = { onConfirm(); onDismiss() },
+                    modifier = Modifier.focusRequester(confirmFocus),
+                )
+            }
+            LaunchedEffect(dismissLabel) {
+                if (dismissLabel != null) dismissFocus.requestFocus() else confirmFocus.requestFocus()
+            }
+        },
+    ) {
+        Text(
+            message,
+            modifier = Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = frostPageColors().muted(),
+        )
+        if (!itemName.isNullOrBlank()) {
+            Text(itemName, style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+/** [FrostConfirmModal] for a deletion: the verb is "Delete" and the action carries the error tone. */
+@Composable
+fun FrostDeleteConfirmModal(
+    message: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    itemName: String? = null,
+) = FrostConfirmModal(
+    message = message,
+    onConfirm = onConfirm,
+    onDismiss = onDismiss,
+    confirmLabel = stringResource(R.string.action_delete),
+    danger = true,
+    itemName = itemName,
+)
+
+/**
+ * A short form in a modal. The scrim does not close it: the text typed so far is not saved yet.
+ * The fields scroll and rise above the keyboard; the buttons stay pinned under them. The caller
+ * closes the window in [onConfirm], as it decides whether the value is accepted.
+ */
+@Composable
+fun FrostInputModal(
+    title: String,
+    fields: List<InputField>,
+    onFieldChange: (Int, String) -> Unit,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    FrostModalFrame(
+        title = title,
+        onDismiss = onDismiss,
+        kind = FrostModalKind.Input,
+        autoFocusFirstItem = false,
+        footer = {
+            ModalButtonRow {
+                FrostTextButton(label = stringResource(R.string.action_cancel), onClick = onDismiss)
+                FrostPrimaryButton(label = confirmLabel, onClick = onConfirm)
+            }
+        },
+    ) {
+        fields.forEachIndexed { index, field ->
+            var revealed by rememberSaveable { mutableStateOf(false) }
+            val masked = field.isSecret && !revealed
+            FrostTextField(
+                value = field.value,
+                onValueChange = { onFieldChange(index, it) },
+                label = field.label,
+                singleLine = field.isSecret,
+                maxLines = if (field.isSecret) 1 else 5,
+                visualTransformation = if (masked) PasswordVisualTransformation() else VisualTransformation.None,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (field.isSecret) KeyboardType.Password else field.keyboardType,
+                ),
+                trailingIcon = if (field.isSecret) {
+                    {
+                        IconButton(onClick = { revealed = !revealed }) {
+                            Icon(
+                                painterResource(
+                                    if (masked) R.drawable.ic_visibility_24dp else R.drawable.ic_visibility_off_24dp
+                                ),
+                                contentDescription = stringResource(
+                                    if (masked) R.string.acc_show_value else R.string.acc_hide_value
+                                ),
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
+            )
+        }
+    }
+}
+
+/**
+ * One of a set, as a radio list. Choosing an option closes the window. An option for which
+ * [optionEnabled] is false is shown and announced but cannot be chosen; it keeps its mark when it is
+ * the current state (the home screen's "own rules"). [footer] adds commands under the list.
+ */
+@Composable
+fun <T> FrostChoiceModal(
+    title: String,
+    options: List<T>,
+    optionLabel: @Composable (T) -> String,
+    selected: T?,
+    onSelected: (T) -> Unit,
+    onDismiss: () -> Unit,
+    optionEnabled: (T) -> Boolean = { true },
+    footer: (@Composable FrostModalScope.() -> Unit)? = null,
+) {
+    val focus = remember { FocusRequester() }
+    val focusIndex = choiceFocusIndex(options, selected)
+    FrostModalFrame(
+        title = title,
+        onDismiss = onDismiss,
+        kind = FrostModalKind.Choice,
+        autoFocusFirstItem = false,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(FrostSpacing.xs)) {
+            options.forEachIndexed { index, option ->
+                ChoiceRow(
+                    label = optionLabel(option),
+                    selected = option == selected,
+                    enabled = optionEnabled(option),
+                    onClick = { onSelected(option); onDismiss() },
+                    modifier = if (index == focusIndex) Modifier.focusRequester(focus) else Modifier,
+                )
+            }
+        }
+        if (footer != null) footer()
+        if (options.isNotEmpty()) {
+            LaunchedEffect(Unit) { focus.requestFocus() }
+        }
+    }
+}
+
+/** The option a choice list starts on: the current one, otherwise the first. */
+internal fun <T> choiceFocusIndex(options: List<T>, selected: T?): Int =
+    options.indexOf(selected).coerceAtLeast(0)
+
+/** A QR code to scan from another device. */
+@Composable
+fun FrostQrModal(bitmap: Bitmap?, onDismiss: () -> Unit) {
+    if (bitmap == null) return
+    FrostModalFrame(
+        title = stringResource(R.string.acc_qr_code),
+        onDismiss = onDismiss,
+        kind = FrostModalKind.Qr,
+        autoFocusFirstItem = false,
+    ) {
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = stringResource(R.string.acc_qr_code),
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(FrostRadius.inner),
+        )
+    }
+}
+
+@Composable
+private fun ChoiceRow(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = frostInnerColors()
+    FrostSurface(
+        colors = colors,
+        // The tile clips the ripple of its own selection; the radio is decorative, so the row is one node.
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(FrostRadius.tile)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
+        shape = FrostRadius.tile,
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = FrostSpacing.touchTarget)
+                .padding(horizontal = FrostSpacing.m, vertical = FrostSpacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.m),
+        ) {
+            RadioButton(
+                selected = selected,
+                onClick = null,
+                enabled = enabled,
+                colors = RadioButtonDefaults.colors(
+                    selectedColor = MaterialTheme.colorScheme.primary,
+                    unselectedColor = MaterialTheme.colorScheme.outline,
+                ),
+            )
+            Text(
+                label,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (enabled) colors.content else colors.muted(),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** The buttons under a confirmation or a form, at the end of the row as Android places them. */
+@Composable
+private fun ModalButtonRow(content: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s, Alignment.End),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { content() }
+}
+
+/**
+ * The confirming button. A deletion must not look like "OK": it is a text action in the error tone
+ * with the trash glyph, not the lifted primary button.
+ */
+@Composable
+private fun ConfirmAction(label: String, danger: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    if (!danger) {
+        FrostPrimaryButton(label = label, onClick = onClick, modifier = modifier)
+        return
+    }
+    val error = MaterialTheme.colorScheme.error
+    Row(
+        modifier
+            .heightIn(min = FrostSpacing.touchTarget)
+            .clip(FrostRadius.tile)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+            .padding(horizontal = FrostSpacing.m),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FrostSpacing.xs),
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_delete_24dp),
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = error,
+        )
+        Text(label, style = MaterialTheme.typography.labelLarge, color = error, maxLines = 1)
+    }
+}

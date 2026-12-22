@@ -186,14 +186,6 @@ fun DeleteConfirmDialog(
     )
 }
 
-data class InputField(
-    val label: String,
-    val value: String,
-    val keyboardType: KeyboardType = KeyboardType.Text,
-    /** Masked until the user asks to see it. */
-    val isSecret: Boolean = false,
-)
-
 @Composable
 fun InputDialog(
     title: String,
