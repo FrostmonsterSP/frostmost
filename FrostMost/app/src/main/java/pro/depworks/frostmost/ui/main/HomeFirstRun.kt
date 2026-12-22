@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.SubscriptionFailure
 import pro.depworks.frostmost.handler.ImportKind
-import pro.depworks.frostmost.ui.compose.ConfirmDialog
+import pro.depworks.frostmost.ui.compose.FrostConfirmModal
 import pro.depworks.frostmost.ui.compose.FrostPrimaryButton
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostTextButton
@@ -175,9 +175,9 @@ internal fun HomeDownloading() {
 /** "Add the subscription «title»?" for a link that arrived while subscriptions exist. */
 @Composable
 internal fun HomeLinkConfirm(state: HomeImportState.Confirm, onAction: (MainAction) -> Unit) {
-    ConfirmDialog(
+    FrostConfirmModal(
         message = stringResource(R.string.home_link_confirm, state.title),
-        confirmText = stringResource(R.string.home_add),
+        confirmLabel = stringResource(R.string.home_add),
         onConfirm = { onAction(MainAction.ConfirmLink) },
         onDismiss = { onAction(MainAction.DismissLink) },
     )

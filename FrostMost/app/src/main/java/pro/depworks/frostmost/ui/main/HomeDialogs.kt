@@ -7,16 +7,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import pro.depworks.frostmost.dto.entities.ProfileItem
-import pro.depworks.frostmost.ui.compose.QRCodeDialog
+import pro.depworks.frostmost.extension.isComplexType
+import pro.depworks.frostmost.ui.compose.FrostModal
+import pro.depworks.frostmost.ui.compose.FrostModalGroup
+import pro.depworks.frostmost.ui.compose.FrostModalItem
+import pro.depworks.frostmost.ui.compose.FrostQrModal
 
-/** Confirmations and share dialogs of the server list, the same ones the old main screen used. */
+/** Confirmations of the server list and the window of one server (share, edit, delete). */
 internal class HomeDialogs(private val onAction: (MainAction) -> Unit) {
     var showDelAll by mutableStateOf(false)
     var showDelDuplicate by mutableStateOf(false)
     var showDelInvalid by mutableStateOf(false)
     var removeTarget by mutableStateOf<ServerDeleteTarget?>(null)
-    var shareTarget by mutableStateOf<Triple<String, ProfileItem, Boolean>?>(null)
+    /** The server whose window is open, by GUID; its profile names the window and decides what can be shared. */
+    var serverTarget by mutableStateOf<Pair<String, ProfileItem>?>(null)
 
     fun remove(confirm: Boolean, guid: String, name: String) {
         if (confirm) removeTarget = ServerDeleteTarget(guid, name) else onAction(MainAction.RemoveServer(guid))
@@ -51,18 +57,33 @@ internal class HomeDialogs(private val onAction: (MainAction) -> Unit) {
             onDismissRemove = { removeTarget = null },
             onConfirmRemove = { guid -> removeTarget = null; onAction(MainAction.RemoveServer(guid)) },
         )
-        shareTarget?.let { (guid, profile, more) ->
-            ShareMethodDialog(
-                guid = guid,
-                profile = profile,
-                more = more,
-                onDismiss = { shareTarget = null },
-                onAction = onAction,
-                onRemove = { g, name -> remove(confirmRemove, g, name) },
-            )
+        serverTarget?.let { (guid, profile) ->
+            FrostModal(title = profile.remarks, onDismiss = { serverTarget = null }) {
+                serverModalGroups(profile.configType.isComplexType()).forEach { group ->
+                    FrostModalGroup(stringResource(group.titleRes)) {
+                        group.items.forEach { action ->
+                            FrostModalItem(
+                                stringResource(action.labelRes),
+                                danger = action.isDanger,
+                                onClick = {
+                                    // Close first, then act: an edit or a share leaves the screen.
+                                    serverTarget = null
+                                    when (action) {
+                                        ServerMenuAction.ShareQRCode -> onAction(MainAction.ShareQRCode(guid))
+                                        ServerMenuAction.ShareClipboard -> onAction(MainAction.ShareClipboard(guid))
+                                        ServerMenuAction.ShareFullContent -> onAction(MainAction.ShareFullContent(guid))
+                                        ServerMenuAction.Edit -> onAction(MainAction.EditServer(guid, profile))
+                                        ServerMenuAction.Delete -> remove(confirmRemove, guid, profile.remarks)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
         }
         if (qrBitmap != null) {
-            QRCodeDialog(bitmap = qrBitmap, onDismiss = { onAction(MainAction.DismissQRCodeDialog) })
+            FrostQrModal(bitmap = qrBitmap, onDismiss = { onAction(MainAction.DismissQRCodeDialog) })
         }
     }
 }

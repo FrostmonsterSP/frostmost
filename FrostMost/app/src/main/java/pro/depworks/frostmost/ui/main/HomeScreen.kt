@@ -204,7 +204,7 @@ fun HomeScreen(
             failed = uiState.importState as? HomeImportState.Failed,
             isTelevision = isTelevision,
             onAction = onAction,
-            onOtherWays = { sheet = HomeSheet.More },
+            onOtherWays = { sheet = HomeSheet.AddWithoutInput },
         )
         return
     }

@@ -1,25 +1,18 @@
 package pro.depworks.frostmost.ui.main
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -51,7 +44,6 @@ import pro.depworks.frostmost.ui.compose.frostRaisedColors
 internal fun ServerRowList(
     rows: List<ServerRowUiModel>,
     selectedGuid: String?,
-    confirmRemove: Boolean,
     dialogs: HomeDialogs,
     onAction: (MainAction) -> Unit,
     onAccent: Boolean = false,
@@ -62,7 +54,6 @@ internal fun ServerRowList(
                 ServerRow(
                     row = row,
                     isSelected = row.guid == selectedGuid,
-                    confirmRemove = confirmRemove,
                     dialogs = dialogs,
                     onAction = onAction,
                     onAccent = onAccent,
@@ -81,7 +72,6 @@ internal fun ServerRowList(
 private fun ServerRow(
     row: ServerRowUiModel,
     isSelected: Boolean,
-    confirmRemove: Boolean,
     dialogs: HomeDialogs,
     onAction: (MainAction) -> Unit,
     onAccent: Boolean,
@@ -176,9 +166,7 @@ private fun ServerRow(
         }
         ServerRowMenu(
             row = row,
-            confirmRemove = confirmRemove,
             dialogs = dialogs,
-            onAction = onAction,
             onAccent = onAccent,
         )
     }
@@ -188,43 +176,16 @@ private fun ServerRow(
 @Composable
 private fun ServerRowMenu(
     row: ServerRowUiModel,
-    confirmRemove: Boolean,
     dialogs: HomeDialogs,
-    onAction: (MainAction) -> Unit,
     onAccent: Boolean,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { menuOpen = true }) {
-            Icon(
-                painterResource(R.drawable.ic_more_vert_24dp),
-                contentDescription = stringResource(R.string.home_server_actions_named, row.remarks),
-                tint = if (onAccent) ACCENT_ON_PAGE_MUTED else LocalContentColor.current,
-            )
-        }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.title_configuration_share)) },
-                onClick = {
-                    menuOpen = false
-                    dialogs.shareTarget = Triple(row.guid, row.profile, false)
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.acc_edit)) },
-                onClick = {
-                    menuOpen = false
-                    onAction(MainAction.EditServer(row.guid, row.profile))
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.acc_delete), color = MaterialTheme.colorScheme.error) },
-                onClick = {
-                    menuOpen = false
-                    dialogs.remove(confirmRemove, row.guid, row.remarks)
-                },
-            )
-        }
+    // The window lives in [HomeDialogs], not here: a lazy row can leave the composition while it is open.
+    IconButton(onClick = { dialogs.serverTarget = row.guid to row.profile }) {
+        Icon(
+            painterResource(R.drawable.ic_more_vert_24dp),
+            contentDescription = stringResource(R.string.home_server_actions_named, row.remarks),
+            tint = if (onAccent) ACCENT_ON_PAGE_MUTED else LocalContentColor.current,
+        )
     }
 }
 

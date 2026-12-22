@@ -39,8 +39,6 @@ sealed interface HomeIssue {
 }
 
 /** Destinations reachable from the system menu; Promotion is removed in the fork. */
-internal val HOME_MORE_ITEMS: List<MainDestination> = MainDestination.entries - MainDestination.Promotion
-
 /** Group ids the pseudo group "All" uses; it never becomes a card. */
 private const val ALL_GROUP_ID = ""
 

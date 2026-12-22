@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.res.stringResource
 import pro.depworks.frostmost.R
-import pro.depworks.frostmost.ui.compose.DeleteConfirmDialog
+import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
 
 data class ServerDeleteTarget(
     val guid: String,
@@ -34,28 +34,28 @@ fun MainDialogs(
     onConfirmRemove: (String) -> Unit,
 ) {
     if (showDelAllConfirm) {
-        DeleteConfirmDialog(
+        FrostDeleteConfirmModal(
             message = stringResource(R.string.confirm_delete_visible_profiles),
             onConfirm = onConfirmDelAll,
             onDismiss = onDismissDelAll
         )
     }
     if (showDelDuplicateConfirm) {
-        DeleteConfirmDialog(
+        FrostDeleteConfirmModal(
             message = stringResource(R.string.confirm_delete_duplicate_profiles),
             onConfirm = onConfirmDelDuplicate,
             onDismiss = onDismissDelDuplicate
         )
     }
     if (showDelInvalidConfirm) {
-        DeleteConfirmDialog(
+        FrostDeleteConfirmModal(
             message = stringResource(R.string.confirm_delete_invalid_profiles),
             onConfirm = onConfirmDelInvalid,
             onDismiss = onDismissDelInvalid
         )
     }
     showRemoveConfirm?.let { target ->
-        DeleteConfirmDialog(
+        FrostDeleteConfirmModal(
             message = stringResource(R.string.confirm_delete_profile),
             itemName = target.profileName,
             onConfirm = { onConfirmRemove(target.guid) },

@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +51,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.enums.RoutingType
 import pro.depworks.frostmost.ui.compose.FrostChip
+import pro.depworks.frostmost.ui.compose.FrostModal
+import pro.depworks.frostmost.ui.compose.FrostModalGroup
+import pro.depworks.frostmost.ui.compose.FrostModalItem
 import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostSurface
 import pro.depworks.frostmost.ui.compose.FrostSurfaceColors
@@ -145,7 +147,6 @@ internal fun HomeConfigurationList(
                 searchQuery = searchQuery,
                 onSearchQueryChange = onSearchQueryChange,
                 selectedGuid = uiState.selectedGuid,
-                confirmRemove = uiState.confirmRemove,
                 dialogs = dialogs,
                 onAction = onAction,
                 isTesting = isTesting,
@@ -187,7 +188,6 @@ internal fun HomeConfigurationList(
             searchQuery = searchQuery,
             onSearchQueryChange = onSearchQueryChange,
             selectedGuid = uiState.selectedGuid,
-            confirmRemove = uiState.confirmRemove,
             dialogs = dialogs,
             onAction = onAction,
             isTesting = isTesting,
@@ -326,7 +326,6 @@ private fun LazyListScope.serversSection(
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     selectedGuid: String?,
-    confirmRemove: Boolean,
     dialogs: HomeDialogs,
     onAction: (MainAction) -> Unit,
     isTesting: Boolean,
@@ -354,7 +353,6 @@ private fun LazyListScope.serversSection(
             searchQuery = searchQuery,
             onSearchQueryChange = onSearchQueryChange,
             selectedGuid = selectedGuid,
-            confirmRemove = confirmRemove,
             dialogs = dialogs,
             onAction = onAction,
             onAccent = onAccent,
@@ -456,7 +454,6 @@ private fun ServersSectionRows(
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     selectedGuid: String?,
-    confirmRemove: Boolean,
     dialogs: HomeDialogs,
     onAction: (MainAction) -> Unit,
     onAccent: Boolean,
@@ -480,7 +477,6 @@ private fun ServersSectionRows(
     ServerRowList(
         rows = rows,
         selectedGuid = selectedGuid,
-        confirmRemove = confirmRemove,
         dialogs = dialogs,
         onAction = onAction,
         onAccent = onAccent,
@@ -517,7 +513,6 @@ private fun ServersSectionBlock(
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     selectedGuid: String?,
-    confirmRemove: Boolean,
     dialogs: HomeDialogs,
     onAction: (MainAction) -> Unit,
     isTesting: Boolean,
@@ -544,7 +539,6 @@ private fun ServersSectionBlock(
                 searchQuery = searchQuery,
                 onSearchQueryChange = onSearchQueryChange,
                 selectedGuid = selectedGuid,
-                confirmRemove = confirmRemove,
                 dialogs = dialogs,
                 onAction = onAction,
                 onAccent = onAccent,
@@ -685,19 +679,29 @@ private fun CheckTestButton(
 /** The list menu of the servers section: delete-all, sorting, bulk test and the subscription refresh. */
 @Composable
 private fun ServersListMenuButton(onMenu: (MainMoreMenuAction) -> Unit, onAccent: Boolean) {
-    var menuOpen by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { menuOpen = true }) {
-            Icon(
-                painterResource(R.drawable.ic_more_vert_24dp),
-                contentDescription = stringResource(R.string.home_servers_menu),
-                tint = sectionMuted(onAccent),
-            )
-        }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            MoreMenuContent { action ->
-                menuOpen = false
-                onMenu(action)
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    IconButton(onClick = { menuOpen = true }) {
+        Icon(
+            painterResource(R.drawable.ic_more_vert_24dp),
+            contentDescription = stringResource(R.string.home_servers_menu),
+            tint = sectionMuted(onAccent),
+        )
+    }
+    if (menuOpen) {
+        FrostModal(title = stringResource(R.string.home_servers_menu), onDismiss = { menuOpen = false }) {
+            serversModalGroups().forEach { group ->
+                FrostModalGroup(stringResource(group.titleRes)) {
+                    group.items.forEach { action ->
+                        FrostModalItem(
+                            stringResource(action.labelRes),
+                            danger = action.isDanger,
+                            onClick = {
+                                menuOpen = false
+                                onMenu(action)
+                            },
+                        )
+                    }
+                }
             }
         }
     }

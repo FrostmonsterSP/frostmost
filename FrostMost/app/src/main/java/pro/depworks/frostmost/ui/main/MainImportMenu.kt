@@ -1,14 +1,8 @@
 package pro.depworks.frostmost.ui.main
 
 import androidx.annotation.StringRes
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
 import pro.depworks.frostmost.R
-import pro.depworks.frostmost.dto.entities.ProfileItem
 import pro.depworks.frostmost.enums.EConfigType
-import pro.depworks.frostmost.extension.isComplexType
-import pro.depworks.frostmost.ui.compose.AppDropdownMenuItems
-import pro.depworks.frostmost.ui.compose.SelectListDialog
 
 internal enum class ImportMenuAction(@StringRes val labelRes: Int, val action: MainAction, val isManual: Boolean = true) {
     QRCode(R.string.menu_item_import_config_qrcode, MainAction.ImportQRcode, isManual = false),
@@ -56,48 +50,4 @@ internal fun serverMenuActions(
     includeManagementActions: Boolean,
 ): List<ServerMenuAction> = ServerMenuAction.entries.filter { action ->
     (includeManagementActions || action.isShareAction) && (!isComplexProfile || action.supportsComplexProfiles)
-}
-
-@Composable
-fun ImportMenuContent(onAction: (MainAction) -> Unit) = AppDropdownMenuItems(
-    items = ImportMenuAction.entries,
-    labelRes = { it.labelRes },
-    onSelected = { onAction(it.action) }
-)
-
-@Composable
-fun MoreMenuContent(onSelected: (MainMoreMenuAction) -> Unit) = AppDropdownMenuItems(
-    items = MainMoreMenuAction.entries,
-    labelRes = { it.labelRes },
-    onSelected = onSelected
-)
-
-@Composable
-fun ShareMethodDialog(
-    guid: String,
-    profile: ProfileItem,
-    more: Boolean,
-    onDismiss: () -> Unit,
-    onAction: (MainAction) -> Unit,
-    onRemove: (String, String) -> Unit,
-) {
-    val menuActions = serverMenuActions(
-        isComplexProfile = profile.configType.isComplexType(),
-        includeManagementActions = more,
-    )
-    SelectListDialog(
-        options = menuActions,
-        optionText = { stringResource(it.labelRes) },
-        onSelected = { action ->
-            onDismiss()
-            when (action) {
-                ServerMenuAction.ShareQRCode -> onAction(MainAction.ShareQRCode(guid))
-                ServerMenuAction.ShareClipboard -> onAction(MainAction.ShareClipboard(guid))
-                ServerMenuAction.ShareFullContent -> onAction(MainAction.ShareFullContent(guid))
-                ServerMenuAction.Edit -> onAction(MainAction.EditServer(guid, profile))
-                ServerMenuAction.Delete -> onRemove(guid, profile.remarks)
-            }
-        },
-        onDismiss = onDismiss
-    )
 }
