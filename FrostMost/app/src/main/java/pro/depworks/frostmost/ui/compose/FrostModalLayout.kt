@@ -1,0 +1,42 @@
+package pro.depworks.frostmost.ui.compose
+
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/**
+ * The decisions of [FrostModal] that depend on the window alone, kept apart from the composable so
+ * they can be checked on the JVM.
+ *
+ * The threshold is the width of the app's window, not of the screen: a phone in a split screen or a
+ * desktop window narrower than 600 dp gets the bottom form, a tablet the centred one.
+ */
+enum class FrostModalPlacement { Bottom, Center }
+
+/** From this window width the modal opens in the centre and its items flow in two columns. */
+internal val FROST_MODAL_CENTER_MIN_WIDTH: Dp = 600.dp
+
+/** The widest a modal grows, in either placement. */
+internal val FROST_MODAL_MAX_WIDTH: Dp = 560.dp
+
+/** The tallest a modal grows, as a share of the app window's height; the rest stays visible as scrim. */
+internal const val FROST_MODAL_MAX_HEIGHT_FRACTION = 0.9f
+
+internal fun frostModalPlacement(windowWidth: Dp, alwaysCenter: Boolean): FrostModalPlacement =
+    if (alwaysCenter || windowWidth >= FROST_MODAL_CENTER_MIN_WIDTH) FrostModalPlacement.Center
+    else FrostModalPlacement.Bottom
+
+internal fun frostModalColumns(windowWidth: Dp): Int =
+    if (windowWidth >= FROST_MODAL_CENTER_MIN_WIDTH) 2 else 1
+
+/**
+ * What a modal is for. A confirmation is a question about one thing and sits in the centre on every
+ * window. An input window holds text the user has not saved yet, so a stray tap on the scrim must
+ * not throw it away: only ✕ and the system back close it.
+ */
+internal enum class FrostModalKind(val alwaysCenter: Boolean, val dismissOnScrimTap: Boolean) {
+    Menu(alwaysCenter = false, dismissOnScrimTap = true),
+    Choice(alwaysCenter = false, dismissOnScrimTap = true),
+    Confirm(alwaysCenter = true, dismissOnScrimTap = true),
+    Input(alwaysCenter = false, dismissOnScrimTap = false),
+    Qr(alwaysCenter = false, dismissOnScrimTap = true),
+}

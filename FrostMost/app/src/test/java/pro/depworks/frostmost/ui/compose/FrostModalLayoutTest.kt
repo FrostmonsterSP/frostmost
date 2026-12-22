@@ -1,0 +1,36 @@
+package pro.depworks.frostmost.ui.compose
+
+import androidx.compose.ui.unit.dp
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+/** The FrostModal decisions that depend on the window alone: where it opens and how its items flow. */
+class FrostModalLayoutTest {
+
+    @Test
+    fun narrowWindowOpensFromTheBottom() =
+        assertEquals(FrostModalPlacement.Bottom, frostModalPlacement(599.dp, alwaysCenter = false))
+
+    @Test
+    fun wideWindowOpensInTheCentre() =
+        assertEquals(FrostModalPlacement.Center, frostModalPlacement(600.dp, alwaysCenter = false))
+
+    @Test
+    fun confirmationIsCentredOnAPhone() =
+        assertEquals(FrostModalPlacement.Center, frostModalPlacement(360.dp, FrostModalKind.Confirm.alwaysCenter))
+
+    @Test
+    fun itemsTakeTwoColumnsFrom600dp() {
+        assertEquals(1, frostModalColumns(599.dp))
+        assertEquals(2, frostModalColumns(600.dp))
+    }
+
+    @Test
+    fun inputModalKeepsScrimDismissOff() = assertFalse(FrostModalKind.Input.dismissOnScrimTap)
+
+    @Test
+    fun everyOtherKindClosesOnScrim() =
+        assertTrue(FrostModalKind.entries.filter { it != FrostModalKind.Input }.all { it.dismissOnScrimTap })
+}
