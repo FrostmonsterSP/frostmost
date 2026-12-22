@@ -90,7 +90,7 @@ v2rayNG is a source of code, not a dependency.
   coroutines, and AndroidX lifecycle. Read dependency versions from
   `FrostMost/gradle/libs.versions.toml`, SDK levels from `FrostMost/app/build.gradle.kts`, and CI tools
   from `.github/workflows/build.yml`; never copy those numbers into a guide.
-- `AngApplication` initializes MMKV, app locales, WorkManager, defaults, and theme state. Persist
+- `FrostMostApplication` initializes MMKV, app locales, WorkManager, defaults, and theme state. Persist
   application data through `MmkvManager` or `SettingsManager`; do not create `SharedPreferences`
   or another path for data they own.
 - `core/` owns native configuration and lifecycle, `handler/` data and application operations,
