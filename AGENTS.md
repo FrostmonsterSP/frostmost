@@ -1,20 +1,20 @@
-# v2rayNG agent guide
+# FrostMost agent guide
 
 ## Scope and precedence
 
 This file applies to the entire repository. Read the applicable scoped guide before editing any
 listed path, including when the agent starts at the repository root:
 
-- Read `V2rayNG/app/src/main/java/com/v2ray/ang/service/AGENTS.md` for
-  `V2rayNG/app/src/main/java/com/v2ray/ang/service/`,
-  `V2rayNG/app/src/test/java/com/v2ray/ang/service/`, and these paths under
-  `V2rayNG/app/src/main/java/com/v2ray/ang/`: `core/CoreServiceManager.kt`,
+- Read `FrostMost/app/src/main/java/pro/depworks/frostmost/service/AGENTS.md` for
+  `FrostMost/app/src/main/java/pro/depworks/frostmost/service/`,
+  `FrostMost/app/src/test/java/pro/depworks/frostmost/service/`, and these paths under
+  `FrostMost/app/src/main/java/pro/depworks/frostmost/`: `core/CoreServiceManager.kt`,
   `core/LauncherManager.kt`, `root/`, `contracts/ServiceControl.kt`,
   `contracts/Tun2SocksControl.kt`, `handler/NotificationManager.kt`,
   `helper/MessageHelper.kt`, and `helper/NotificationHelper.kt`.
-- Read `V2rayNG/app/src/main/java/com/v2ray/ang/ui/AGENTS.md` for
-  `V2rayNG/app/src/main/java/com/v2ray/ang/ui/` and
-  `V2rayNG/app/src/test/java/com/v2ray/ang/ui/`.
+- Read `FrostMost/app/src/main/java/pro/depworks/frostmost/ui/AGENTS.md` for
+  `FrostMost/app/src/main/java/pro/depworks/frostmost/ui/` and
+  `FrostMost/app/src/test/java/pro/depworks/frostmost/ui/`.
 
 Follow both guides in scoped paths. A scoped rule overrides a root rule only when they require
 incompatible actions; every other root rule remains active.
@@ -28,7 +28,7 @@ incompatible actions; every other root rule remains active.
 - `Changed behavior` includes direct and downstream build-time or runtime effects through callers,
   consumers, storage, IPC, and resources.
 - `Supported` versions, ABIs, distributions, and locales are exactly those declared by
-  `V2rayNG/app/build.gradle.kts` and `.github/workflows/build.yml` inputs.
+  `FrostMost/app/build.gradle.kts` and `.github/workflows/build.yml` inputs.
 - A behavior is `verified` only when its named check passed on branch HEAD. Otherwise list the
   exact unrun check and blocker, and do not call the behavior verified.
 
@@ -47,52 +47,48 @@ incompatible actions; every other root rule remains active.
   same branch; if that would change behavior outside scope, request approval first. Report any
   remaining violation that blocks required validation.
 
-## Agent-guide synchronization and PR boundary
+## Agent-guide ownership
 
 - `AGENTS.md` files are the only rule source. `CLAUDE.md`, `GEMINI.md`, and
   `.github/copilot-instructions.md` are routing shims and must only load or point to applicable
   `AGENTS.md` files.
-- Feature, fix, and release branches use instruction files from fetched `upstream/master` as their
-  baseline. If `upstream` is absent, run
-  `git remote add upstream https://github.com/2dust/v2rayNG.git`; otherwise require
-  `git remote get-url upstream` to print exactly that URL. Successfully run
-  `git fetch upstream master` before comparison. An agent-instruction branch uses its HEAD and
-  working diff as the proposal.
-- At task start and after each upstream merge or rebase, synchronize canonical instructions into
-  the worktree without deleting local-only text. Compare them with:
+- FrostMost owns these guides. They have no upstream baseline: never synchronize them with,
+  compare them against, or restore them from v2rayNG.
+- A change that moves a path, an owner, a build step, or a contract a guide names must update that
+  guide in the same branch. Commit instruction changes separately from code changes.
+- The worktree holds untracked material (`.tmp/`, research drafts). Stage task paths explicitly;
+  never use `git add .`, `git add -A`, or `git commit -a`.
 
-  ```sh
-  git diff upstream/master -- ':(glob)**/AGENTS.md' ':(glob)**/CLAUDE.md' ':(glob)**/GEMINI.md' .github/copilot-instructions.md
-  ```
+## Cloud storage
 
-  After synchronization, every displayed difference must be inside a local-only block. If a branch
-  predates the files, keep copied versions untracked or unstaged; acquire tracked copies only by
-  merging or rebasing their upstream commit.
-- User-, machine-, worktree-, and temporary text is local-only. Put it in `AGENTS.md` between
-  visible lines `LOCAL INSTRUCTIONS - START` and `LOCAL INSTRUCTIONS - END`.
-  Unless the task targets agent instructions, treat every pre-existing instruction-file difference
-  as local-only.
-- Keep local-only text unstaged and uncommitted. Never use `git add .`, `git add -A`, or
-  `git commit -a` in that worktree. Stage task paths explicitly; never delete, restore, or overwrite
-  local instructions to clean the worktree.
-- Before each commit, push, or PR update outside agent-instruction scope, run both commands. Both
-  must print no paths; otherwise stop and remove the instruction change from the staged or branch
-  diff without altering its working copy.
+- Never publish to claude.ai artifacts or Claude Docs. Keep reports, review briefs, plans, and
+  other write-ups in the chat or in repository files. The owner does not want work stored in cloud
+  services beyond what the task requires.
 
-  ```sh
-  git diff --cached --name-only -- ':(glob)**/AGENTS.md' ':(glob)**/CLAUDE.md' ':(glob)**/GEMINI.md' .github/copilot-instructions.md
-  git diff --name-only upstream/master...HEAD -- ':(glob)**/AGENTS.md' ':(glob)**/CLAUDE.md' ':(glob)**/GEMINI.md' .github/copilot-instructions.md
-  ```
+## Relationship to v2rayNG
 
-- Commit instruction files only for a task explicitly limited to agent instructions. The branch
-  and PR may contain only `AGENTS.md` and necessary routing-shim changes; name agent instructions
-  in the PR title and state that exclusive scope in the body.
+FrostMost began as a fork of [v2rayNG](https://github.com/2dust/v2rayNG) and is becoming a
+standalone client; the target is `docs/superpowers/specs/2026-12-08-standalone-frostmost-design.md`.
+v2rayNG is a source of code, not a dependency.
+
+- Never merge, rebase onto, or routinely cherry-pick upstream. Never add a build, CI, or runtime
+  step that depends on the v2rayNG repository, its releases, its servers, or its lists.
+- Port v2rayNG code only when a task needs it: take only the code required, move it into its
+  FrostMost owner and package, keep the GPL-3.0 license and copyright notices, and name the
+  upstream commit and path in the commit body.
+- The `upstream` remote and the `upstream-mirror` branch, where present, are read-only references
+  for comparison and porting. Never push to them.
+- Inherited code is FrostMost code. Once touched, it follows these guides; coming from upstream is
+  not a reason to keep a behavior or a pattern.
+- Remove the remaining upstream ties (Promotion, the 2dust app list, root and Tasker, upstream URLs)
+  through `docs/superpowers/plans/2026-12-22-frostmost-legacy.md`, not ad hoc. Replacing the
+  `AndroidLibXrayLite` submodule with a FrostMost-owned core integration is a separate decision.
 
 ## Project boundaries
 
-- The Android project is under `V2rayNG/` and uses Kotlin, Gradle Kotlin DSL, Compose, Material 3,
+- The Android project is under `FrostMost/` and uses Kotlin, Gradle Kotlin DSL, Compose, Material 3,
   coroutines, and AndroidX lifecycle. Read dependency versions from
-  `V2rayNG/gradle/libs.versions.toml`, SDK levels from `V2rayNG/app/build.gradle.kts`, and CI tools
+  `FrostMost/gradle/libs.versions.toml`, SDK levels from `FrostMost/app/build.gradle.kts`, and CI tools
   from `.github/workflows/build.yml`; never copy those numbers into a guide.
 - `AngApplication` initializes MMKV, app locales, WorkManager, defaults, and theme state. Persist
   application data through `MmkvManager` or `SettingsManager`; do not create `SharedPreferences`
@@ -100,9 +96,10 @@ incompatible actions; every other root rule remains active.
 - `core/` owns native configuration and lifecycle, `handler/` data and application operations,
   `service/` Android services, and `ui/` Compose activities, components, and ViewModels. Put new
   code in its owner unless a scoped guide names a narrower owner.
-- Shared lifecycle and configuration code must retain VPN, proxy-only, and root-mode branches.
-  Change one mode only when task scope names it; gate the change and preserve the other modes.
-- `AndroidLibXrayLite` is native-core source. `V2rayNG/app/libs/libv2ray.aar` and the HEV libraries
+- Shared lifecycle and configuration code must retain VPN, proxy-only, and root-mode branches
+  until stage 3 of the Legacy plan removes root mode. Change one mode only when task scope names
+  it; gate the change and preserve the other modes.
+- `AndroidLibXrayLite` is native-core source. `FrostMost/app/libs/libv2ray.aar` and the HEV libraries
   are generated inputs; do not modify or commit them unless task scope upgrades a native dependency.
   Such a PR must identify the source revision and verify every app-declared ABI.
 
@@ -111,9 +108,9 @@ incompatible actions; every other root rule remains active.
 Before building a clean checkout, initialize submodules recursively and reproduce the HEV and AAR
 steps in `.github/workflows/build.yml`. The AAR revision must match the `AndroidLibXrayLite` gitlink
 from `git ls-tree HEAD AndroidLibXrayLite`. Take build-tool versions from that workflow and
-`V2rayNG/gradle/libs.versions.toml`.
+`FrostMost/gradle/libs.versions.toml`.
 
-Run Gradle from `V2rayNG/`, using `gradlew.bat` in Windows PowerShell or `./gradlew` on POSIX. Use
+Run Gradle from `FrostMost/`, using `gradlew.bat` in Windows PowerShell or `./gradlew` on POSIX. Use
 the Play Store debug variant unless task scope names another distribution.
 
 Apply every matching validation rule:
@@ -128,7 +125,7 @@ Apply every matching validation rule:
 - Android service lifecycle, framework callback, native interaction, permission, accessibility,
   focus, or state restoration: also run an emulator or physical-device check.
 
-Add or update JUnit tests under `V2rayNG/app/src/test/java/` for changed deterministic logic. Report
+Add or update JUnit tests under `FrostMost/app/src/test/java/` for changed deterministic logic. Report
 an unavailable required check under the exact label `Not run`, with its command or scenario and
 reason. A compile or assembled APK does not verify runtime behavior.
 
@@ -213,13 +210,10 @@ reconciled decision from D-SEC26 (session TTL/revoke).
 
 Commit types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `build`, `ci`, `perf`, `security`. Pull requests must identify affected nodes, explain the changes, list validation performed, and reference an issue if one exists.
 
-LOCAL INSTRUCTIONS - START
+# FrostMost notes
 
-# FrostMost fork notes (local, worktree-specific)
-
-Applies to this checkout only. Kept inside this block so an upstream synchronization never carries
-it. Nothing here overrides the rules above; it records how this worktree is set up and what the fork
-has already changed.
+Nothing here overrides the rules above. These notes record how the development worktree is set up
+and what FrostMost has already changed. The build section describes the development machine.
 
 ## Build in this worktree
 
@@ -227,13 +221,16 @@ has already changed.
 lock, and `/tmp` does not survive between commands. Build with a Gradle home inside the worktree:
 
 ```sh
-cd V2rayNG
+cd FrostMost
 JAVA_HOME=<JDK 21> ANDROID_HOME=<Android SDK> \
 GRADLE_USER_HOME=/home/frostmonster/Projects/Personal/v2rayNG/.tmp/gradle-home \
 ./gradlew :app:testPlaystoreDebugUnitTest --offline
 ```
 
-The former `fork-toolchain` directory no longer exists. `V2rayNG/local.properties` is untracked and its
+`java` is not on `PATH`. JDK 21 is `/home/frostmonster/claude-general-sessions/.dsh-tmp/jdk21`; the
+`build-env.sh` next to it still names `/usr/lib/jvm/java-17-openjdk`, which does not exist here.
+
+The former `fork-toolchain` directory no longer exists. `FrostMost/local.properties` is untracked and its
 `sdk.dir` overrides `ANDROID_HOME`, so a stale path there fails the build.
 
 `.tmp/` holds that cache and the screenshots of device runs. It is not tracked; leave it out of
@@ -250,8 +247,8 @@ commits and delete it only when no device check needs it.
   checks. The standalone-client design and execution plan are proposals.
 
 Only Russian and English are supported locales (`localeFilters`). New or changed visible text needs
-`values/strings.xml` and `values-ru/strings.xml`; do not touch the other translation folders, so an
-upstream merge stays clean.
+`values/strings.xml` and `values-ru/strings.xml`. The other translation folders are inherited and not
+shipped; leave them alone, since removing them is a separate decision.
 
 ## The FrostMost design system (ui/compose/Frost*.kt)
 
@@ -322,7 +319,7 @@ them, and do not write a new clickable-plus-background combination by hand.
 Wireless adb devices can drop off between sessions; do not hardcode a serial — read `adb devices`
 each time. The app under test is `pro.depworks.frostmost`; the
 APK filename follows `versionName`. Find it in
-`V2rayNG/app/build/outputs/apk/playstore/debug/output-metadata.json`. `adb shell
+`FrostMost/app/build/outputs/apk/playstore/debug/output-metadata.json`. `adb shell
 pm clear` gives a true fresh install, and the stored index can be read without root through
 `adb shell "run-as pro.depworks.frostmost cat files/mmkv/MAIN" | strings`.
 
@@ -392,7 +389,8 @@ plus the old wordmark) inside the FrostMost package until they were replaced fro
 ## Open work
 
 - `PendingSwitchTest.canStartAgainAfterCommitAndAfterCancel` fails in the full suite with an exception
-  leaked from another test (`UncaughtExceptionsBeforeTest`).
+  leaked from another test (`UncaughtExceptionsBeforeTest`). The leak is a coroutine on
+  `Dispatchers.IO` that resumes onto `Dispatchers.Main` and hits the unmocked `Looper.myLooper`.
 - The changes of the 2026-12-15 design review were rendered on the JVM only. Their device checks are
   listed in section 12 of the design map.
 
@@ -402,5 +400,3 @@ The UI rework landed in `friendly-fork-ui` commits before this note. The previou
 (`2026-11-08-ui-polish-backlog.md`) is closed by the rebuild (`2026-11-08-frostmost-rebuild-plan.md`).
 Treat a spec under `docs/superpowers/specs/` whose header says "целевая" as a proposal, not as
 implemented behavior.
-
-LOCAL INSTRUCTIONS - END

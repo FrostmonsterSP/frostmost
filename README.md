@@ -10,12 +10,14 @@ describes the proposed architecture.
 [Описание текущей сборки](docs/superpowers/specs/2026-12-08-current-build.md) фиксирует
 уже реализованное поведение.
 
-**FrostMost is an Android client based on [v2rayNG](https://github.com/2dust/v2rayNG).**
-The current development build changes the interface, default routing, subscription defaults and
+**FrostMost is an Android client that began as a fork of [v2rayNG](https://github.com/2dust/v2rayNG).**
+It is developed independently and does not follow upstream; inherited code stays only where
+FrostMost still needs it. The current development build changes the interface, default routing, subscription defaults and
 per-app VPN bypass. A standalone client with direct library integration is still a design proposal.
 
-**FrostMost — Android-клиент на основе [v2rayNG](https://github.com/2dust/v2rayNG).**
-Текущая сборка для разработки меняет интерфейс, правило маршрутизации по умолчанию, настройки
+**FrostMost — Android-клиент, начатый как форк [v2rayNG](https://github.com/2dust/v2rayNG).**
+Он развивается самостоятельно и не следует за апстримом; унаследованный код остаётся только там,
+где он ещё нужен FrostMost. Текущая сборка для разработки меняет интерфейс, правило маршрутизации по умолчанию, настройки
 подписок и обход VPN для приложений. Самостоятельный клиент с прямым подключением библиотек пока
 описан в проектной спецификации.
 
@@ -45,7 +47,7 @@ per-app VPN bypass. A standalone client with direct library integration is still
 - **Build version.** The latest release is `1.0.1`. Builds of `develop` are unstable: they use
   `1.0.2rc1+<short commit SHA>` as `versionName` and are published as CI artifacts, not as releases.
 
-### Shared with upstream / Общее с апстримом
+### Inherited from v2rayNG / Унаследовано от v2rayNG
 
 - **Core.** The current build still packages the Xray and HEV native libraries used by the project.
 - **Storage.** The current build continues to use the existing MMKV data store and server formats.
@@ -169,9 +171,9 @@ build.
 - Актуальные официальные [список доменов](https://github.com/Loyalsoldier/v2ray-rules-dat) и [список IP](https://github.com/Loyalsoldier/geoip) можно импортировать вручную
 - В ту же папку можно положить сторонний dat-файл, например [h2y](https://guide.v2fly.org/routing/sitedata.html#%E5%A4%96%E7%BD%AE%E7%9A%84%E5%9F%9F%E5%90%8D%E6%96%87%E4%BB%B6)
 
-Upstream documentation lives in the [upstream wiki](https://github.com/2dust/v2rayNG/wiki).
+The [v2rayNG wiki](https://github.com/2dust/v2rayNG/wiki) describes v2rayNG; FrostMost differs from it.
 
-Документация апстрима — в [вики апстрима](https://github.com/2dust/v2rayNG/wiki).
+[Вики v2rayNG](https://github.com/2dust/v2rayNG/wiki) описывает v2rayNG; FrostMost от него отличается.
 
 ---
 
@@ -203,19 +205,18 @@ Upstream documentation lives in the [upstream wiki](https://github.com/2dust/v2r
 
 ## Community / Сообщество
 
-FrostMost follows upstream, so protocol and core discussion belongs upstream.
+FrostMost is developed independently of v2rayNG. Report FrostMost issues in this repository;
+v2rayNG's own channels discuss v2rayNG, not FrostMost.
 
-FrostMost следует за апстримом, поэтому обсуждение протоколов и ядра — на стороне апстрима.
-
-- Telegram Group: [https://t.me/v2rayN](https://t.me/v2rayN)
-- Telegram Channel: [https://t.me/github_2dust](https://t.me/github_2dust)
+FrostMost развивается независимо от v2rayNG. О проблемах FrostMost сообщайте в этом репозитории;
+каналы v2rayNG обсуждают v2rayNG, а не FrostMost.
 
 ---
 
 ## License / Лицензия
 
-FrostMost is a fork of v2rayNG and keeps its license (GPL-3.0, see [LICENSE](LICENSE)). Copyright in
+FrostMost began as a fork of v2rayNG and keeps its license (GPL-3.0, see [LICENSE](LICENSE)). Copyright in
 the upstream code remains with the v2rayNG project and its contributors.
 
-FrostMost — форк v2rayNG и сохраняет его лицензию (GPL-3.0, см. [LICENSE](LICENSE)). Авторские права
+FrostMost начат как форк v2rayNG и сохраняет его лицензию (GPL-3.0, см. [LICENSE](LICENSE)). Авторские права
 на апстримный код остаются у проекта v2rayNG и его участников.

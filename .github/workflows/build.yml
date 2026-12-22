@@ -18,9 +18,9 @@ on:
           - candidate
   push:
     branches:
-      # The fork's own code. `upstream-mirror` holds an untouched copy of the upstream repository and is
-      # only ever merged *into* these branches; building it would produce an upstream-branded clone
-      # under this repository's name.
+      # FrostMost's own code. `upstream-mirror` is a frozen copy of v2rayNG kept only as a porting
+      # reference: it is not merged into these branches, and building it would produce an
+      # upstream-branded clone under this repository's name.
       - master
       # Unstable builds: signed APKs in the run's artifacts, no GitHub release.
       - develop
