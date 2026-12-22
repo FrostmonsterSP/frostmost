@@ -331,7 +331,10 @@ class HomeModelsTest {
     }
 
     @Test fun moreKeepsEverythingExceptPromotion() {
-        assertEquals(MainDestination.entries.toSet() - MainDestination.Promotion, HOME_MORE_ITEMS.toSet())
+        assertEquals(
+            MainDestination.entries.toSet() - MainDestination.Promotion,
+            menuModalGroups().flatMap { it.items }.mapNotNull { it.destination }.toSet(),
+        )
     }
 
     // ---------- Accent page: the whole screen while the VPN is on ----------
