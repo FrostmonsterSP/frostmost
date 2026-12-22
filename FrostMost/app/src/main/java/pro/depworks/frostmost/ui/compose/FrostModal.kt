@@ -101,10 +101,10 @@ class FrostModalScope internal constructor(
     private var focusOwner: String? = null
 
     /** Attaches the initial focus to the first item composed, and keeps it on that item afterwards. */
-    internal fun initialFocusModifier(key: String): Modifier {
-        if (initialFocus == null) return Modifier
+    internal fun Modifier.initialFocus(key: String): Modifier {
+        if (initialFocus == null) return this
         if (focusOwner == null) focusOwner = key
-        return if (focusOwner == key) Modifier.focusRequester(initialFocus) else Modifier
+        return if (focusOwner == key) focusRequester(initialFocus) else this
     }
 }
 
@@ -137,10 +137,10 @@ fun FrostModalScope.FrostModalGroup(
 fun FrostModalScope.FrostModalItem(
     label: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     iconRes: Int? = null,
     danger: Boolean = false,
     enabled: Boolean = true,
-    modifier: Modifier = Modifier,
 ) {
     val inner = frostInnerColors()
     val colors = if (danger) inner.copy(content = MaterialTheme.colorScheme.error) else inner
@@ -148,7 +148,7 @@ fun FrostModalScope.FrostModalItem(
         colors = colors,
         modifier = modifier
             .fillMaxWidth()
-            .then(initialFocusModifier(label))
+            .initialFocus(label)
             .semantics(mergeDescendants = true) {},
         shape = FrostRadius.tile,
         onClick = onClick,
