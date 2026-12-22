@@ -252,14 +252,27 @@ object HttpUtil {
         if (httpPort != 0) {
             builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(LOOPBACK, httpPort)))
             if (!proxyUsername.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
+                val credentials = Credentials.basic(proxyUsername, proxyPassword)
                 builder.proxyAuthenticator { _, response ->
-                    if (response.request.header("Proxy-Authorization") != null) {
+                    val request = response.request
+                    // The proxy is party to a CONNECT (OkHttp also calls this with a synthetic 407
+                    // before it opens the tunnel) and to a plain HTTP request. A 407 on an HTTPS
+                    // request comes from the origin through the tunnel: the proxy never sees it.
+                    val proxyIsParty = request.method == "CONNECT" || !request.isHttps
+                    if (!proxyIsParty || request.header("Proxy-Authorization") != null) {
                         null
                     } else {
-                        response.request.newBuilder()
-                            .header("Proxy-Authorization", Credentials.basic(proxyUsername, proxyPassword))
-                            .build()
+                        request.newBuilder().header("Proxy-Authorization", credentials).build()
                     }
+                }
+                // A plain HTTP request that the proxy authorized can be redirected to HTTPS, and
+                // OkHttp repeats its headers. Network interceptors run for the tunnelled request
+                // only (not for CONNECT), so the origin behind the tunnel never gets the password.
+                builder.addNetworkInterceptor { chain ->
+                    val request = chain.request()
+                    chain.proceed(
+                        if (request.isHttps) request.newBuilder().removeHeader("Proxy-Authorization").build() else request
+                    )
                 }
             }
         }

@@ -124,6 +124,18 @@ class HttpUtilSecretsTest : MmkvStorageTestCase() {
     }
 
     @Test
+    fun redirectWrittenInAnotherCaseStaysInTheOrigin() {
+        lateinit var origin: FakeServer
+        origin = server { request ->
+            if (request.path == "/sub") redirect("HTTP://127.0.0.1:${origin.port}/final") else ok("body")
+        }
+
+        assertEquals("body", HttpUtil.getUrlContentWithUserAgent(subscription(origin.url("/sub"))))
+
+        assertEquals(List(2) { MARKER }, origin.requests.map { it.header(SECRET_HEADER) })
+    }
+
+    @Test
     fun failureCarriesNoMarker() {
         val origin = server { status(500) }
 
