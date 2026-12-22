@@ -660,3 +660,32 @@ private fun ConfirmAction(label: String, danger: Boolean, onClick: () -> Unit, m
         Text(label, style = MaterialTheme.typography.labelLarge, color = error, maxLines = 1)
     }
 }
+
+/**
+ * A plain list of commands from one enum, one group without a title: the ⋯ menus of the secondary
+ * screens. Choosing closes the window first, then acts, as an action may leave the screen.
+ */
+@Composable
+fun <T> FrostActionModal(
+    title: String,
+    actions: List<T>,
+    labelRes: (T) -> Int,
+    onSelected: (T) -> Unit,
+    onDismiss: () -> Unit,
+    danger: (T) -> Boolean = { false },
+) {
+    FrostModal(title = title, onDismiss = onDismiss) {
+        FrostModalGroup(title = null) {
+            actions.forEach { action ->
+                FrostModalItem(
+                    label = stringResource(labelRes(action)),
+                    danger = danger(action),
+                    onClick = {
+                        onDismiss()
+                        onSelected(action)
+                    },
+                )
+            }
+        }
+    }
+}

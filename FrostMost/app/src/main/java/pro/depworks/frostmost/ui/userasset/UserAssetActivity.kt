@@ -19,11 +19,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,7 +41,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -57,12 +54,11 @@ import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.ui.base.HelperBaseComponentActivity
-import pro.depworks.frostmost.ui.compose.AppDropdownMenuItems
 import pro.depworks.frostmost.ui.compose.AppTopBar
-import pro.depworks.frostmost.ui.compose.DeleteConfirmDialog
+import pro.depworks.frostmost.ui.compose.FrostActionModal
 import pro.depworks.frostmost.ui.compose.FrostCardGroup
+import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
 import pro.depworks.frostmost.ui.compose.FrostEmptyNote
-import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostSectionTitle
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.SettingsListItem
@@ -288,23 +284,20 @@ internal fun UserAssetScreen(
                         IconButton(onClick = { showAddMenu = true }) {
                             Icon(painterResource(R.drawable.ic_add_24dp), contentDescription = stringResource(R.string.acc_add_asset))
                         }
-                        DropdownMenu(
-                            expanded = showAddMenu,
-                            onDismissRequest = { showAddMenu = false },
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            shape = FrostRadius.card,
-                            tonalElevation = 0.dp,
-                            offset = DpOffset(x = 0.dp, y = 0.dp),
-                            modifier = Modifier.wrapContentWidth(Alignment.End)
-                        ) {
-                            AppDropdownMenuItems(AddAssetMenuAction.entries, { it.labelRes }) { action ->
-                                showAddMenu = false
-                                when (action) {
-                                    AddAssetMenuAction.File -> onAddFileClick()
-                                    AddAssetMenuAction.Url -> onAddUrlClick()
-                                    AddAssetMenuAction.QRCode -> onAddQrcodeClick()
-                                }
-                            }
+                        if (showAddMenu) {
+                            FrostActionModal(
+                                title = stringResource(R.string.acc_add_asset),
+                                actions = AddAssetMenuAction.entries,
+                                labelRes = { it.labelRes },
+                                onDismiss = { showAddMenu = false },
+                                onSelected = { action ->
+                                    when (action) {
+                                        AddAssetMenuAction.File -> onAddFileClick()
+                                        AddAssetMenuAction.Url -> onAddUrlClick()
+                                        AddAssetMenuAction.QRCode -> onAddQrcodeClick()
+                                    }
+                                },
+                            )
                         }
                     }
                     IconButton(onClick = onDownloadClick) {
@@ -364,7 +357,7 @@ internal fun UserAssetScreen(
     }
 
     deleteTarget?.let { asset ->
-        DeleteConfirmDialog(
+        FrostDeleteConfirmModal(
             message = stringResource(R.string.confirm_delete_asset_file),
             itemName = asset.name,
             onConfirm = {

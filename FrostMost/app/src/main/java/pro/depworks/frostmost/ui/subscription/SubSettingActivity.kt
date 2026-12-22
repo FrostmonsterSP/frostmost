@@ -6,7 +6,6 @@ import androidx.activity.viewModels
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,11 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,17 +46,19 @@ import pro.depworks.frostmost.handler.MmkvManager.rememberMmkvBool
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
-import pro.depworks.frostmost.ui.compose.DeleteConfirmDialog
+import pro.depworks.frostmost.ui.compose.FrostActionModal
+import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
 import pro.depworks.frostmost.ui.compose.FrostEmptyNote
-import pro.depworks.frostmost.ui.compose.FrostRadius
+import pro.depworks.frostmost.ui.compose.FrostModal
+import pro.depworks.frostmost.ui.compose.FrostModalGroup
+import pro.depworks.frostmost.ui.compose.FrostModalItem
+import pro.depworks.frostmost.ui.compose.FrostPrimaryButton
+import pro.depworks.frostmost.ui.compose.FrostQrModal
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostSwitch
 import pro.depworks.frostmost.ui.compose.FrostTextButton
-import pro.depworks.frostmost.ui.compose.QRCodeDialog
 import pro.depworks.frostmost.ui.compose.ReorderableListItem
-import pro.depworks.frostmost.ui.compose.SelectListDialog
 import pro.depworks.frostmost.ui.compose.SettingsSwitchItem
-import pro.depworks.frostmost.ui.compose.frostCardColors
 import pro.depworks.frostmost.ui.compose.frostListBottomPadding
 import pro.depworks.frostmost.ui.compose.frostPageColors
 import pro.depworks.frostmost.ui.compose.verticalScrollbar
@@ -213,30 +209,30 @@ fun SubSettingScreen(
 
     if (shareTarget != null) {
         val (_, url) = shareTarget!!
-        SelectListDialog(
-            options = SubscriptionShareAction.entries,
-            optionText = { stringResource(it.labelRes) },
+        FrostActionModal(
+            title = stringResource(R.string.acc_share_subscription),
+            actions = SubscriptionShareAction.entries,
+            labelRes = { it.labelRes },
             onSelected = { action ->
-                shareTarget = null
                 when (action) {
                     SubscriptionShareAction.QRCode -> onShareQRCode(url)
                     SubscriptionShareAction.Clipboard -> onShareClipboard(url)
                 }
             },
-            onDismiss = { shareTarget = null }
+            onDismiss = { shareTarget = null },
         )
     }
 
     // QR Code Dialog
     if (qrCodeBitmap != null) {
-        QRCodeDialog(
+        FrostQrModal(
             bitmap = qrCodeBitmap,
             onDismiss = viewModel::dismissQRCode
         )
     }
 
     removeTarget?.let { target ->
-        DeleteConfirmDialog(
+        FrostDeleteConfirmModal(
             message = stringResource(R.string.confirm_delete_subscription_group),
             itemName = target.name,
             onConfirm = {
@@ -256,85 +252,71 @@ fun SubSettingScreen(
         var trafficNotificationEnabled by rememberMmkvBool(AppConfig.PREF_SUBSCRIPTION_TRAFFIC_NOTIFICATION, false)
         var expiryNotificationEnabled by rememberMmkvBool(AppConfig.PREF_SUBSCRIPTION_EXPIRY_NOTIFICATION, false)
 
-        val card = frostCardColors()
-        AlertDialog(
-            onDismissRequest = { showUpdateDialog = false },
-            title = {
-                Text(
-                    text = stringResource(R.string.title_sub_update),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = card.content,
+        FrostModal(title = stringResource(R.string.title_sub_update), onDismiss = { showUpdateDialog = false }) {
+            // The window scrolls by itself: six rows with explanations are taller than a phone.
+            Column {
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_sub_update),
+                    checked = updateSubscription,
+                    onCheckedChange = { updateSubscription = it },
+                    horizontalInset = 0.dp
                 )
-            },
-            text = {
-                // Six rows with explanations are taller than a phone: the rows scroll, the actions stay.
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    SettingsSwitchItem(
-                        title = stringResource(R.string.title_sub_update),
-                        checked = updateSubscription,
-                        onCheckedChange = { updateSubscription = it },
-                        horizontalInset = 0.dp
-                    )
-                    SettingsSwitchItem(
-                        title = stringResource(R.string.title_pref_auto_test_after_update_subscription),
-                        summary = stringResource(R.string.summary_pref_auto_test_after_update_subscription),
-                        checked = autoTestAfterUpdateSubscription,
-                        onCheckedChange = { autoTestAfterUpdateSubscription = it },
-                        horizontalInset = 0.dp
-                    )
-                    SettingsSwitchItem(
-                        title = stringResource(R.string.title_pref_auto_remove_invalid_after_test),
-                        summary = stringResource(R.string.summary_pref_auto_remove_invalid_after_test),
-                        checked = autoRemoveInvalidAfterTest,
-                        enabled = autoTestAfterUpdateSubscription,
-                        onCheckedChange = { autoRemoveInvalidAfterTest = it },
-                        horizontalInset = 0.dp
-                    )
-                    SettingsSwitchItem(
-                        title = stringResource(R.string.title_pref_auto_sort_after_test),
-                        summary = stringResource(R.string.summary_pref_auto_sort_after_test),
-                        checked = autoSortAfterTest,
-                        enabled = autoTestAfterUpdateSubscription,
-                        onCheckedChange = { autoSortAfterTest = it },
-                        horizontalInset = 0.dp
-                    )
-                    SettingsSwitchItem(
-                        title = stringResource(R.string.title_pref_subscription_traffic_notification),
-                        summary = stringResource(R.string.summary_pref_subscription_traffic_notification),
-                        checked = trafficNotificationEnabled,
-                        onCheckedChange = { trafficNotificationEnabled = it },
-                        horizontalInset = 0.dp
-                    )
-                    SettingsSwitchItem(
-                        title = stringResource(R.string.title_pref_subscription_expiry_notification),
-                        summary = stringResource(R.string.summary_pref_subscription_expiry_notification),
-                        checked = expiryNotificationEnabled,
-                        onCheckedChange = { expiryNotificationEnabled = it },
-                        horizontalInset = 0.dp
-                    )
-                }
-            },
-            confirmButton = {
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_auto_test_after_update_subscription),
+                    summary = stringResource(R.string.summary_pref_auto_test_after_update_subscription),
+                    checked = autoTestAfterUpdateSubscription,
+                    onCheckedChange = { autoTestAfterUpdateSubscription = it },
+                    horizontalInset = 0.dp
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_auto_remove_invalid_after_test),
+                    summary = stringResource(R.string.summary_pref_auto_remove_invalid_after_test),
+                    checked = autoRemoveInvalidAfterTest,
+                    enabled = autoTestAfterUpdateSubscription,
+                    onCheckedChange = { autoRemoveInvalidAfterTest = it },
+                    horizontalInset = 0.dp
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_auto_sort_after_test),
+                    summary = stringResource(R.string.summary_pref_auto_sort_after_test),
+                    checked = autoSortAfterTest,
+                    enabled = autoTestAfterUpdateSubscription,
+                    onCheckedChange = { autoSortAfterTest = it },
+                    horizontalInset = 0.dp
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_subscription_traffic_notification),
+                    summary = stringResource(R.string.summary_pref_subscription_traffic_notification),
+                    checked = trafficNotificationEnabled,
+                    onCheckedChange = { trafficNotificationEnabled = it },
+                    horizontalInset = 0.dp
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_subscription_expiry_notification),
+                    summary = stringResource(R.string.summary_pref_subscription_expiry_notification),
+                    checked = expiryNotificationEnabled,
+                    onCheckedChange = { expiryNotificationEnabled = it },
+                    horizontalInset = 0.dp
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 FrostTextButton(
+                    label = stringResource(R.string.action_cancel),
+                    onClick = { showUpdateDialog = false },
+                )
+                FrostPrimaryButton(
                     label = stringResource(R.string.action_ok),
                     onClick = {
                         showUpdateDialog = false
                         onSubUpdate()
-                    }
+                    },
                 )
-            },
-            dismissButton = {
-                FrostTextButton(
-                    label = stringResource(R.string.action_cancel),
-                    onClick = { showUpdateDialog = false }
-                )
-            },
-            containerColor = card.container,
-            textContentColor = card.content,
-            titleContentColor = card.content,
-            shape = FrostRadius.card,
-            tonalElevation = 0.dp,
-        )
+            }
+        }
     }
 }
 
@@ -400,34 +382,19 @@ private fun SubscriptionRow(
                 )
             }
         }
-        Box {
-            IconButton(onClick = { menuOpen = true }) {
-                Icon(painterResource(R.drawable.ic_more_vert_24dp), contentDescription = actionsLabel)
-            }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_edit)) },
-                    onClick = {
-                        menuOpen = false
-                        onEdit()
-                    },
-                )
-                if (url.isNotEmpty()) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.acc_share_subscription)) },
-                        onClick = {
-                            menuOpen = false
-                            onShare()
-                        },
-                    )
+        IconButton(onClick = { menuOpen = true }) {
+            Icon(painterResource(R.drawable.ic_more_vert_24dp), contentDescription = actionsLabel)
+        }
+        if (menuOpen) {
+            val close = { menuOpen = false }
+            FrostModal(title = remarks, onDismiss = close) {
+                FrostModalGroup(title = null) {
+                    FrostModalItem(stringResource(R.string.action_edit), onClick = { close(); onEdit() })
+                    if (url.isNotEmpty()) {
+                        FrostModalItem(stringResource(R.string.acc_share_subscription), onClick = { close(); onShare() })
+                    }
+                    FrostModalItem(stringResource(R.string.action_delete), danger = true, onClick = { close(); onRemove() })
                 }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) },
-                    onClick = {
-                        menuOpen = false
-                        onRemove()
-                    },
-                )
             }
         }
         FrostSwitch(

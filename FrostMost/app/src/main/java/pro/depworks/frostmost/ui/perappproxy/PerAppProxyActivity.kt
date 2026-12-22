@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,11 +55,11 @@ import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.AppInfo
 import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.ui.base.BaseComponentActivity
-import pro.depworks.frostmost.ui.compose.AppDropdownMenuItems
 import pro.depworks.frostmost.ui.compose.AppTopBar
-import pro.depworks.frostmost.ui.compose.ConfirmDialog
 import pro.depworks.frostmost.ui.compose.FormTextField
+import pro.depworks.frostmost.ui.compose.FrostActionModal
 import pro.depworks.frostmost.ui.compose.FrostCardGroup
+import pro.depworks.frostmost.ui.compose.FrostConfirmModal
 import pro.depworks.frostmost.ui.compose.FrostEmptyNote
 import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostTextButton
@@ -205,21 +204,22 @@ fun PerAppProxyScreen(
                                 contentDescription = stringResource(R.string.acc_more)
                             )
                         }
-                        DropdownMenu(
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false },
-                            containerColor = MaterialTheme.colorScheme.surface
-                        ) {
-                            AppDropdownMenuItems(PerAppMenuAction.entries, { it.labelRes }) { action ->
-                                showMenu = false
-                                when (action) {
-                                    PerAppMenuAction.SelectAll -> onSelectAll()
-                                    PerAppMenuAction.InvertSelection -> onInvertSelection()
-                                    PerAppMenuAction.SelectProxyApps -> onSelectProxyAuto()
-                                    PerAppMenuAction.ImportSelection -> onImportProxyApp()
-                                    PerAppMenuAction.ExportSelection -> onExportProxyApp()
-                                }
-                            }
+                        if (showMenu) {
+                            FrostActionModal(
+                                title = stringResource(R.string.per_app_proxy_settings),
+                                actions = PerAppMenuAction.entries,
+                                labelRes = { it.labelRes },
+                                onDismiss = { showMenu = false },
+                                onSelected = { action ->
+                                    when (action) {
+                                        PerAppMenuAction.SelectAll -> onSelectAll()
+                                        PerAppMenuAction.InvertSelection -> onInvertSelection()
+                                        PerAppMenuAction.SelectProxyApps -> onSelectProxyAuto()
+                                        PerAppMenuAction.ImportSelection -> onImportProxyApp()
+                                        PerAppMenuAction.ExportSelection -> onExportProxyApp()
+                                    }
+                                },
+                            )
                         }
                     }
                 }
@@ -314,9 +314,9 @@ fun PerAppProxyScreen(
     }
 
     if (showInfoDialog) {
-        ConfirmDialog(
+        FrostConfirmModal(
             message = stringResource(R.string.summary_pref_per_app_proxy),
-            dismissText = null,
+            dismissLabel = null,
             onConfirm = {},
             onDismiss = { showInfoDialog = false },
         )

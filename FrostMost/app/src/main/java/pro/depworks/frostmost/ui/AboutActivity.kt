@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -34,13 +33,11 @@ import pro.depworks.frostmost.core.CoreNativeManager
 import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostCardGroup
-import pro.depworks.frostmost.ui.compose.FrostRadius
+import pro.depworks.frostmost.ui.compose.FrostModal
 import pro.depworks.frostmost.ui.compose.FrostSpacing
-import pro.depworks.frostmost.ui.compose.FrostTextButton
 import pro.depworks.frostmost.ui.compose.NavigationBarsSpacer
 import pro.depworks.frostmost.ui.compose.SettingsMenuItem
 import pro.depworks.frostmost.ui.compose.VersionInfoBlock
-import pro.depworks.frostmost.ui.compose.frostCardColors
 import pro.depworks.frostmost.ui.compose.frostPageColors
 import pro.depworks.frostmost.util.Utils
 
@@ -150,39 +147,17 @@ fun AboutScreen(
     }
 
     if (showOssDialog) {
-        val card = frostCardColors()
-        AlertDialog(
-            onDismissRequest = { showOssDialog = false },
-            title = {
-                Text(
-                    text = stringResource(R.string.title_oss_license),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = card.content,
-                )
-            },
-            text = {
-                AndroidView(
-                    factory = { ctx ->
-                        WebView(ctx).apply {
-                            loadUrl("file:///android_asset/open_source_licenses.html")
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 300.dp)
-                )
-            },
-            confirmButton = {
-                FrostTextButton(
-                    label = stringResource(R.string.action_ok),
-                    onClick = { showOssDialog = false }
-                )
-            },
-            containerColor = card.container,
-            textContentColor = card.content,
-            titleContentColor = card.content,
-            shape = FrostRadius.card,
-            tonalElevation = 0.dp,
-        )
+        FrostModal(title = stringResource(R.string.title_oss_license), onDismiss = { showOssDialog = false }) {
+            AndroidView(
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        loadUrl("file:///android_asset/open_source_licenses.html")
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 300.dp)
+            )
+        }
     }
 }

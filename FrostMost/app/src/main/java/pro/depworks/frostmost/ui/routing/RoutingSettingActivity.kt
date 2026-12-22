@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,11 +49,10 @@ import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.ui.base.HelperBaseComponentActivity
-import pro.depworks.frostmost.ui.compose.AppDropdownMenuItems
 import pro.depworks.frostmost.ui.compose.AppTopBar
+import pro.depworks.frostmost.ui.compose.FrostActionModal
 import pro.depworks.frostmost.ui.compose.FrostCardGroup
 import pro.depworks.frostmost.ui.compose.FrostEmptyNote
-import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostSectionTitle
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostSwitch
@@ -62,7 +60,6 @@ import pro.depworks.frostmost.ui.compose.LocalDarkTheme
 import pro.depworks.frostmost.ui.compose.ReorderableListItem
 import pro.depworks.frostmost.ui.compose.frostListBottomPadding
 import pro.depworks.frostmost.ui.compose.frostPageColors
-import pro.depworks.frostmost.ui.compose.SelectListDialog
 import pro.depworks.frostmost.ui.compose.SettingsListItem
 import pro.depworks.frostmost.ui.compose.colorConfigTypeDark
 import pro.depworks.frostmost.ui.compose.colorConfigTypeLight
@@ -243,22 +240,21 @@ fun RoutingSettingScreen(
                                 contentDescription = stringResource(R.string.acc_more)
                             )
                         }
-                        DropdownMenu(
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false },
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            shape = FrostRadius.card,
-                            tonalElevation = 0.dp,
-                        ) {
-                            AppDropdownMenuItems(RoutingMenuAction.entries, { it.labelRes }) { action ->
-                                showMenu = false
-                                when (action) {
-                                    RoutingMenuAction.ImportPredefined -> showPresetDialog = true
-                                    RoutingMenuAction.ImportClipboard -> onImportClipboard()
-                                    RoutingMenuAction.ImportQRCode -> onImportQRcode()
-                                    RoutingMenuAction.ExportClipboard -> onExportClipboard()
-                                }
-                            }
+                        if (showMenu) {
+                            FrostActionModal(
+                                title = stringResource(R.string.routing_settings_title),
+                                actions = RoutingMenuAction.entries,
+                                labelRes = { it.labelRes },
+                                onDismiss = { showMenu = false },
+                                onSelected = { action ->
+                                    when (action) {
+                                        RoutingMenuAction.ImportPredefined -> showPresetDialog = true
+                                        RoutingMenuAction.ImportClipboard -> onImportClipboard()
+                                        RoutingMenuAction.ImportQRCode -> onImportQRcode()
+                                        RoutingMenuAction.ExportClipboard -> onExportClipboard()
+                                    }
+                                },
+                            )
                         }
                     }
                 }
@@ -326,15 +322,12 @@ fun RoutingSettingScreen(
     }
 
     if (showPresetDialog) {
-        SelectListDialog(
+        FrostActionModal(
             title = stringResource(R.string.routing_settings_import_predefined_rulesets),
-            options = RoutingPreset.entries,
-            optionText = { stringResource(it.labelRes) },
-            onSelected = { preset ->
-                showPresetDialog = false
-                onImportPredefined(preset.type)
-            },
-            onDismiss = { showPresetDialog = false }
+            actions = RoutingPreset.entries,
+            labelRes = { it.labelRes },
+            onSelected = { preset -> onImportPredefined(preset.type) },
+            onDismiss = { showPresetDialog = false },
         )
     }
 }

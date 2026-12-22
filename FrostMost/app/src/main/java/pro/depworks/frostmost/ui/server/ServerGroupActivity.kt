@@ -37,9 +37,9 @@ import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
-import pro.depworks.frostmost.ui.compose.DeleteConfirmDialog
 import pro.depworks.frostmost.ui.compose.FormDropdownField
 import pro.depworks.frostmost.ui.compose.FormTextField
+import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
 import pro.depworks.frostmost.ui.compose.FrostFormSection
 import pro.depworks.frostmost.ui.compose.FrostSaveBar
 import pro.depworks.frostmost.ui.compose.FrostSpacing
@@ -334,7 +334,7 @@ fun ServerGroupScreen(
     }
 
     if (showDeleteConfirm) {
-        DeleteConfirmDialog(
+        FrostDeleteConfirmModal(
             message = stringResource(R.string.confirm_delete_policy_group),
             itemName = initialRemarks,
             onConfirm = onDelete,

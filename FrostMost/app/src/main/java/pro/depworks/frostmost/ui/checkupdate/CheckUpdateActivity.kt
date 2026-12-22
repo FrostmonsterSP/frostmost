@@ -10,24 +10,24 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -38,17 +38,16 @@ import pro.depworks.frostmost.R
 import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostCardGroup
-import pro.depworks.frostmost.ui.compose.FrostRadius
+import pro.depworks.frostmost.ui.compose.FrostModal
+import pro.depworks.frostmost.ui.compose.FrostPrimaryButton
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostTextButton
 import pro.depworks.frostmost.ui.compose.NavigationBarsSpacer
 import pro.depworks.frostmost.ui.compose.SettingsMenuItem
 import pro.depworks.frostmost.ui.compose.SettingsSwitchItem
 import pro.depworks.frostmost.ui.compose.VersionInfoBlock
-import pro.depworks.frostmost.ui.compose.frostCardColors
 import pro.depworks.frostmost.ui.compose.frostPageColors
 import pro.depworks.frostmost.ui.compose.muted
-import pro.depworks.frostmost.ui.compose.verticalScrollbar
 import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
 import kotlinx.coroutines.launch
@@ -160,74 +159,61 @@ fun CheckUpdateScreen(
 
     if (showUpdateDialog && updateResult != null) {
         val result = updateResult!!
-        val card = frostCardColors()
+        val card = frostPageColors()
         val context = LocalContext.current
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissUpdateDialog() },
-            title = {
-                Text(
-                    text = stringResource(R.string.update_new_version_found, result.latestVersion ?: ""),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = card.content,
-                )
-            },
-            text = {
-                if (isDownloading) {
-                    Column(verticalArrangement = Arrangement.spacedBy(FrostSpacing.m)) {
-                        val percent = downloadProgress
-                        if (percent == null) {
-                            CircularProgressIndicator()
-                            Text(stringResource(R.string.update_downloading))
-                        } else {
-                            CircularProgressIndicator(progress = { percent / 100f })
-                            Text(stringResource(R.string.update_downloading_progress, percent))
-                        }
+        FrostModal(
+            title = stringResource(R.string.update_new_version_found, result.latestVersion ?: ""),
+            onDismiss = { viewModel.dismissUpdateDialog() },
+        ) {
+            if (isDownloading) {
+                Column(verticalArrangement = Arrangement.spacedBy(FrostSpacing.m)) {
+                    val percent = downloadProgress
+                    if (percent == null) {
+                        CircularProgressIndicator()
+                        Text(stringResource(R.string.update_downloading))
+                    } else {
+                        CircularProgressIndicator(progress = { percent / 100f })
+                        Text(stringResource(R.string.update_downloading_progress, percent))
                     }
-                } else {
-                    val scrollState = rememberScrollState()
-                    Text(
-                        text = if (result.canInstallOver) {
-                            result.releaseNotes.orEmpty()
-                        } else {
-                            stringResource(
-                                R.string.update_signed_by_other_key,
-                                stringResource(R.string.title_configuration_backup_restore),
-                            )
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = card.muted(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .verticalScroll(scrollState)
-                            .verticalScrollbar(scrollState)
-                    )
                 }
-            },
-            confirmButton = {
+            } else {
+                // The window scrolls by itself; long release notes need no scroller of their own.
+                Text(
+                    text = if (result.canInstallOver) {
+                        result.releaseNotes.orEmpty()
+                    } else {
+                        stringResource(
+                            R.string.update_signed_by_other_key,
+                            stringResource(R.string.title_configuration_backup_restore),
+                        )
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = card.muted(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FrostTextButton(
+                    label = stringResource(R.string.action_cancel),
+                    onClick = { viewModel.dismissUpdateDialog() },
+                )
                 val downloadUrl = result.downloadUrl
                 if (!result.canInstallOver && downloadUrl != null) {
-                    FrostTextButton(
+                    FrostPrimaryButton(
                         label = stringResource(R.string.update_download_apk),
                         onClick = { Utils.openUri(context, downloadUrl) },
                     )
                 } else if (!isDownloading) {
-                    FrostTextButton(
+                    FrostPrimaryButton(
                         label = stringResource(if (readyToInstall) R.string.update_install else R.string.update_now),
                         onClick = { viewModel.installUpdate() },
                     )
                 }
-            },
-            dismissButton = {
-                FrostTextButton(
-                    label = stringResource(R.string.action_cancel),
-                    onClick = { viewModel.dismissUpdateDialog() }
-                )
-            },
-            containerColor = card.container,
-            textContentColor = card.content,
-            titleContentColor = card.content,
-            shape = FrostRadius.card,
-            tonalElevation = 0.dp,
-        )
+            }
+        }
     }
 }

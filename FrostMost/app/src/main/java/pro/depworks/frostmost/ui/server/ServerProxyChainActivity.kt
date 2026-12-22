@@ -38,10 +38,10 @@ import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
-import pro.depworks.frostmost.ui.compose.DeleteConfirmDialog
 import pro.depworks.frostmost.ui.compose.FormDropdownField
 import pro.depworks.frostmost.ui.compose.FormTextField
 import pro.depworks.frostmost.ui.compose.FrostChip
+import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
 import pro.depworks.frostmost.ui.compose.FrostElevation
 import pro.depworks.frostmost.ui.compose.FrostFormSection
 import pro.depworks.frostmost.ui.compose.FrostRadius
@@ -359,7 +359,7 @@ fun ProxyChainScreen(
     }
 
     if (showProfileDeleteConfirm) {
-        DeleteConfirmDialog(
+        FrostDeleteConfirmModal(
             message = stringResource(R.string.confirm_delete_profile),
             itemName = initialRemarks,
             onConfirm = { showProfileDeleteConfirm = false; onDelete() },
@@ -367,7 +367,7 @@ fun ProxyChainScreen(
         )
     }
     memberToDeleteKey?.let { memberKey ->
-        DeleteConfirmDialog(
+        FrostDeleteConfirmModal(
             message = stringResource(R.string.confirm_delete_proxy_chain_member),
             itemName = members.getOrNull(memberKeys.indexOf(memberKey)).orEmpty(),
             onConfirm = {

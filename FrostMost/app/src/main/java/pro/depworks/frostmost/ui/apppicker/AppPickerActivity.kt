@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,16 +28,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.AppInfo
 import pro.depworks.frostmost.ui.base.BaseComponentActivity
-import pro.depworks.frostmost.ui.compose.AppDropdownMenuItems
 import pro.depworks.frostmost.ui.compose.AppListItem
 import pro.depworks.frostmost.ui.compose.AppTopBar
+import pro.depworks.frostmost.ui.compose.FrostActionModal
 import pro.depworks.frostmost.ui.compose.FrostEmptyNote
-import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.ItemDivider
 import pro.depworks.frostmost.ui.compose.frostListBottomPadding
@@ -171,20 +167,19 @@ fun AppPickerScreen(
                                 contentDescription = stringResource(R.string.acc_more)
                             )
                         }
-                        DropdownMenu(
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false },
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            shape = FrostRadius.card,
-                            tonalElevation = 0.dp,
-                        ) {
-                            AppDropdownMenuItems(AppPickerMenuAction.entries, { it.labelRes }) { action ->
-                                showMenu = false
-                                when (action) {
-                                    AppPickerMenuAction.SelectAll -> onSelectAll()
-                                    AppPickerMenuAction.InvertSelection -> onInvertSelection()
-                                }
-                            }
+                        if (showMenu) {
+                            FrostActionModal(
+                                title = title,
+                                actions = AppPickerMenuAction.entries,
+                                labelRes = { it.labelRes },
+                                onDismiss = { showMenu = false },
+                                onSelected = { action ->
+                                    when (action) {
+                                        AppPickerMenuAction.SelectAll -> onSelectAll()
+                                        AppPickerMenuAction.InvertSelection -> onInvertSelection()
+                                    }
+                                },
+                            )
                         }
                     }
                 }

@@ -36,13 +36,13 @@ import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.ui.base.HelperBaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
-import pro.depworks.frostmost.ui.compose.DeleteConfirmDialog
+import pro.depworks.frostmost.ui.compose.FrostActionModal
 import pro.depworks.frostmost.ui.compose.FrostCardGroup
+import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
+import pro.depworks.frostmost.ui.compose.FrostInputModal
 import pro.depworks.frostmost.ui.compose.FrostSpacing
-import pro.depworks.frostmost.ui.compose.InputDialog
 import pro.depworks.frostmost.ui.compose.InputField
 import pro.depworks.frostmost.ui.compose.NavigationBarsSpacer
-import pro.depworks.frostmost.ui.compose.SelectListDialog
 import pro.depworks.frostmost.ui.compose.SettingsMenuItem
 import pro.depworks.frostmost.ui.compose.frostPageColors
 import pro.depworks.frostmost.util.LogUtil
@@ -263,38 +263,32 @@ fun BackupScreen(
     }
 
     if (showBackupDialog) {
-        SelectListDialog(
+        FrostActionModal(
             title = stringResource(R.string.title_configuration_backup),
-            options = BackupLocation.entries,
-            optionText = { stringResource(it.labelRes) },
-            onSelected = { location ->
-                showBackupDialog = false
-                onBackupOptionSelected(location)
-            },
-            onDismiss = { showBackupDialog = false }
+            actions = BackupLocation.entries,
+            labelRes = { it.labelRes },
+            onSelected = { location -> onBackupOptionSelected(location) },
+            onDismiss = { showBackupDialog = false },
         )
     }
     if (showRestoreDialog) {
-        SelectListDialog(
+        FrostActionModal(
             title = stringResource(R.string.title_configuration_restore),
-            options = BackupLocation.entries,
-            optionText = { stringResource(it.labelRes) },
-            onSelected = { location ->
-                showRestoreDialog = false
-                onRestoreOptionSelected(location)
-            },
-            onDismiss = { showRestoreDialog = false }
+            actions = BackupLocation.entries,
+            labelRes = { it.labelRes },
+            onSelected = { location -> onRestoreOptionSelected(location) },
+            onDismiss = { showRestoreDialog = false },
         )
     }
     if (showCleanupDialog) {
-        DeleteConfirmDialog(
+        FrostDeleteConfirmModal(
             message = stringResource(R.string.message_profile_storage_cleanup),
             onConfirm = onCleanupProfiles,
             onDismiss = { showCleanupDialog = false }
         )
     }
     if (showWebDavDialog) {
-        WebDavInputDialog(
+        WebDavInputModal(
             initialConfig = currentWebDavConfig,
             onSave = {
                 showWebDavDialog = false
@@ -306,7 +300,7 @@ fun BackupScreen(
 }
 
 @Composable
-private fun WebDavInputDialog(
+private fun WebDavInputModal(
     initialConfig: WebDavConfig?,
     onSave: (WebDavConfig) -> Unit,
     onDismiss: () -> Unit
@@ -337,7 +331,7 @@ private fun WebDavInputDialog(
         )
     )
 
-    InputDialog(
+    FrostInputModal(
         title = stringResource(R.string.title_webdav_config_setting),
         fields = fields,
         onFieldChange = { index, value ->
@@ -348,8 +342,7 @@ private fun WebDavInputDialog(
                 3 -> remotePath = value
             }
         },
-        confirmText = stringResource(R.string.acc_save),
-        dismissText = stringResource(R.string.action_cancel),
+        confirmLabel = stringResource(R.string.acc_save),
         onConfirm = {
             onSave(
                 WebDavConfig(
