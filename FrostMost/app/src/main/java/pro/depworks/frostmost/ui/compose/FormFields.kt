@@ -1,21 +1,18 @@
 package pro.depworks.frostmost.ui.compose
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.TextSelectionColors
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -27,15 +24,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import pro.depworks.frostmost.R
 
 /**
  * The field set every server editor is built from.
@@ -186,7 +189,15 @@ fun FormTextField(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * A field whose value comes from a list. The list opens in [FrostChoiceModal] rather than in a menu
+ * hanging off the field (design §5.1: no drop-down menus).
+ *
+ * Read-only ([editable] false): the whole field is one button that opens the list; touch, Enter, the
+ * remote's centre key and TalkBack all do the same, and focus alone opens nothing. Editable: the
+ * text is typed as before and a separate "choose from list" button at the end opens the list, so
+ * the two actions are two nodes with their own names.
+ */
 @Composable
 fun FormDropdownField(
     label: String,
@@ -199,21 +210,10 @@ fun FormDropdownField(
     placeholder: String? = null,
     supportingText: String? = null,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val menuScrollState = rememberScrollState()
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
-
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { newExpanded ->
-            if (!enabled) return@ExposedDropdownMenuBox
-            if (!editable && newExpanded) {
-                keyboardController?.hide()
-            }
-            expanded = newExpanded
-        },
-        modifier = modifier
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val chooseLabel = stringResource(R.string.form_choose_from_list)
+    Box(
+        modifier
             .fillMaxWidth()
             .padding(vertical = FrostSpacing.xs)
     ) {
@@ -225,56 +225,47 @@ fun FormDropdownField(
             label = label,
             placeholder = placeholder,
             supportingText = supportingText,
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier
-                .menuAnchor(
-                    type = if (editable) ExposedDropdownMenuAnchorType.PrimaryEditable
-                    else ExposedDropdownMenuAnchorType.PrimaryNotEditable
-                )
-                .fillMaxWidth()
-                .onFocusChanged { focusState ->
-                    if (!editable && focusState.isFocused) {
-                        keyboardController?.hide()
-                        // A read-only dropdown receives the "edit" accessibility action too; opening
-                        // the menu from it keeps TalkBack able to choose an option at all.
-                        if (!expanded) expanded = true
+            trailingIcon = {
+                if (editable) {
+                    IconButton(onClick = { choosing = true }, enabled = enabled) {
+                        Icon(painterResource(R.drawable.ic_expand_more_24dp), contentDescription = chooseLabel)
                     }
+                } else {
+                    Icon(painterResource(R.drawable.ic_expand_more_24dp), contentDescription = null)
                 }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (editable) Modifier
+                    // The read-only text is not a target of its own: the cover below is the field's one node.
+                    else Modifier.clearAndSetSemantics {}.focusProperties { canFocus = false }
+                ),
         )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.verticalScrollbar(menuScrollState),
-            scrollState = menuScrollState,
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            options.forEach { option ->
-                // The current choice is marked with a weight step as well as a tone step, so the
-                // selected option is identifiable when the list is read aloud or seen without colour.
-                val selected = option == value
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = option,
-                            style = if (selected) {
-                                MaterialTheme.typography.labelLarge
-                            } else {
-                                MaterialTheme.typography.bodyLarge
-                            },
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            }
-                        )
-                    },
-                    onClick = {
-                        onValueChange(option)
-                        expanded = false
-                        focusManager.clearFocus()
+        if (!editable) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .clip(FrostRadius.tile)
+                    .clickable(enabled = enabled, role = Role.Button, onClickLabel = chooseLabel) { choosing = true }
+                    .semantics {
+                        contentDescription = label
+                        stateDescription = value
                     }
-                )
-            }
+            )
         }
     }
+    if (choosing) {
+        FrostChoiceModal(
+            title = label,
+            options = options,
+            optionLabel = { it },
+            selected = formChoiceSelected(options, value),
+            onSelected = onValueChange,
+            onDismiss = { choosing = false },
+        )
+    }
 }
+
+/** The option a form value matches, or null for a value typed by hand that the list does not hold. */
+internal fun formChoiceSelected(options: List<String>, value: String): String? = value.takeIf { it in options }

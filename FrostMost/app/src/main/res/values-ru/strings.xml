@@ -754,4 +754,5 @@
     <string name="modal_group_share">Поделиться</string>
     <string name="modal_group_profile">Профиль</string>
     <string name="home_menu_add">Добавить…</string>
+    <string name="form_choose_from_list">Выбрать из списка</string>
 </resources>

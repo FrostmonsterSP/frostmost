@@ -357,7 +357,7 @@ fun SettingsEditItem(
         // The dialog keeps its own state; the stored value is only read here, never written by the
         // composable: the write goes through the MMKV-backed state the caller passes in.
         var text by remember { mutableStateOf(value) }
-        InputDialog(
+        FrostInputModal(
             title = title,
             fields = listOf(
                 InputField(
@@ -368,8 +368,7 @@ fun SettingsEditItem(
                 )
             ),
             onFieldChange = { _, v -> text = v },
-            confirmText = stringResource(R.string.action_ok),
-            dismissText = stringResource(R.string.action_cancel),
+            confirmLabel = stringResource(R.string.action_ok),
             onConfirm = { showDialog = false; onValueChanged(text) },
             onDismiss = { showDialog = false }
         )
@@ -378,7 +377,7 @@ fun SettingsEditItem(
 
 /**
  * A row that picks one of a fixed set. The current choice is the description, and the row opens the
- * same single-select dialog as before; only the shell changed.
+ * single choice in [FrostChoiceModal].
  */
 @Composable
 fun SettingsListItem(
@@ -406,17 +405,13 @@ fun SettingsListItem(
     )
 
     if (showDialog) {
-        SelectListDialog(
+        FrostChoiceModal(
             title = title,
             options = options,
-            optionText = { it.first },
-            selectedOption = selectedOption,
-            onSelected = { option ->
-                showDialog = false
-                onSelected(option.second)
-            },
+            optionLabel = { it.first },
+            selected = selectedOption,
+            onSelected = { option -> onSelected(option.second) },
             onDismiss = { showDialog = false },
-            showRadio = true
         )
     }
 }

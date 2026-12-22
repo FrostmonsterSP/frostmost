@@ -3,6 +3,7 @@ package pro.depworks.frostmost.ui.compose
 import androidx.compose.ui.unit.dp
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -42,4 +43,13 @@ class FrostModalLayoutTest {
 
     @Test
     fun choiceFocusesTheFirstWhenSelectionIsGone() = assertEquals(0, choiceFocusIndex(listOf("a", "b"), "z"))
+
+    @Test
+    fun formChoiceMarksTheCurrentValue() = assertEquals("tcp", formChoiceSelected(listOf("tcp", "udp"), "tcp"))
+
+    @Test
+    fun formChoiceMarksNothingForATypedValue() = assertNull(formChoiceSelected(listOf("tcp", "udp"), "quic"))
+
+    @Test
+    fun formChoiceMarksNothingForAnEmptyValue() = assertNull(formChoiceSelected(listOf("tcp", "udp"), ""))
 }

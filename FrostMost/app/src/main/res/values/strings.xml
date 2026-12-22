@@ -751,4 +751,5 @@
     <string name="modal_group_share">Share</string>
     <string name="modal_group_profile">Profile</string>
     <string name="home_menu_add">Add…</string>
+    <string name="form_choose_from_list">Choose from list</string>
 </resources>
