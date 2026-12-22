@@ -1,6 +1,8 @@
 package pro.depworks.frostmost.ui.main
 
+import pro.depworks.frostmost.R
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class MainImportMenuTest {
@@ -39,5 +41,66 @@ class MainImportMenuTest {
             ServerMenuAction.Delete,
         )
         assertEquals(expected, serverMenuActions(isComplexProfile = true, includeManagementActions = true))
+    }
+
+    @Test
+    fun addModalHasImportThenManualInSpecOrder() {
+        val groups = addModalGroups()
+        assertEquals(listOf(R.string.modal_group_import, R.string.modal_group_manual), groups.map { it.titleRes })
+        assertEquals(listOf(ImportMenuAction.QRCode, ImportMenuAction.Clipboard, ImportMenuAction.LocalFile), groups[0].items)
+        assertEquals(
+            listOf(
+                ImportMenuAction.Vless, ImportMenuAction.Vmess, ImportMenuAction.Trojan,
+                ImportMenuAction.Shadowsocks, ImportMenuAction.Hysteria2, ImportMenuAction.WireGuard,
+                ImportMenuAction.Socks, ImportMenuAction.Http, ImportMenuAction.PolicyGroup, ImportMenuAction.ProxyChain,
+            ),
+            groups[1].items,
+        )
+    }
+
+    @Test
+    fun menuModalHasNoImportAndEndsWithAdd() {
+        val items = menuModalGroups().flatMap { it.items }
+        assertEquals(HomeMenuItem.Add, items.last())
+        assertEquals(HomeMenuItem.entries.toSet(), items.toSet())
+        assertEquals(items.size, items.toSet().size)
+    }
+
+    @Test
+    fun menuModalGroupsInSpecOrder() = assertEquals(
+        listOf(R.string.modal_group_subscriptions, R.string.modal_group_connection, R.string.modal_group_service),
+        menuModalGroups().map { it.titleRes },
+    )
+
+    @Test
+    fun menuModalLeavesPromotionOut() =
+        assertTrue(HomeMenuItem.entries.none { it.destination == MainDestination.Promotion })
+
+    @Test
+    fun serversModalCoversEveryListActionOnce() =
+        assertEquals(MainMoreMenuAction.entries.sorted(), serversModalGroups().flatMap { it.items }.sorted())
+
+    @Test
+    fun serversModalCleanupIsTheOnlyDangerGroup() = assertEquals(
+        listOf(R.string.modal_group_cleanup),
+        serversModalGroups().filter { group -> group.items.any { it.isDanger } }.map { it.titleRes },
+    )
+
+    @Test
+    fun serverModalHidesLinkSharesForComplexProfiles() = assertEquals(
+        listOf(ServerMenuAction.ShareFullContent, ServerMenuAction.Edit, ServerMenuAction.Delete),
+        serverModalGroups(isComplexProfile = true).flatMap { it.items },
+    )
+
+    @Test
+    fun serverModalGroupsShareThenProfile() = assertEquals(
+        listOf(R.string.modal_group_share, R.string.modal_group_profile),
+        serverModalGroups(isComplexProfile = false).map { it.titleRes },
+    )
+
+    @Test
+    fun serverModalDeleteIsDangerous() {
+        assertTrue(ServerMenuAction.Delete.isDanger)
+        assertEquals(listOf(ServerMenuAction.Delete), ServerMenuAction.entries.filter { it.isDanger })
     }
 }

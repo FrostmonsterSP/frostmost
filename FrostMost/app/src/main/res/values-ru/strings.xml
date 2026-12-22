@@ -739,4 +739,19 @@
     <string name="home_search_nothing">По запросу «%1$s» серверов нет</string>
     <string name="sub_section_update">Обновление</string>
     <string name="routing_section_conditions">Условия</string>
+
+    <!-- FrostModal group titles -->
+    <string name="modal_group_import">Импорт</string>
+    <string name="modal_group_manual">Создать вручную</string>
+    <string name="modal_group_subscriptions">Подписки</string>
+    <string name="modal_group_connection">Подключение</string>
+    <string name="modal_group_service">Сервис</string>
+    <string name="modal_group_check">Проверка</string>
+    <string name="modal_group_order">Порядок</string>
+    <string name="modal_group_subscription">Подписка</string>
+    <string name="modal_group_cleanup">Очистка</string>
+    <string name="modal_group_service_restart">Служба</string>
+    <string name="modal_group_share">Поделиться</string>
+    <string name="modal_group_profile">Профиль</string>
+    <string name="home_menu_add">Добавить…</string>
 </resources>

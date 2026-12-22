@@ -1,0 +1,86 @@
+package pro.depworks.frostmost.ui.main
+
+import androidx.annotation.StringRes
+import pro.depworks.frostmost.R
+
+/**
+ * What the home screen's modals contain, as data: the groups and their order come from the design
+ * (docs/superpowers/specs/2026-12-22-frostmost-adaptive-ui-design.md §5.2), and every command is
+ * visible in one list, never behind an unfolding row.
+ */
+internal data class HomeModalGroup<T>(@StringRes val titleRes: Int, val items: List<T>)
+
+/** "Add": the three ways to bring a configuration in, then every protocol to set up by hand. */
+internal fun addModalGroups(): List<HomeModalGroup<ImportMenuAction>> = listOf(
+    HomeModalGroup(
+        R.string.modal_group_import,
+        listOf(ImportMenuAction.QRCode, ImportMenuAction.Clipboard, ImportMenuAction.LocalFile),
+    ),
+    HomeModalGroup(
+        R.string.modal_group_manual,
+        listOf(
+            ImportMenuAction.Vless, ImportMenuAction.Vmess, ImportMenuAction.Trojan,
+            ImportMenuAction.Shadowsocks, ImportMenuAction.Hysteria2, ImportMenuAction.WireGuard,
+            ImportMenuAction.Socks, ImportMenuAction.Http, ImportMenuAction.PolicyGroup, ImportMenuAction.ProxyChain,
+        ),
+    ),
+)
+
+/**
+ * The commands of "Menu". Importing lives in "Add" alone; [Add] closes this window and opens that one.
+ * Promotion is not offered here, as before (it leaves through the Legacy plan).
+ */
+internal enum class HomeMenuItem(val destination: MainDestination?) {
+    UpdateAll(null),
+    Subscriptions(MainDestination.Subscriptions),
+    PerAppProxy(MainDestination.PerAppProxy),
+    Routing(MainDestination.Routing),
+    UserAssets(MainDestination.UserAssets),
+    Settings(MainDestination.Settings),
+    BackupRestore(MainDestination.BackupRestore),
+    CheckUpdate(MainDestination.CheckUpdate),
+    Logcat(MainDestination.Logcat),
+    About(MainDestination.About),
+    Add(null),
+}
+
+internal fun menuModalGroups(): List<HomeModalGroup<HomeMenuItem>> = listOf(
+    HomeModalGroup(R.string.modal_group_subscriptions, listOf(HomeMenuItem.UpdateAll, HomeMenuItem.Subscriptions)),
+    HomeModalGroup(
+        R.string.modal_group_connection,
+        listOf(HomeMenuItem.PerAppProxy, HomeMenuItem.Routing, HomeMenuItem.UserAssets, HomeMenuItem.Settings),
+    ),
+    HomeModalGroup(
+        R.string.modal_group_service,
+        listOf(HomeMenuItem.BackupRestore, HomeMenuItem.CheckUpdate, HomeMenuItem.Logcat, HomeMenuItem.About, HomeMenuItem.Add),
+    ),
+)
+
+/** The list menu of the servers section; the clean-up group is the destructive one. */
+internal fun serversModalGroups(): List<HomeModalGroup<MainMoreMenuAction>> = listOf(
+    HomeModalGroup(R.string.modal_group_check, listOf(MainMoreMenuAction.TestAll, MainMoreMenuAction.TestAllRealPing)),
+    HomeModalGroup(R.string.modal_group_order, listOf(MainMoreMenuAction.SortByTestResults, MainMoreMenuAction.LocateSelected)),
+    HomeModalGroup(R.string.modal_group_subscription, listOf(MainMoreMenuAction.UpdateSubscriptions, MainMoreMenuAction.ExportAll)),
+    HomeModalGroup(
+        R.string.modal_group_cleanup,
+        listOf(MainMoreMenuAction.DeleteDuplicate, MainMoreMenuAction.DeleteInvalid, MainMoreMenuAction.DeleteAll),
+    ),
+    HomeModalGroup(R.string.modal_group_service_restart, listOf(MainMoreMenuAction.RestartService)),
+)
+
+/** One server's window: sharing, then the profile itself. A composite profile has no link to share. */
+internal fun serverModalGroups(isComplexProfile: Boolean): List<HomeModalGroup<ServerMenuAction>> {
+    val actions = serverMenuActions(isComplexProfile = isComplexProfile, includeManagementActions = true)
+    return listOf(
+        HomeModalGroup(R.string.modal_group_share, actions.filter { it.isShareAction }),
+        HomeModalGroup(R.string.modal_group_profile, actions.filterNot { it.isShareAction }),
+    )
+}
+
+internal val MainMoreMenuAction.isDanger: Boolean
+    get() = this == MainMoreMenuAction.DeleteAll ||
+        this == MainMoreMenuAction.DeleteDuplicate ||
+        this == MainMoreMenuAction.DeleteInvalid
+
+internal val ServerMenuAction.isDanger: Boolean
+    get() = this == ServerMenuAction.Delete

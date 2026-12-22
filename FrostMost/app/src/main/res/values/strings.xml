@@ -736,4 +736,19 @@
     <string name="home_search_nothing">No servers match “%1$s”</string>
     <string name="sub_section_update">Updates</string>
     <string name="routing_section_conditions">Conditions</string>
+
+    <!-- FrostModal group titles -->
+    <string name="modal_group_import">Import</string>
+    <string name="modal_group_manual">Create manually</string>
+    <string name="modal_group_subscriptions">Subscriptions</string>
+    <string name="modal_group_connection">Connection</string>
+    <string name="modal_group_service">Service</string>
+    <string name="modal_group_check">Check</string>
+    <string name="modal_group_order">Order</string>
+    <string name="modal_group_subscription">Subscription</string>
+    <string name="modal_group_cleanup">Clean up</string>
+    <string name="modal_group_service_restart">Service</string>
+    <string name="modal_group_share">Share</string>
+    <string name="modal_group_profile">Profile</string>
+    <string name="home_menu_add">Add…</string>
 </resources>
