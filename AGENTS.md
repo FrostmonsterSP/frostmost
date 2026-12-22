@@ -388,9 +388,6 @@ plus the old wordmark) inside the FrostMost package until they were replaced fro
 
 ## Open work
 
-- `PendingSwitchTest.canStartAgainAfterCommitAndAfterCancel` fails in the full suite with an exception
-  leaked from another test (`UncaughtExceptionsBeforeTest`). The leak is a coroutine on
-  `Dispatchers.IO` that resumes onto `Dispatchers.Main` and hits the unmocked `Looper.myLooper`.
 - The changes of the 2026-12-15 design review were rendered on the JVM only. Their device checks are
   listed in section 12 of the design map.
 
