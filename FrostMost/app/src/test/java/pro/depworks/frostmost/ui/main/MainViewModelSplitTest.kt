@@ -1,18 +1,25 @@
 package pro.depworks.frostmost.ui.main
 
-import android.os.Handler
-import android.os.Looper
-import android.widget.Toast
+import android.content.Context
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewModelScope
 import pro.depworks.frostmost.FrostMostApplication
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.runBlocking
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.BeforeEach
+import pro.depworks.frostmost.R
+import pro.depworks.frostmost.ui.compose.AppSnackbarManager
+import pro.depworks.frostmost.ui.compose.AppSnackbarMessage
+import pro.depworks.frostmost.ui.compose.ToastType
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import org.mockito.Mockito.doReturn
-import org.mockito.Mockito.mockConstruction
 import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
@@ -20,92 +27,48 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
-/**
- * Tests for `MainViewModel.openSplitLink` — the `fmost://split/{base64url}` deep-link handler.
- *
- * `Looper`, `Toast` and `Handler` are statically/construction-mocked so `toast()` /
- * `toastError()` calls from `openSplitLink` do not crash on a JVM test thread.
- * `MmkvManager.applySplitBypassApps` calls native MMKV `lock()`/`unlock()` which cannot be
- * mocked on JVM; only failure paths that never reach MMKV are covered here (download failure,
- * empty/invalid list). The success path is exercised by `SplitAppListTest` and integration checks.
- */
 class MainViewModelSplitTest {
+    @Test
+    fun downloadFailureShowsErrorAndDoesNotRestartService() = checkRejectedList(null)
 
-    private val mainLooper = mock<Looper>()
-    private val mockToast = mock<Toast>()
-    private val looperMock = mockStatic(Looper::class.java)
-    private val toastMock = mockStatic(Toast::class.java)
-    private val handlerMock = mockConstruction(Handler::class.java) { handler, _ ->
-        whenever(handler.looper).thenReturn(mainLooper)
-    }
+    @Test
+    fun emptyOrInvalidListShowsErrorAndDoesNotRestartService() = checkRejectedList("# only comments\n")
 
-    private lateinit var dataSource: MainDataSource
-    private lateinit var app: FrostMostApplication
-    private lateinit var viewModel: MainViewModel
-
-    @BeforeEach
-    fun setUp() {
-        looperMock.`when`<Looper> { Looper.getMainLooper() }.thenReturn(mainLooper)
-        looperMock.`when`<Looper> { Looper.myLooper() }.thenReturn(mainLooper)
-        toastMock.`when`<Toast> {
-            Toast.makeText(null, null, 0)
-        }.thenReturn(mockToast)
-
-        dataSource = mock<MainDataSource>()
-        whenever(dataSource.mainServiceEvent).thenReturn(flow {})
-        whenever(dataSource.getSubscriptions()).thenReturn(emptyList())
+    // ExperimentalCoroutinesApi is required until setMain/resetMain are stable in coroutines-test.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun checkRejectedList(content: String?) = runTest {
+        val url = "https://example.com/list"
+        val dataSource = mock<MainDataSource>()
+        whenever(dataSource.mainServiceEvent).thenReturn(emptyFlow())
         whenever(dataSource.getSelectedSubscriptionId()).thenReturn("")
-        app = mock<FrostMostApplication>()
-
-        runBlocking {
-            viewModel = MainViewModel(app, dataSource)
-        }
-    }
-
-    @AfterEach
-    fun tearDown() {
-        looperMock.close()
-        toastMock.close()
-        handlerMock.close()
-    }
-
-    @Test
-    fun downloadFailureShowsErrorAndDoesNotRestartService() {
-        // Use Mockito.doReturn().when() to avoid mockito-kotlin's whenever() invoking the method
-        org.mockito.Mockito.doReturn(null).`when`(dataSource).downloadTextContent("https://example.com/list")
-        var restartInvoked = false
-        whenever(dataSource.restartService(any<((Boolean) -> Unit)>())).thenAnswer {
-            it.getArgument<((Boolean) -> Unit)>(0)(false)
-            restartInvoked = true
+        whenever(dataSource.downloadTextContent(url)).thenReturn(content)
+        val app = mock<FrostMostApplication>()
+        val localized = mock<Context>()
+        whenever(localized.getString(R.string.home_split_failed)).thenReturn("split failed")
+        val messages = mutableListOf<AppSnackbarMessage>()
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            AppSnackbarManager.messages.collect { messages += it }
         }
 
-        runBlocking {
-            viewModel.onAction(MainAction.OpenSplitLink("https://example.com/list"))
-            delay(500)
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            mockStatic(ContextCompat::class.java).use { compat ->
+                compat.`when`<Context> { ContextCompat.getContextForLanguage(app) }.thenReturn(localized)
+                val viewModel = MainViewModel(app, dataSource, dispatcher)
+                try {
+                    viewModel.onAction(MainAction.OpenSplitLink(url))
+                    testScheduler.runCurrent()
+                    assertEquals(listOf(AppSnackbarMessage("split failed", ToastType.ERROR)), messages)
+                    verify(dataSource).downloadTextContent(url)
+                    verify(dataSource, never()).restartService(any())
+                } finally {
+                    viewModel.viewModelScope.cancel()
+                    testScheduler.runCurrent()
+                }
+            }
+        } finally {
+            Dispatchers.resetMain()
         }
-
-        assertFalse(restartInvoked, "restartService should NOT be invoked when download fails")
-        verify(dataSource).downloadTextContent("https://example.com/list")
-        verify(dataSource, never()).restartService(any<((Boolean) -> Unit)>())
-    }
-
-    @Test
-    fun emptyOrInvalidListShowsErrorAndDoesNotRestartService() {
-        // Valid download but no parseable package names — SplitAppList.read() returns null
-        org.mockito.Mockito.doReturn("# only comments\n").`when`(dataSource).downloadTextContent("https://example.com/list")
-        var restartInvoked = false
-        whenever(dataSource.restartService(any<((Boolean) -> Unit)>())).thenAnswer {
-            it.getArgument<((Boolean) -> Unit)>(0)(false)
-            restartInvoked = true
-        }
-
-        runBlocking {
-            viewModel.onAction(MainAction.OpenSplitLink("https://example.com/list"))
-            delay(500)
-        }
-
-        assertFalse(restartInvoked, "restartService should NOT be invoked for an empty/invalid list")
-        verify(dataSource).downloadTextContent("https://example.com/list")
-        verify(dataSource, never()).restartService(any<((Boolean) -> Unit)>())
     }
 }
