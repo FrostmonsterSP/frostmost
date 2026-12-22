@@ -116,7 +116,7 @@ object SubscriptionUpdater {
             val url = MmkvManager.decodeSettingsString(AppConfig.PREF_SPLIT_APP_LIST_URL)
                 ?.takeIf { it.startsWith("https://") } ?: return Result.success()
             return try {
-                val content = HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = 15000))
+                val content = HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = 15000), httpsOnly = true)
                 val packages = content?.let(SplitAppList::parse) ?: return Result.retry()
                 if (MmkvManager.decodeSettingsString(AppConfig.PREF_SPLIT_APP_LIST_URL) != url) return Result.success()
                 if (MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET)?.toSet() == packages &&

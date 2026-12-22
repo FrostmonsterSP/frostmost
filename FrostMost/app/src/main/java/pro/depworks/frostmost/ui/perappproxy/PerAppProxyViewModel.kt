@@ -115,7 +115,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
                     SubscriptionUpdater.sync(getApplication())
                 }
                 val content = withContext(Dispatchers.IO) {
-                    HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = 15000))
+                    HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = 15000), httpsOnly = true)
                 }
                 val packages = content?.let(SplitAppList::parse)
                 if (packages == null || !withContext(Dispatchers.IO) { MmkvManager.applySplitBypassApps(packages) }) {

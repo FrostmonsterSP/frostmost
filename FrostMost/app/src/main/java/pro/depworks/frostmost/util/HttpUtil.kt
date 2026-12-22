@@ -108,11 +108,13 @@ object HttpUtil {
      * @param url The URL to fetch content from.
      * @param timeout The timeout value in milliseconds.
      * @param httpPort The HTTP port to use.
+     * @param httpsOnly Refuse a URL that is not HTTPS and any redirect that leaves HTTPS.
      * @return The content of the URL as a string.
      */
-    fun getUrlContent(request: UrlContentRequest): String? {
+    fun getUrlContent(request: UrlContentRequest, httpsOnly: Boolean = false): String? {
         val url = request.url ?: return null
-        val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = true)
+        if (httpsOnly && !url.startsWith("https://", ignoreCase = true)) return null
+        val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = true, httpsOnly = httpsOnly)
         val requestBuilder = Request.Builder()
             .url(url)
             .get()
@@ -137,6 +139,9 @@ object HttpUtil {
     /**
      * Retrieves the content of a URL as a string with a custom User-Agent header.
      *
+     * The custom request headers belong to the origin the user configured. Once a redirect leaves
+     * that origin (scheme, host or port), they are no longer sent, also if the chain comes back.
+     *
      * @param url The URL to fetch content from.
      * @param timeout The timeout value in milliseconds.
      * @param httpPort The HTTP port to use.
@@ -152,6 +157,8 @@ object HttpUtil {
         var currentUrl = request.url
         var redirects = 0
         val maxRedirects = 3
+        val configuredOrigin = request.url?.let(::originOf)
+        var sendCustomHeaders = true
 
         while (redirects++ < maxRedirects) {
             if (currentUrl == null) continue
@@ -172,12 +179,19 @@ object HttpUtil {
             applyEmbeddedBasicAuthHeader(currentUrl, requestBuilder)
 
 
-            val headersMap = JsonUtil.parseHeadersToMap(request.requestHeaders)
-            for ((key, value) in headersMap) {
-                LogUtil.d(AppConfig.TAG, "Adding custom header: $key = $value")
-                try {
-                    requestBuilder.header(key, value)
-                } catch (_: IllegalArgumentException) {
+            if (sendCustomHeaders && configuredOrigin != null && originOf(currentUrl) != configuredOrigin) {
+                sendCustomHeaders = false
+                LogUtil.d(AppConfig.TAG, "Redirect left the subscription origin, custom headers dropped")
+            }
+            if (sendCustomHeaders) {
+                val headersMap = JsonUtil.parseHeadersToMap(request.requestHeaders)
+                for ((key, value) in headersMap) {
+                    // Only the name: a header value is often a token.
+                    LogUtil.d(AppConfig.TAG, "Adding custom header: $key")
+                    try {
+                        requestBuilder.header(key, value)
+                    } catch (_: IllegalArgumentException) {
+                    }
                 }
             }
 
@@ -232,13 +246,16 @@ object HttpUtil {
         httpPort: Int,
         proxyUsername: String?,
         proxyPassword: String?,
-        followRedirects: Boolean
+        followRedirects: Boolean,
+        httpsOnly: Boolean = false
     ): OkHttpClient {
         val builder = OkHttpClient.Builder()
             .connectTimeout(timeout.toLong(), TimeUnit.MILLISECONDS)
             .readTimeout(timeout.toLong(), TimeUnit.MILLISECONDS)
             .followRedirects(followRedirects)
-            .followSslRedirects(followRedirects)
+            // Without SSL redirects OkHttp returns an HTTPS -> HTTP redirect as the response,
+            // which is not successful, so an HTTPS-only fetch fails instead of downgrading.
+            .followSslRedirects(followRedirects && !httpsOnly)
 
         if (httpPort != 0) {
             builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(LOOPBACK, httpPort)))
@@ -256,6 +273,13 @@ object HttpUtil {
         }
 
         return builder.build()
+    }
+
+    /** The scheme, host and effective port of [url], or null when it does not parse. */
+    private fun originOf(url: String): String? {
+        val parsed = runCatching { URL(url) }.getOrNull() ?: return null
+        val port = if (parsed.port == -1) parsed.defaultPort else parsed.port
+        return "${parsed.protocol.lowercase()}://${parsed.host.lowercase()}:$port"
     }
 
     private fun resolveLocation(baseUrl: String, raw: String): String? {
@@ -286,8 +310,7 @@ object HttpUtil {
     ): Boolean {
         val url = request.url ?: return false
         if (httpsOnly && !url.startsWith("https://", ignoreCase = true)) return false
-        val baseClient = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = true)
-        val client = if (httpsOnly) baseClient.newBuilder().followSslRedirects(false).build() else baseClient
+        val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = true, httpsOnly = httpsOnly)
         val requestBuilder = Request.Builder()
             .url(url)
             .get()
@@ -300,7 +323,8 @@ object HttpUtil {
             checkActive?.invoke()
             client.newCall(requestBuilder.build()).execute().use { response ->
                 if (!response.isSuccessful) {
-                    LogUtil.w(AppConfig.TAG, "Failed to download file, code=${response.code}, url=$url")
+                    // No URL: a query or path can carry a token.
+                    LogUtil.w(AppConfig.TAG, "Failed to download file, code=${response.code}")
                     return false
                 }
                 val total = response.body.contentLength()
@@ -323,7 +347,7 @@ object HttpUtil {
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to download file: $url", e)
+            LogUtil.e(AppConfig.TAG, "Failed to download file", e)
             false
         }
     }
