@@ -138,56 +138,47 @@ fmost://… (UrlSchemeActivity) ▶  Подтверждение   │    ├─ 
 
 ---
 
-## 3. Нижние окна главного экрана (`HomeSheets.kt`)
+## 3. Модальные окна главного экрана (`HomeSheets.kt`, `HomeDialogs.kt`)
 
-Все окна — `ModalBottomSheet`, раскрытые полностью, на обычной поверхности темы (не на акценте).
+Все окна — `FrostModal` (`ui/compose/FrostModal.kt`): на окне уже 600 dp — снизу, шире — по центру;
+подтверждения — по центру всегда. Поверхность — страница темы, не акцент. Составы групп — данные в
+`ui/main/HomeModalGroups.kt`. Раскрывающихся пунктов нет.
 
 ### 3.1 «Добавить» — кнопка `[+ Добавить]`, а также «Добавить свои правила»
 
 ```text
-Добавить
+Добавить                                        [✕]
 ┌ Ссылка, конфигурация или правила ──────┐  до 4 строк
-└────────────────────────────────────────┘
-Это подписка                                тип определяется на лету:
-                              [ Добавить ]  подписка / конфигурации / правила / не распознано
-┌ Импорт из QR-кода ─────────────────────┐
-┌ Импорт из буфера обмена ───────────────┐  результат QR, буфера и файла
-┌ Импорт из файла ───────────────────────┐  возвращается в это же поле
-┌ Другие способы                       ▾ ┐
-   Политика группы · Цепочка прокси ·       раскрывается: ручное создание профиля
-   VMess · VLESS · Shadowsocks · SOCKS ·    → редактор сервера (§5)
-   HTTP · Trojan · WireGuard · Hysteria2
+Это подписка                  [ Добавить ]  тип определяется на лету
+ИМПОРТ          [QR-код] [Буфер обмена] [Файл]      результат возвращается в это же поле
+СОЗДАТЬ ВРУЧНУЮ [VLESS] [VMess] [Trojan] [Shadowsocks] [Hysteria2]
+                [WireGuard] [SOCKS] [HTTP] [Политика группы] [Цепочка прокси]
 ```
 
-Если правила из поля заменяют или дополняют текущие — подтверждающий диалог.
+Первый запуск: «Другие способы» открывает то же окно без поля ввода (`HomeSheet.AddWithoutInput`)
+и с группой «Сервис» → «Резервирование и восстановление». Если правила из поля заменяют или
+дополняют текущие — `FrostConfirmModal`.
 
-### 3.2 «Меню» — знак бренда и «Другие способы» первого запуска
+### 3.2 «Меню» — знак бренда
 
 ```text
-Меню
-┌ ⟳ Обновить все подписки ───────────────┐
-┌ ▤ Подписки ────────────────────────────┐
-┌ ▦ Выбор приложений ────────────────────┐
-┌ ⇄ Маршрутизация ───────────────────────┐
-┌ 🗎 Файлы ресурсов ──────────────────────┐
-┌ ⚙ Настройки ───────────────────────────┐
-┌ ≡ Logcat ──────────────────────────────┐
-┌ ⤓ Проверить обновление ────────────────┐
-┌ ↺ Резервирование и восстановление ─────┐
-┌ ⓘ О приложении ────────────────────────┐
-┌ + Другие способы                     ▾ ┐  раскрывает все 13 способов импорта
+Меню                                            [✕]
+ПОДПИСКИ      [⟳ Обновить все подписки] [▤ Подписки]
+ПОДКЛЮЧЕНИЕ   [▦ Выбор приложений] [⇄ Маршрутизация] [🗎 Файлы ресурсов] [⚙ Настройки]
+СЕРВИС        [↺ Резервирование] [⤓ Проверить обновление] [≡ Logcat] [ⓘ О приложении] [+ Добавить…]
 ```
 
-Пункт `Promotion` в меню не попадает (`HOME_MORE_ITEMS`).
+«Добавить…» закрывает «Меню» и открывает «Добавить». Пункт `Promotion` в меню не попадает
+(`HomeMenuItem`).
 
-### 3.3 Меню и диалоги серверов
+### 3.3 Окна серверов
 
 | Где | Что открывается |
 |---|---|
-| `⋮` в заголовке «Серверы» | Перезапуск службы · Удалить профили · Удалить дубликаты · Удалить нерабочие · Экспорт в буфер · Найти выбранный · Сортировать по тесту · TCP-задержка · Реальная задержка · Обновить подписку |
-| `⋮` у строки сервера | QR-код · Копировать ссылку профиля · Копировать полную конфигурацию · Изменить · Удалить (у составных профилей нет первых двух) |
-| «Удалить» | подтверждение, если `SettingsManager.confirmsRemoval` включён (по умолчанию да) |
-| «QR-код» | диалог с картинкой QR |
+| `⋮` в заголовке «Серверы» | Проверка: TCP-задержка, реальная задержка · Порядок: сортировать, найти выбранный · Подписка: обновить, экспорт в буфер · Очистка (опасные): удалить дубликаты, нерабочие, все · Служба: перезапуск |
+| `⋮` у строки сервера | окно с именем сервера: Поделиться — QR-код, ссылка профиля, полная конфигурация (у составных — только последняя) · Профиль — изменить, удалить |
+| «Удалить» | `FrostDeleteConfirmModal`, если `SettingsManager.confirmsRemoval` включён (по умолчанию да) |
+| «QR-код» | `FrostQrModal` |
 
 ---
 
@@ -396,30 +387,13 @@ TLS         … TLS (none/tls/reality)  … SNI  … Отпечаток  … ALP
 | Каркас редактора сервера | [ServerEditorScaffold, BaseServerActivity.kt:497](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/server/BaseServerActivity.kt#L497) |
 | Тесты контраста | [ColourSchemeTest.kt](../../../FrostMost/app/src/test/java/pro/depworks/frostmost/ui/compose/ColourSchemeTest.kt), [HomeModelsTest.kt](../../../FrostMost/app/src/test/java/pro/depworks/frostmost/ui/main/HomeModelsTest.kt) |
 
-### 8.3 Что переезжает в `FrostModal`: полный список
+### 8.3 `FrostModal`: перенос выполнен
 
-Системные диалоги ([Dialog.kt](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/compose/Dialog.kt): `ConfirmDialog` :101, `DeleteConfirmDialog` :167, `InputDialog` :198, `QRCodeDialog` :274, `SelectListDialog` :310):
-
-| Экран | Места |
-|---|---|
-| Главный | [HomeSheets.kt:117](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSheets.kt#L117), [HomeFirstRun.kt:178](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeFirstRun.kt#L178), [HomeDialogs.kt:65](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeDialogs.kt#L65), [MainDialogs.kt:37–58](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/MainDialogs.kt#L37), [MainImportMenu.kt:88](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/MainImportMenu.kt#L88) |
-| Подписки | [SubSettingActivity.kt:216, 232, 239, 260](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/subscription/SubSettingActivity.kt#L216), [SubEditActivity.kt:299](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/subscription/SubEditActivity.kt#L299) |
-| Маршрутизация | [RoutingSettingActivity.kt:329](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/routing/RoutingSettingActivity.kt#L329), [RoutingEditActivity.kt:317](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/routing/RoutingEditActivity.kt#L317) |
-| Выбор приложений | [PerAppProxyActivity.kt:317](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/perappproxy/PerAppProxyActivity.kt#L317) |
-| Файлы ресурсов | [UserAssetActivity.kt:367](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/userasset/UserAssetActivity.kt#L367), [UserAssetUrlActivity.kt:215](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/userasset/UserAssetUrlActivity.kt#L215) |
-| Резервирование | [BackupActivity.kt:266, 278, 290, 297, 340](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/backup/BackupActivity.kt#L266) |
-| Обновление, О приложении | [CheckUpdateActivity.kt:165](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/checkupdate/CheckUpdateActivity.kt#L165), [AboutActivity.kt:154](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/AboutActivity.kt#L154) |
-| Редакторы серверов | [BaseServerActivity.kt:547](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/server/BaseServerActivity.kt#L547), [ServerGroupActivity.kt:337](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/server/ServerGroupActivity.kt#L337), [ServerProxyChainActivity.kt:362, 370](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/server/ServerProxyChainActivity.kt#L362), [ServerCustomConfigActivity.kt:525](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/server/ServerCustomConfigActivity.kt#L525) |
-| Строки настроек | [SettingsItem.kt:360, 409](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/compose/SettingsItem.kt#L360) |
-
-Выпадающие меню (`DropdownMenu`, [AppDropdownMenuItems, Menu.kt](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/compose/Menu.kt), `ExposedDropdownMenuBox`):
-
-| Экран | Места |
-|---|---|
-| Главный | [HomeConfiguration.kt:697](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeConfiguration.kt#L697) (список серверов), [HomeServerRows.kt:205](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeServerRows.kt#L205) (строка), [HomeTelevisionSubscription.kt:61](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeTelevisionSubscription.kt#L61) |
-| Вторичные экраны | [SubSettingActivity.kt:407](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/subscription/SubSettingActivity.kt#L407), [RoutingSettingActivity.kt:246](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/routing/RoutingSettingActivity.kt#L246), [PerAppProxyActivity.kt:208](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/perappproxy/PerAppProxyActivity.kt#L208), [AppPickerActivity.kt:174](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/apppicker/AppPickerActivity.kt#L174), [UserAssetActivity.kt:291](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/userasset/UserAssetActivity.kt#L291) |
-| Поля-селекторы форм | [FormFields.kt:207](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/compose/FormFields.kt#L207) |
-| Нижние окна | [HomeSheets.kt:85](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSheets.kt#L85) (`ModalBottomSheet`) |
+Все места, перечисленные здесь до 2026-12-22, переведены на `FrostModal` и его варианты
+(`FrostConfirmModal`, `FrostDeleteConfirmModal`, `FrostInputModal`, `FrostChoiceModal`,
+`FrostActionModal`, `FrostQrModal`). `Dialog.kt` и `Menu.kt` удалены; в `ui/` нет `AlertDialog`,
+`DropdownMenu`, `ExposedDropdownMenu` и `ModalBottomSheet`. Поле-селектор форм (`FormDropdownField`)
+открывает `FrostChoiceModal`; редактируемое поле открывает список отдельной кнопкой «Выбрать из списка».
 
 ### 8.4 Экраны: `Activity` и функция экрана
 
@@ -442,5 +416,5 @@ TLS         … TLS (none/tls/reality)  … SNI  … Отпечаток  … ALP
 ### 8.5 Тесты UI-логики
 
 [`app/src/test/java/.../ui/main/`](../../../FrostMost/app/src/test/java/pro/depworks/frostmost/ui/main/): `HomeZonePolicyTest` (заменится тестом классов ширины),
-`HomeSectionsTest` (уйдёт вместе с `HomeSectionState`), `MainImportMenuTest` (группы окон),
+`HomeSectionsTest` (уйдёт вместе с `HomeSectionState`), `MainImportMenuTest` (группы окон — уже проверяет `HomeModalGroups.kt`),
 `HomeModelsTest`, `HomeServerRowModelsTest`, `HomeSwitchModelTest`, `PendingSwitchTest`.

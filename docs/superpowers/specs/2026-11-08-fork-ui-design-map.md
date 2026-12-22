@@ -296,16 +296,26 @@ statusBars inset
 
 ---
 
-## 5. Модальные окна (`HomeSheets`)
+## 5. Модальные окна (`FrostModal`, с 2026-12-22)
+
+Значения из кода (`ui/compose/FrostModal.kt`, `FrostModalLayout.kt`); на устройстве ещё не измерены.
 
 | Свойство | Значение |
 |---|---|
-| Тип | `ModalBottomSheet`, постоянно раскрытое (`skipPartiallyExpanded = true`) |
-| Фон окна | `colorScheme.surface` — **намеренно не** цвет подписки |
-| Заголовок окна | `padding horizontal 24 · vertical 8` |
-| Строка списка | минимум `56.dp`, `padding horizontal 24 · vertical 8`, шаг `16.dp`, иконка `24.dp` |
-| Список в окне | `padding horizontal 24`, шаг `8.dp`, низ `16.dp` |
-| Окна | «Добавить», «Правила», «Добавить другими способами», «Меню» |
+| Тип | стабильный `Dialog` (`usePlatformDefaultWidth = false`, `decorFitsSystemWindows = false`); системное затемнение окна выключено, затемнение своё |
+| Форма | ширина окна приложения < `600.dp` — снизу, во всю ширину; ≥ `600.dp` — по центру с отступом `16.dp`. Подтверждения — по центру всегда |
+| Размер | ширина ≤ `560.dp`, высота ≤ 90 % окна приложения; содержимое прокручивается |
+| Радиус | `FrostRadius.card` (28 dp); снизу у нижней формы — 0 |
+| Фон окна | `frostPageColors()` — страница темы, **не** цвет подписки; тень `FrostElevation.overlay` (12 dp) |
+| Затемнение | `colorScheme.scrim`, альфа 0.32; нажатие закрывает окно, кроме окон ввода |
+| Шапка | заголовок `titleLarge`, `padding start 24 · end 8 · top 8 · bottom 4`; ✕ — `48.dp`, «Закрыть» |
+| Содержимое | `padding horizontal 24 · bottom 24`, шаг `12.dp` |
+| Группа | подпись `labelMedium` `onSurfaceVariant`, отступ сверху `8.dp`; пункты в 1 колонку (< 600 dp) или 2 (≥ 600 dp, только по центру), промежуток `8.dp` |
+| Пункт | `frostInnerColors()`, `FrostRadius.tile`, высота ≥ `48.dp`, `padding horizontal 16 · vertical 8`, значок `22.dp`, до 2 строк; опасный — `colorScheme.error` |
+| Выбор | строка-радио `frostInnerColors()`, `FrostRadius.tile`, высота ≥ `48.dp`, шаг `4.dp` |
+| Кнопки | ряд в конце: «Отмена» — `FrostTextButton`, подтверждение — `FrostPrimaryButton`; удаление — текст `error` со значком корзины |
+| Появление | снизу — выезд + проявление, по центру — проявление + масштаб от 0.96; `HOME_MOTION_STANDARD_MS` (180 мс) |
+| Окна главного | «Добавить», «Другие способы» (первый запуск), «Меню», «Серверы», окно сервера, выбор подписки на ТВ |
 
 ---
 
