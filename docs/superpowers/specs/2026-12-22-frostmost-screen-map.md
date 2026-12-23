@@ -90,7 +90,6 @@ fmost://… (UrlSchemeActivity) ▶  Подтверждение   │    ├─ 
 ├──────────────────────────────────────────┤ ─┘
 │ Правила                     Россия     › │  ─┐ выбор в FrostChoiceModal
 │ Серверы          NL-1   [▶ Проверить] [⋮]│   │ всегда открыты
-│   … Поиск серверов                       │   │
 │   NL-1                        [84 мс] [⋮]│   │ выбранная строка — тоном выше
 │   vless/tcp · nl1.example:443            │   │
 │   DE-2                        [ — ]   [⋮]│   │
@@ -108,7 +107,7 @@ fmost://… (UrlSchemeActivity) ▶  Подтверждение   │    ├─ 
 | `Fixed` | обычное окно | как в §2.2: верх неподвижен, ниже прокручивается список |
 | `ScrollAll` | одна колонка, высота ниже 480 dp или для списка осталось менее 128 dp | прокручивается вся страница, список рисуется без `LazyColumn` |
 | `Columns` | ширина от 840 dp | общая верхняя панель, под ней две колонки: слева карта и действия (`HomeTelevisionSubscription`, подписки — меню для пульта), справа правила и серверы |
-| открыта клавиатура (поиск серверов) | любая, кроме открытого окна | неподвижная зона прячется, чтобы результатам поиска хватило места |
+| Поиск серверов | Окно ⋮ заголовка «Серверы» | Поле и результаты над клавиатурой, на главном экране остаётся вся группа |
 | `LARGE_FONT_SCALE` и крупнее | крупный шрифт | три действия карты — по строке на каждое; у «Добавить» остаётся только значок |
 
 От 600 dp рядом с разделом отображается FrostRail с раскрытием поверх страницы.
@@ -359,7 +358,7 @@ TLS         … TLS (none/tls/reality)  … SNI  … Отпечаток  … ALP
 | Полоса отмены | [HomeUndoBar :964](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeScreen.kt#L964) | — |
 | Список конфигурации | [HomeConfigurationList, HomeConfiguration.kt:77](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeConfiguration.kt#L77) | без раскрытий |
 | Секция «Правила» | RulesRow в HomeConfiguration.kt | — |
-| Секция «Серверы» | HomeConfigurationList и ServerSearchField | — |
+| Секция «Серверы» | HomeConfigurationList и ServersWindow | — |
 | Заголовок секции | heading в HomeConfigurationList | — |
 | Строки серверов | ServerRow в HomeServerRows.kt | — |
 | ТВ-вариант карты | [HomeTelevisionSubscription.kt:31](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeTelevisionSubscription.kt#L31) | меню подписок → окно |

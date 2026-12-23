@@ -69,12 +69,11 @@ internal fun HomeConfigurationList(
     groupId: String,
     focusServers: Boolean,
     onServersFocused: () -> Unit,
+    onOpenServers: () -> Unit,
     routingAvailable: Boolean,
     preset: RoutingType?,
     presetLoaded: Boolean,
     selectedServerName: String?,
-    searchQuery: String,
-    onSearchQueryChange: (String) -> Unit,
     onAction: (MainAction) -> Unit,
     mainViewModel: MainViewModel,
     uiState: MainUiState,
@@ -150,14 +149,18 @@ internal fun HomeConfigurationList(
                             )
                         }
                         CheckTestButton(groupId, isTesting, onAction, onAccent, showLabel)
-                        ServersListMenuButton(onMenu = dialogs::onMenu, onAccent = onAccent)
+                        IconButton(onClick = onOpenServers) {
+                            Icon(
+                                painterResource(R.drawable.ic_more_vert_24dp),
+                                contentDescription = stringResource(R.string.home_servers_menu),
+                                tint = sectionMuted(onAccent),
+                            )
+                        }
                     }
                 }
-                ServerSearchField(searchQuery, onSearchQueryChange, onAccent)
                 if (serverRows.rows.isEmpty()) {
                     Text(
-                        if (searchQuery.isBlank()) stringResource(R.string.home_servers_empty)
-                        else stringResource(R.string.home_search_nothing, searchQuery.trim()),
+                        stringResource(R.string.home_servers_empty),
                         modifier = Modifier.padding(horizontal = FrostSpacing.cardPadding, vertical = FrostSpacing.m),
                         style = MaterialTheme.typography.bodyMedium,
                         color = sectionMuted(onAccent),
@@ -317,19 +320,23 @@ private fun CheckTestButton(
     }
 }
 
-/** The list menu of the servers section: delete-all, sorting, bulk test and the subscription refresh. */
 @Composable
-private fun ServersListMenuButton(onMenu: (MainMoreMenuAction) -> Unit, onAccent: Boolean) {
-    var menuOpen by rememberSaveable { mutableStateOf(false) }
-    IconButton(onClick = { menuOpen = true }) {
-        Icon(
-            painterResource(R.drawable.ic_more_vert_24dp),
-            contentDescription = stringResource(R.string.home_servers_menu),
-            tint = sectionMuted(onAccent),
-        )
-    }
-    if (menuOpen) {
-        FrostModal(title = stringResource(R.string.home_servers_menu), onDismiss = { menuOpen = false }) {
+internal fun ServersWindow(
+    groupId: String,
+    mainViewModel: MainViewModel,
+    selectedGuid: String?,
+    dialogs: HomeDialogs,
+    onAction: (MainAction) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var query by rememberSaveable(groupId) { mutableStateOf("") }
+    FrostModal(
+        title = stringResource(R.string.home_servers),
+        onDismiss = onDismiss,
+        keepsInput = query.isNotEmpty(),
+    ) {
+        SearchTextField(query, { query = it }, Modifier.fillMaxWidth())
+        if (query.isBlank()) {
             serversModalGroups().forEach { group ->
                 FrostModalGroup(stringResource(group.titleRes)) {
                     group.items.forEach { action ->
@@ -337,45 +344,40 @@ private fun ServersListMenuButton(onMenu: (MainMoreMenuAction) -> Unit, onAccent
                             stringResource(action.labelRes),
                             danger = action.isDanger,
                             onClick = {
-                                menuOpen = false
-                                onMenu(action)
+                                onDismiss()
+                                dialogs.onMenu(action)
                             },
                         )
                     }
                 }
             }
+        } else {
+            // A new query must never briefly offer a result from the preceding one.
+            key(groupId, query) {
+                val matches = remember { mainViewModel.serverMatches(groupId, query) }
+                val results by matches.collectAsStateWithLifecycle(initialValue = null)
+                results?.let { rows ->
+                    if (rows.isEmpty()) {
+                        Text(stringResource(R.string.home_search_nothing, query.trim()))
+                    } else {
+                        // Bound the viewport inside the modal's scrollable body for large subscriptions.
+                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                            items(rows, key = { it.guid }) { row ->
+                                ServerRow(
+                                    row, row.guid == selectedGuid, dialogs,
+                                    onAction = { action ->
+                                        onDismiss()
+                                        onAction(action)
+                                    },
+                                    onAccent = false,
+                                    onOpenMenu = onDismiss,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
-    }
-}
-
-/**
- * The search field of the servers section. It shows the list the ViewModel already filters, so it
- * sends every keystroke through [MainAction.Search] and keeps its own copy for the field's text.
- */
-@Composable
-private fun ServerSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onAccent: Boolean,
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(
-                start = FrostSpacing.cardPadding,
-                end = FrostSpacing.cardPadding,
-                top = FrostSpacing.xs,
-                bottom = FrostSpacing.s,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
-    ) {
-        SearchTextField(
-            query = query,
-            onQueryChange = onQueryChange,
-            modifier = Modifier.weight(1f),
-            onAccent = onAccent,
-        )
     }
 }
 
@@ -387,16 +389,11 @@ private fun ServerSearchField(
 private fun SearchTextField(
     query: String,
     onQueryChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    onAccent: Boolean = false,
+    modifier: Modifier,
 ) {
     val label = stringResource(R.string.home_search_servers)
     FrostSurface(
-        // A field is told apart from the card by its own fill (surfaceContainerLow on surface), the
-        // same rule every other block of the app follows now that decorative outlines are gone.
-        // On the accent page the section's plate is the field's background — a second, lighter
-        // plate inside it would be the only double-toned block on a page that now has one tone.
-        colors = if (onAccent) FrostSurfaceColors(Color.Transparent, ACCENT_ON_PAGE) else frostInnerColors(),
+        colors = frostInnerColors(),
         modifier = modifier,
         shape = FrostRadius.chip,
     ) {
@@ -412,7 +409,7 @@ private fun SearchTextField(
                 painterResource(R.drawable.ic_search_24dp),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
-                tint = sectionMuted(onAccent),
+                tint = sectionMuted(false),
             )
             androidx.compose.foundation.text.BasicTextField(
                 value = query,
@@ -422,10 +419,9 @@ private fun SearchTextField(
                     .semantics { contentDescription = label },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
-                    color = sectionContent(onAccent),
+                    color = sectionContent(false),
                 ),
-                // The section's own foreground: the scheme's primary is a blue cursor on a blue accent.
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(sectionContent(onAccent)),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(sectionContent(false)),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     imeAction = androidx.compose.ui.text.input.ImeAction.Search,
                 ),
@@ -435,7 +431,7 @@ private fun SearchTextField(
                             label,
                             modifier = Modifier.clearAndSetSemantics {},
                             style = MaterialTheme.typography.bodyMedium,
-                            color = sectionMuted(onAccent),
+                            color = sectionMuted(false),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

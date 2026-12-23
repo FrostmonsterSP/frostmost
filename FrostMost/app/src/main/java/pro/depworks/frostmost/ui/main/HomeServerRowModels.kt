@@ -4,6 +4,7 @@ import pro.depworks.frostmost.dto.entities.ProfileItem
 import pro.depworks.frostmost.dto.entities.ServersCache
 import pro.depworks.frostmost.extension.isComplexType
 import pro.depworks.frostmost.extension.nullIfBlank
+import java.util.regex.PatternSyntaxException
 import pro.depworks.frostmost.handler.ProfileConfigManager
 
 /** Upper bound of the "fast" latency band, in milliseconds. */
@@ -79,4 +80,21 @@ internal fun serverLatencyTone(delayMillis: Long): ServerLatencyTone = when {
     delayMillis <= LATENCY_FAST_MAX_MILLIS -> ServerLatencyTone.Fast
     delayMillis <= LATENCY_MEDIUM_MAX_MILLIS -> ServerLatencyTone.Medium
     else -> ServerLatencyTone.Slow
+}
+
+internal fun searchServerRows(rows: List<ServerRowUiModel>, query: String): List<ServerRowUiModel> {
+    val term = query.trim()
+    if (term.isEmpty()) return rows
+    val pattern = try {
+        Regex(term, RegexOption.IGNORE_CASE)
+    } catch (_: PatternSyntaxException) {
+        // Keep the previous search behavior while the user is still typing a regular expression.
+        return rows
+    }
+    return rows.filter { row ->
+        pattern.containsMatchIn(row.remarks) ||
+            pattern.containsMatchIn(row.profile.description.orEmpty()) ||
+            pattern.containsMatchIn(row.profile.server.orEmpty()) ||
+            pattern.containsMatchIn(row.profile.configType.name)
+    }
 }

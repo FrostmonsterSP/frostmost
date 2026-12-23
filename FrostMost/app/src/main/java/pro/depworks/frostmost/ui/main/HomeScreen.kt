@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
@@ -36,7 +35,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,7 +89,7 @@ import pro.depworks.frostmost.ui.compose.topBarOnAccentColors
 
 /**
  * Home screen of the fork: which subscription, whether the VPN is on, and how to turn it on.
- * Durable state comes from [MainViewModel]; only menus and the search field are local.
+ * Durable state comes from [MainViewModel]; menus are local.
  *
  * The screen follows the FrostMost map: a fixed connection area (top bar, subscription row, hero
  * card, quick actions, message) above a scrollable configuration area (routing and servers). On a window too short to keep the connection area usable the whole page becomes one
@@ -160,21 +158,6 @@ internal fun HomeScreen(
     // The configuration area is one lazy list so the page has a single vertical scroll owner; the
     // screen falls back to scrolling the page itself when the connection area cannot stay fixed.
     var focusServers by remember { mutableStateOf(false) }
-    // This copy is the source of truth for the server search: the ViewModel's filter is cleared by
-    // other actions, so the field cannot read it back.
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    // A selection made elsewhere (a share dialog, the subscription editor) must still be findable.
-    var searchGroup by rememberSaveable { mutableStateOf(shownId) }
-    LaunchedEffect(shownId) {
-        if (shownId == null) return@LaunchedEffect
-        if (searchGroup != shownId && searchQuery.isNotEmpty()) {
-            searchQuery = ""
-            onAction(MainAction.Search(""))
-        } else if (searchQuery.isNotEmpty()) {
-            onAction(MainAction.Search(searchQuery))
-        }
-        searchGroup = shownId
-    }
     val isTelevision = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
         Configuration.UI_MODE_TYPE_TELEVISION
     val windowSize = LocalWindowInfo.current.containerSize
@@ -203,6 +186,20 @@ internal fun HomeScreen(
 
     val dialogs = rememberHomeDialogs(onAction)
     dialogs.Show(qrBitmap = uiState.shareQRCodeBitmap)
+
+    // The configuration column is replaced on resize. Keep its window and draft above both layouts.
+    val displayedGroup = shownId ?: uiState.selectedGroupId
+    var serversWindowGroup by rememberSaveable { mutableStateOf<String?>(null) }
+    serversWindowGroup?.let { groupId ->
+        if (groupId == displayedGroup) {
+            ServersWindow(
+                groupId, mainViewModel, uiState.selectedGuid, dialogs, onAction,
+                onDismiss = { serversWindowGroup = null },
+            )
+        } else if (uiState.groups.isNotEmpty()) {
+            LaunchedEffect(groupId, displayedGroup) { serversWindowGroup = null }
+        }
+    }
     (uiState.importState as? HomeImportState.Confirm)?.let { HomeLinkConfirm(it, onAction) }
 
     CompositionLocalProvider(LocalFrostWindowClass provides windowClass) {
@@ -233,16 +230,8 @@ internal fun HomeScreen(
                     return@Content
                 }
 
-                // The server search is the only text input of the page itself. With the keyboard up, the fixed
-                // connection area would leave its results no room, so it steps aside until the keyboard closes.
-                // A sheet has its own input and its own window: the page behind it must not move.
-                val ime = WindowInsets.ime
-                val density = LocalDensity.current
-                val imeVisible by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
-
                 HomeFixedZoneLayout(
                     page = page,
-                    showConnectionArea = !imeVisible || sheet != null,
                     header = {
                         HomeTopBar(
                             connection = connection,
@@ -306,7 +295,8 @@ internal fun HomeScreen(
                         HomeConfigurationList(
                             // The card on screen, so the list always matches it; with no card at all the
                             // stored selection is the only group there is to show.
-                            groupId = shownId ?: uiState.selectedGroupId,
+                            groupId = displayedGroup,
+                            onOpenServers = { serversWindowGroup = displayedGroup },
                             focusServers = focusServers,
                             onServersFocused = { focusServers = false },
                             // Routing needs a card: with no subscription there is no preset to change.
@@ -314,11 +304,6 @@ internal fun HomeScreen(
                             preset = uiState.routingPreset,
                             presetLoaded = uiState.routingPresetLoaded,
                             selectedServerName = serverName,
-                            searchQuery = searchQuery,
-                            onSearchQueryChange = { query ->
-                                searchQuery = query
-                                onAction(MainAction.Search(query))
-                            },
                             onAction = onAction,
                             mainViewModel = mainViewModel,
                             uiState = uiState,
@@ -562,7 +547,6 @@ private fun HomeFixedZoneLayout(
     configuration: @Composable () -> Unit,
     fixedZone: HomeZonePolicy,
     onInsufficientSpace: () -> Unit,
-    showConnectionArea: Boolean,
     undo: @Composable () -> Unit,
 ) {
     val columns = fixedZone == HomeZonePolicy.Columns
@@ -586,7 +570,7 @@ private fun HomeFixedZoneLayout(
             HomeZonePolicy.Columns -> BoxWithConstraints(Modifier.fillMaxSize()) {
                 val left = (maxWidth * 0.4f).coerceAtLeast(360.dp)
                 Column(Modifier.fillMaxSize()) {
-                    if (showConnectionArea) header()
+                    header()
                     Row(
                         Modifier.weight(1f).fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(FrostSpacing.l),
@@ -605,17 +589,15 @@ private fun HomeFixedZoneLayout(
             HomeZonePolicy.Fixed -> Column(stackedPage) {
                 header()
                 // A fixed area of natural height: the card decides how tall it is, never a constant.
-                if (showConnectionArea) {
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(start = FrostSpacing.screenH, end = FrostSpacing.screenH, top = FrostSpacing.xs),
-                    ) { connectionArea() }
-                }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = FrostSpacing.screenH, end = FrostSpacing.screenH, top = FrostSpacing.xs),
+                ) { connectionArea() }
                 // Filling what the connection area leaves: the list, not the page, scrolls here.
                 val minimum = with(LocalDensity.current) { (FrostSpacing.rowHeight * 2).roundToPx() }
                 Box(Modifier.weight(1f).onSizeChanged {
-                    if (showConnectionArea && it.height < minimum) onInsufficientSpace()
+                    if (it.height < minimum) onInsufficientSpace()
                 }) { configuration() }
             }
             HomeZonePolicy.ScrollAll -> Column(

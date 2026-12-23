@@ -46,6 +46,7 @@ internal fun ServerRow(
     dialogs: HomeDialogs,
     onAction: (MainAction) -> Unit,
     onAccent: Boolean,
+    onOpenMenu: () -> Unit = {},
 ) {
     // Protocol and transport only: the address and port are rarely what a name is chosen by, and
     // one calm line reads better than a technical dump.
@@ -137,6 +138,7 @@ internal fun ServerRow(
         ServerRowMenu(
             row = row,
             dialogs = dialogs,
+            onOpenMenu = onOpenMenu,
             onAccent = onAccent,
         )
     }
@@ -148,9 +150,13 @@ private fun ServerRowMenu(
     row: ServerRowUiModel,
     dialogs: HomeDialogs,
     onAccent: Boolean,
+    onOpenMenu: () -> Unit = {},
 ) {
     // The window lives in [HomeDialogs], not here: a lazy row can leave the composition while it is open.
-    IconButton(onClick = { dialogs.serverGuid = row.guid }) {
+    IconButton(onClick = {
+        onOpenMenu()
+        dialogs.serverGuid = row.guid
+    }) {
         Icon(
             painterResource(R.drawable.ic_more_vert_24dp),
             contentDescription = stringResource(R.string.home_server_actions_named, row.remarks),

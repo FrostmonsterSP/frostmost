@@ -19,7 +19,6 @@ import pro.depworks.frostmost.dto.entities.ServersCache
 import pro.depworks.frostmost.dto.entities.SubscriptionCache
 import pro.depworks.frostmost.extension.delay
 import pro.depworks.frostmost.extension.isComplexType
-import pro.depworks.frostmost.extension.matchesPattern
 import pro.depworks.frostmost.extension.moveItem
 import pro.depworks.frostmost.handler.ImportClassifier
 import pro.depworks.frostmost.handler.ImportKind
@@ -39,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -47,7 +47,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
-import java.util.regex.PatternSyntaxException
 
 private fun applyTestDelayResults(
     servers: List<ServersCache>,
@@ -92,11 +91,6 @@ class MainViewModel(
         )
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
-
-    // ---------- Keyword filtering ----------
-    @Volatile
-    private var keywordFilter: String = ""
-    private var filterJob: Job? = null
 
     // ---------- Groups & cache ----------
     private val cacheMutex = Mutex()
@@ -316,6 +310,11 @@ class MainViewModel(
     internal fun serverGroupState(groupId: String): StateFlow<ServerGroupUiState> =
         mutableServerGroupState(groupId).asStateFlow()
 
+    // Search belongs to the open modal. Never replace the group cache used by the card or bulk commands.
+    internal fun serverMatches(groupId: String, query: String) =
+        serverGroupState(groupId).map { group -> searchServerRows(group.rows, query) }
+            .flowOn(defaultDispatcher)
+
     private fun mutableServerGroupState(groupId: String): MutableStateFlow<ServerGroupUiState> =
         groupUiFlows.computeIfAbsent(groupId) { MutableStateFlow(ServerGroupUiState()) }
 
@@ -345,7 +344,6 @@ class MainViewModel(
             MainAction.VpnPermissionDenied -> switchModel.onPermissionDenied()
             MainAction.ClearHomeIssue -> switchModel.clearIssue()
             is MainAction.RemoveServer -> removeServerAndRefresh(action.guid)
-            is MainAction.Search -> filterConfig(action.query)
             is MainAction.ApplyImport -> applyImport(action.text)
             is MainAction.PrefillImport -> _uiState.update { it.copy(importDraft = action.text) }
             MainAction.ClearImportDraft -> _uiState.update { it.copy(importDraft = null, importDraftFailure = null) }
@@ -472,28 +470,10 @@ class MainViewModel(
         }
     }
 
-    private fun applyKeywordFilter(servers: List<ServersCache>): List<ServersCache> {
-        val keyword = keywordFilter.trim()
-        if (keyword.isEmpty()) return servers
-        val regex = try {
-            Regex(keyword, RegexOption.IGNORE_CASE)
-        } catch (_: PatternSyntaxException) {
-            return servers
-        }
-        return servers.filter { cache ->
-            val profile = cache.profile
-            profile.remarks.matchesPattern(regex, keyword) ||
-                    profile.description.orEmpty().matchesPattern(regex, keyword) ||
-                    profile.server.orEmpty().matchesPattern(regex, keyword) ||
-                    profile.configType.name.matchesPattern(regex, keyword)
-        }
-    }
-
     private fun updateGroupUi(groupId: String, servers: List<ServersCache>) {
-        val filteredServers = applyKeywordFilter(servers)
         mutableServerGroupState(groupId).value = ServerGroupUiState(
-            servers = filteredServers,
-            rows = buildServerRows(groupId, filteredServers)
+            servers = servers,
+            rows = buildServerRows(groupId, servers)
         )
     }
 
@@ -920,7 +900,7 @@ class MainViewModel(
             withContext(ioDispatcher) {
                 try {
                     val groupId = uiState.value.selectedGroupId
-                    val list = if (groupId.isEmpty() && keywordFilter.isEmpty()) {
+                    val list = if (groupId.isEmpty()) {
                         dataSource.getServerGuidList("")
                     } else {
                         currentServers().map { it.guid }
@@ -946,7 +926,7 @@ class MainViewModel(
             withContext(ioDispatcher) {
                 try {
                     val count =
-                        if (uiState.value.selectedGroupId.isEmpty() && keywordFilter.isEmpty()) {
+                        if (uiState.value.selectedGroupId.isEmpty()) {
                             dataSource.removeAllServer()
                         } else {
                             val guids = currentServers().map { it.guid }
@@ -1016,7 +996,7 @@ class MainViewModel(
 
     private fun removeInvalidServerInternal(): Int {
         val visibleServersOnly =
-            uiState.value.selectedGroupId.isNotEmpty() || keywordFilter.isNotBlank()
+            uiState.value.selectedGroupId.isNotEmpty()
         return if (visibleServersOnly) {
             currentServers().sumOf { server ->
                 dataSource.removeInvalidServerByGuid(server.guid)
@@ -1081,9 +1061,6 @@ class MainViewModel(
         if (_uiState.value.groups.none { it.id == id }) return
         mutableServerGroupState(id)
         if (uiState.value.selectedGroupId != id) {
-            // The filter is global across cached groups, so a query typed for one subscription
-            // would otherwise hide another subscription's servers with no visible cause.
-            keywordFilter = ""
             synchronized(serverSelectionLock) {
                 dataSource.setSelectedSubscriptionId(id)
                 _uiState.update { it.copy(selectedGroupId = id) }
@@ -1121,21 +1098,6 @@ class MainViewModel(
                 ensureActive()
                 if (index > 0) delay(32)
                 loadActiveGroup(groupId, forceRefresh = true)
-            }
-        }
-    }
-
-    fun filterConfig(keyword: String) {
-        if (keyword == keywordFilter) return
-        keywordFilter = keyword
-        filterJob?.cancel()
-        filterJob = viewModelScope.launch(defaultDispatcher) {
-            delay(300)
-            val snapshot = cacheMutex.withLock { groupDataCache.toMap() }
-            ensureActive()
-            snapshot.forEach { (groupId, servers) ->
-                ensureActive()
-                updateGroupUi(groupId, servers)
             }
         }
     }
@@ -1307,7 +1269,7 @@ class MainViewModel(
         val message = TestServiceMessage(
             key = AppConfig.MSG_MEASURE_CONFIG_START,
             subscriptionId = groupId,
-            serverGuids = if (keywordFilter.isNotEmpty()) serverGuids else emptyList(),
+            serverGuids = emptyList(),
             onlyTcp = onlyTcp
         )
         _uiState.update {
@@ -1394,7 +1356,6 @@ class MainViewModel(
         preloadJob?.cancel()
         selectedGroupLoadJob?.cancel()
         reloadJob?.cancel()
-        filterJob?.cancel()
         switchServerJob?.cancel()
         switchModel.cancelSwitch()
         cancelAllPing()
