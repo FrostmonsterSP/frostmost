@@ -190,7 +190,7 @@ fun HomeScreen(
     )
 
     val dialogs = rememberHomeDialogs(onAction)
-    dialogs.Show(confirmRemove = uiState.confirmRemove, qrBitmap = uiState.shareQRCodeBitmap)
+    dialogs.Show(qrBitmap = uiState.shareQRCodeBitmap)
     (uiState.importState as? HomeImportState.Confirm)?.let { HomeLinkConfirm(it, onAction) }
 
     // Downloading replaces the page (never an empty home); first run shows only its form.

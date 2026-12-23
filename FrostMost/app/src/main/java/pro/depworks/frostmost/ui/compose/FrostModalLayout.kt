@@ -40,3 +40,16 @@ internal enum class FrostModalKind(val alwaysCenter: Boolean, val dismissOnScrim
     Input(alwaysCenter = false, dismissOnScrimTap = false),
     Qr(alwaysCenter = false, dismissOnScrimTap = true),
 }
+
+/** A window holding text the user typed keeps the scrim from closing it; any other window closes on it. */
+internal fun frostModalKind(keepsInput: Boolean): FrostModalKind =
+    if (keepsInput) FrostModalKind.Input else FrostModalKind.Menu
+
+/**
+ * Below this height the header (≈ 60 dp) and a button row (≈ 64 dp) would leave the content no room:
+ * a phone in landscape with the keyboard up has about 130 dp. There they scroll with the content.
+ */
+internal val FROST_MODAL_PINNED_CHROME_MIN_HEIGHT: Dp = 280.dp
+
+internal fun frostModalPinsChrome(availableHeight: Dp): Boolean =
+    availableHeight >= FROST_MODAL_PINNED_CHROME_MIN_HEIGHT

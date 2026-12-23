@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -337,7 +338,7 @@ fun SettingsEditItem(
     isPassword: Boolean = false,
     keyboardNumber: Boolean = false
 ) {
-    var showDialog by remember { mutableStateOf(false) }
+    var showDialog by rememberSaveable { mutableStateOf(false) }
     val description = if (isPassword) {
         if (value.isEmpty()) null else PASSWORD_MASK
     } else {
@@ -355,8 +356,9 @@ fun SettingsEditItem(
 
     if (showDialog) {
         // The dialog keeps its own state; the stored value is only read here, never written by the
-        // composable: the write goes through the MMKV-backed state the caller passes in.
-        var text by remember { mutableStateOf(value) }
+        // composable: the write goes through the MMKV-backed state the caller passes in. Typed text
+        // survives recreation, except a secret: it is never put into the saved instance state.
+        var text by if (isPassword) remember { mutableStateOf(value) } else rememberSaveable { mutableStateOf(value) }
         FrostInputModal(
             title = title,
             fields = listOf(
@@ -390,7 +392,7 @@ fun SettingsListItem(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    var showDialog by remember { mutableStateOf(false) }
+    var showDialog by rememberSaveable { mutableStateOf(false) }
     val options = entries.zip(values)
     val selectedOption = options.find { it.second == selectedValue } ?: options.firstOrNull()
     val summary = selectedOption?.first.orEmpty()

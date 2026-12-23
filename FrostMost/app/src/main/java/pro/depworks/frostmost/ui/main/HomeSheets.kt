@@ -39,7 +39,12 @@ import kotlinx.coroutines.withContext
  * Which modal the home screen shows; null means none. [AddWithoutInput] is "Other ways" of the first
  * run: its form already shows the input field, so the window offers only the other paths.
  */
-internal enum class HomeSheet { Add, AddWithoutInput, More }
+internal enum class HomeSheet(val keepsInput: Boolean) {
+    /** Holds the link or configuration being typed: a tap on the scrim must not throw it away. */
+    Add(keepsInput = true),
+    AddWithoutInput(keepsInput = false),
+    More(keepsInput = false),
+}
 
 /** Group id the repository uses for "update all subscriptions". */
 private const val ALL_SUBSCRIPTIONS_ID = ""
@@ -75,7 +80,7 @@ internal fun HomeSheetHost(
     }
     val close = { onSheetChange(null) }
     when (sheet) {
-        HomeSheet.Add -> FrostModal(title = stringResource(R.string.home_add), onDismiss = close) {
+        HomeSheet.Add -> FrostModal(title = stringResource(R.string.home_add), onDismiss = close, keepsInput = sheet.keepsInput) {
             AddSheetContent(draft = importDraft, failure = importDraftFailure, onAction = act)
         }
         HomeSheet.AddWithoutInput -> FrostModal(title = stringResource(R.string.home_add_other), onDismiss = close) {

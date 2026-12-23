@@ -4,11 +4,12 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import pro.depworks.frostmost.dto.entities.ProfileItem
 import pro.depworks.frostmost.extension.isComplexType
 import pro.depworks.frostmost.ui.compose.FrostModal
 import pro.depworks.frostmost.ui.compose.FrostModalGroup
@@ -21,8 +22,11 @@ internal class HomeDialogs(private val onAction: (MainAction) -> Unit) {
     var showDelDuplicate by mutableStateOf(false)
     var showDelInvalid by mutableStateOf(false)
     var removeTarget by mutableStateOf<ServerDeleteTarget?>(null)
-    /** The server whose window is open, by GUID; its profile names the window and decides what can be shared. */
-    var serverTarget by mutableStateOf<Pair<String, ProfileItem>?>(null)
+    /**
+     * The server whose window is open, by GUID only: the row is resolved again from the current list
+     * ([resolveServerTarget]), so a restored window never shows a profile that was edited or removed.
+     */
+    var serverGuid by mutableStateOf<String?>(null)
 
     fun remove(confirm: Boolean, guid: String, name: String) {
         if (confirm) removeTarget = ServerDeleteTarget(guid, name) else onAction(MainAction.RemoveServer(guid))
@@ -42,7 +46,7 @@ internal class HomeDialogs(private val onAction: (MainAction) -> Unit) {
     }
 
     @Composable
-    fun Show(confirmRemove: Boolean, qrBitmap: Bitmap?) {
+    fun Show(qrBitmap: Bitmap?) {
         MainDialogs(
             showDelAllConfirm = showDelAll,
             onDismissDelAll = { showDelAll = false },
@@ -57,34 +61,74 @@ internal class HomeDialogs(private val onAction: (MainAction) -> Unit) {
             onDismissRemove = { removeTarget = null },
             onConfirmRemove = { guid -> removeTarget = null; onAction(MainAction.RemoveServer(guid)) },
         )
-        serverTarget?.let { (guid, profile) ->
-            FrostModal(title = profile.remarks, onDismiss = { serverTarget = null }) {
-                serverModalGroups(profile.configType.isComplexType()).forEach { group ->
-                    FrostModalGroup(stringResource(group.titleRes)) {
-                        group.items.forEach { action ->
-                            FrostModalItem(
-                                stringResource(action.labelRes),
-                                danger = action.isDanger,
-                                onClick = {
-                                    // Close first, then act: an edit or a share leaves the screen.
-                                    serverTarget = null
-                                    when (action) {
-                                        ServerMenuAction.ShareQRCode -> onAction(MainAction.ShareQRCode(guid))
-                                        ServerMenuAction.ShareClipboard -> onAction(MainAction.ShareClipboard(guid))
-                                        ServerMenuAction.ShareFullContent -> onAction(MainAction.ShareFullContent(guid))
-                                        ServerMenuAction.Edit -> onAction(MainAction.EditServer(guid, profile))
-                                        ServerMenuAction.Delete -> remove(confirmRemove, guid, profile.remarks)
-                                    }
-                                },
-                            )
-                        }
+        if (qrBitmap != null) {
+            FrostQrModal(bitmap = qrBitmap, onDismiss = { onAction(MainAction.DismissQRCodeDialog) })
+        }
+    }
+
+    /** The window of the server [serverGuid] names; nothing when that server is no longer in [rows]. */
+    @Composable
+    fun ServerWindow(rows: List<ServerRowUiModel>, confirmRemove: Boolean) {
+        val row = resolveServerTarget(serverGuid, rows) ?: return
+        val guid = row.guid
+        val profile = row.profile
+        FrostModal(title = profile.remarks, onDismiss = { serverGuid = null }) {
+            serverModalGroups(profile.configType.isComplexType()).forEach { group ->
+                FrostModalGroup(stringResource(group.titleRes)) {
+                    group.items.forEach { action ->
+                        FrostModalItem(
+                            stringResource(action.labelRes),
+                            danger = action.isDanger,
+                            onClick = {
+                                // Close first, then act: an edit or a share leaves the screen.
+                                serverGuid = null
+                                when (action) {
+                                    ServerMenuAction.ShareQRCode -> onAction(MainAction.ShareQRCode(guid))
+                                    ServerMenuAction.ShareClipboard -> onAction(MainAction.ShareClipboard(guid))
+                                    ServerMenuAction.ShareFullContent -> onAction(MainAction.ShareFullContent(guid))
+                                    ServerMenuAction.Edit -> onAction(MainAction.EditServer(guid, profile))
+                                    ServerMenuAction.Delete -> remove(confirmRemove, guid, profile.remarks)
+                                }
+                            },
+                        )
                     }
                 }
             }
         }
-        if (qrBitmap != null) {
-            FrostQrModal(bitmap = qrBitmap, onDismiss = { onAction(MainAction.DismissQRCodeDialog) })
-        }
+    }
+
+    companion object {
+        /**
+         * Keeps the open confirmations and the open server window across activity recreation. Only
+         * domain ids and the shown name are saved, never a profile.
+         */
+        fun saver(onAction: (MainAction) -> Unit): Saver<HomeDialogs, Any> = listSaver(
+            save = {
+                listOf(
+                    it.showDelAll,
+                    it.showDelDuplicate,
+                    it.showDelInvalid,
+                    it.removeTarget?.guid,
+                    it.removeTarget?.profileName,
+                    it.serverGuid,
+                )
+            },
+            restore = { saved ->
+                HomeDialogs(onAction).apply {
+                    showDelAll = saved[0] as Boolean
+                    showDelDuplicate = saved[1] as Boolean
+                    showDelInvalid = saved[2] as Boolean
+                    val removeGuid = saved[3] as String?
+                    val removeName = saved[4] as String?
+                    removeTarget = if (removeGuid != null && removeName != null) {
+                        ServerDeleteTarget(removeGuid, removeName)
+                    } else {
+                        null
+                    }
+                    serverGuid = saved[5] as String?
+                }
+            },
+        )
     }
 }
 
@@ -92,5 +136,11 @@ internal class HomeDialogs(private val onAction: (MainAction) -> Unit) {
 @Composable
 internal fun rememberHomeDialogs(onAction: (MainAction) -> Unit): HomeDialogs {
     val latest by rememberUpdatedState(onAction)
-    return remember { HomeDialogs { action -> latest(action) } }
+    return rememberSaveable(saver = HomeDialogs.saver { action -> latest(action) }) {
+        HomeDialogs { action -> latest(action) }
+    }
 }
+
+/** The row of the server whose window is open, found again by its GUID in the current list. */
+internal fun resolveServerTarget(guid: String?, rows: List<ServerRowUiModel>): ServerRowUiModel? =
+    guid?.let { id -> rows.firstOrNull { it.guid == id } }

@@ -180,7 +180,7 @@ private fun ServerRowMenu(
     onAccent: Boolean,
 ) {
     // The window lives in [HomeDialogs], not here: a lazy row can leave the composition while it is open.
-    IconButton(onClick = { dialogs.serverTarget = row.guid to row.profile }) {
+    IconButton(onClick = { dialogs.serverGuid = row.guid }) {
         Icon(
             painterResource(R.drawable.ic_more_vert_24dp),
             contentDescription = stringResource(R.string.home_server_actions_named, row.remarks),

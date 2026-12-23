@@ -108,6 +108,9 @@ internal fun HomeConfigurationList(
     onAccent: Boolean,
 ) {
     val serverRows by mainViewModel.serverGroupState(groupId).collectAsStateWithLifecycle()
+    // The server window lives beside the list, not inside a lazy item: a scrolled-away row must not
+    // take its open window with it.
+    dialogs.ServerWindow(rows = serverRows.rows, confirmRemove = uiState.confirmRemove)
     val bottomBar = if (zonePolicy == HomeZonePolicy.TelevisionColumns) {
         0.dp // The TV layout consumes the safe drawing insets around both columns.
     } else {

@@ -52,4 +52,16 @@ class FrostModalLayoutTest {
 
     @Test
     fun formChoiceMarksNothingForAnEmptyValue() = assertNull(formChoiceSelected(listOf("tcp", "udp"), ""))
+
+    @Test
+    fun aModalKeepingInputIgnoresTheScrim() = assertFalse(frostModalKind(keepsInput = true).dismissOnScrimTap)
+
+    @Test
+    fun aPlainModalClosesOnTheScrim() = assertTrue(frostModalKind(keepsInput = false).dismissOnScrimTap)
+
+    @Test
+    fun headerAndButtonsStayPinnedWithRoom() = assertTrue(frostModalPinsChrome(280.dp))
+
+    @Test
+    fun headerAndButtonsScrollAwayWhenTheKeyboardLeavesLittleRoom() = assertFalse(frostModalPinsChrome(279.dp))
 }

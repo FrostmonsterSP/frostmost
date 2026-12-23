@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -81,13 +82,17 @@ import pro.depworks.frostmost.R
  * draws its own scrim and surface, so it looks the same on every screen. Below 600 dp of window width
  * it rises from the bottom, within reach of the thumb; from 600 dp it opens in the centre, where a
  * sheet stretched across a tablet would put its items far from each other.
+ *
+ * [keepsInput] true for a window with a text field: a tap on the scrim then does not close it, so a
+ * stray tap does not throw away what was typed. ✕ and the system back still close it.
  */
 @Composable
 fun FrostModal(
     title: String,
     onDismiss: () -> Unit,
+    keepsInput: Boolean = false,
     content: @Composable FrostModalScope.() -> Unit,
-) = FrostModalFrame(title = title, onDismiss = onDismiss, kind = FrostModalKind.Menu, content = content)
+) = FrostModalFrame(title = title, onDismiss = onDismiss, kind = frostModalKind(keepsInput), content = content)
 
 /**
  * What the content of a modal may use. [columns] is 2 on a wide window: a group lays its items out in
@@ -214,7 +219,7 @@ internal fun FrostModalFrame(
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { dialogWindow?.setDimAmount(0f) }
 
-        Box(
+        BoxWithConstraints(
             Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.scrim.copy(alpha = FROST_MODAL_SCRIM_ALPHA))
@@ -225,6 +230,8 @@ internal fun FrostModalFrame(
                 .imePadding(),
             contentAlignment = if (placement == FrostModalPlacement.Bottom) Alignment.BottomCenter else Alignment.Center,
         ) {
+            // The height left above the keyboard, not the window's: it decides whether the chrome stays pinned.
+            val pinChrome = frostModalPinsChrome(maxHeight)
             val visible = remember { MutableTransitionState(false).apply { targetState = true } }
             AnimatedVisibility(
                 visibleState = visible,
@@ -239,6 +246,7 @@ internal fun FrostModalFrame(
                     onDismiss = onDismiss,
                     placement = placement,
                     maxHeight = windowHeight * FROST_MODAL_MAX_HEIGHT_FRACTION,
+                    pinChrome = pinChrome,
                     scope = scope,
                     footer = footer,
                     content = content,
@@ -260,6 +268,7 @@ private fun ModalCard(
     onDismiss: () -> Unit,
     placement: FrostModalPlacement,
     maxHeight: Dp,
+    pinChrome: Boolean,
     scope: FrostModalScope,
     footer: (@Composable FrostModalScope.() -> Unit)?,
     content: @Composable FrostModalScope.() -> Unit,
@@ -273,7 +282,9 @@ private fun ModalCard(
     val outer = if (placement == FrostModalPlacement.Bottom) {
         Modifier.widthIn(max = FROST_MODAL_MAX_WIDTH).fillMaxWidth()
     } else {
-        Modifier.safeDrawingPadding().padding(FrostSpacing.l).widthIn(max = FROST_MODAL_MAX_WIDTH).fillMaxWidth()
+        // With little height left the outer margin goes first: the content needs every dp of it.
+        Modifier.safeDrawingPadding().padding(if (pinChrome) FrostSpacing.l else 0.dp)
+            .widthIn(max = FROST_MODAL_MAX_WIDTH).fillMaxWidth()
     }
     FrostSurface(
         colors = frostPageColors(),
@@ -284,25 +295,35 @@ private fun ModalCard(
         shape = shape,
         elevation = FrostElevation.overlay,
     ) {
-        Column(
-            Modifier.then(
-                if (placement == FrostModalPlacement.Bottom) Modifier.navigationBarsPadding() else Modifier
-            )
-        ) {
-            ModalHeader(title = title, onDismiss = onDismiss)
+        val base = if (placement == FrostModalPlacement.Bottom) Modifier.navigationBarsPadding() else Modifier
+        val body: @Composable (Modifier) -> Unit = { modifier ->
             Column(
-                Modifier
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = FrostSpacing.xl, end = FrostSpacing.xl, bottom = FrostSpacing.xl),
+                modifier.padding(start = FrostSpacing.xl, end = FrostSpacing.xl, bottom = FrostSpacing.xl),
                 verticalArrangement = Arrangement.spacedBy(FrostSpacing.m),
             ) {
                 scope.content()
             }
+        }
+        val buttons: @Composable () -> Unit = {
             if (footer != null) {
                 Box(Modifier.padding(start = FrostSpacing.xl, end = FrostSpacing.xl, bottom = FrostSpacing.l)) {
                     scope.footer()
                 }
+            }
+        }
+        if (pinChrome) {
+            Column(base) {
+                ModalHeader(title = title, onDismiss = onDismiss)
+                body(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()))
+                buttons()
+            }
+        } else {
+            // Too little height for a pinned header and button row: everything scrolls as one, so the
+            // first and the last field stay reachable above the keyboard.
+            Column(base.verticalScroll(rememberScrollState())) {
+                ModalHeader(title = title, onDismiss = onDismiss)
+                body(Modifier)
+                buttons()
             }
         }
     }
@@ -449,7 +470,8 @@ fun FrostDeleteConfirmModal(
 
 /**
  * A short form in a modal. The scrim does not close it: the text typed so far is not saved yet.
- * The fields scroll and rise above the keyboard; the buttons stay pinned under them. The caller
+ * The first field takes the focus when the window opens. The fields scroll and rise above the
+ * keyboard; the buttons stay pinned under them while there is room. The caller
  * closes the window in [onConfirm], as it decides whether the value is accepted.
  */
 @Composable
@@ -461,6 +483,7 @@ fun FrostInputModal(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val firstField = remember { FocusRequester() }
     FrostModalFrame(
         title = title,
         onDismiss = onDismiss,
@@ -480,6 +503,7 @@ fun FrostInputModal(
                 value = field.value,
                 onValueChange = { onFieldChange(index, it) },
                 label = field.label,
+                modifier = if (index == 0) Modifier.focusRequester(firstField) else Modifier,
                 singleLine = field.isSecret,
                 maxLines = if (field.isSecret) 1 else 5,
                 visualTransformation = if (masked) PasswordVisualTransformation() else VisualTransformation.None,
@@ -504,6 +528,8 @@ fun FrostInputModal(
                 },
             )
         }
+        // A form starts in its first field, for touch, keyboard and remote alike.
+        if (fields.isNotEmpty()) LaunchedEffect(Unit) { firstField.requestFocus() }
     }
 }
 

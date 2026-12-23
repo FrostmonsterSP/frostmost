@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -196,10 +197,10 @@ fun BackupScreen(
 ) {
     val isLoading by isLoadingState.collectAsStateWithLifecycle()
     val currentWebDavConfig by webDavConfigState.collectAsStateWithLifecycle()
-    var showBackupDialog by remember { mutableStateOf(false) }
-    var showRestoreDialog by remember { mutableStateOf(false) }
-    var showCleanupDialog by remember { mutableStateOf(false) }
-    var showWebDavDialog by remember { mutableStateOf(false) }
+    var showBackupDialog by rememberSaveable { mutableStateOf(false) }
+    var showRestoreDialog by rememberSaveable { mutableStateOf(false) }
+    var showCleanupDialog by rememberSaveable { mutableStateOf(false) }
+    var showWebDavDialog by rememberSaveable { mutableStateOf(false) }
 
     val webDavSummary = currentWebDavConfig?.baseUrl
 
@@ -305,10 +306,11 @@ private fun WebDavInputModal(
     onSave: (WebDavConfig) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var url by remember { mutableStateOf(initialConfig?.baseUrl ?: "") }
-    var username by remember { mutableStateOf(initialConfig?.username ?: "") }
+    var url by rememberSaveable { mutableStateOf(initialConfig?.baseUrl ?: "") }
+    var username by rememberSaveable { mutableStateOf(initialConfig?.username ?: "") }
+    // The password is the one field not saved into the instance state: a secret stays in memory only.
     var password by remember { mutableStateOf(initialConfig?.password ?: "") }
-    var remotePath by remember { mutableStateOf(initialConfig?.remoteBasePath ?: "/") }
+    var remotePath by rememberSaveable { mutableStateOf(initialConfig?.remoteBasePath ?: "/") }
 
     val fields = listOf(
         InputField(
