@@ -149,6 +149,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          fetch-depth: '0'
 
       - name: Check tag and channel against versionName
         env:
@@ -157,6 +159,9 @@ jobs:
         run: |
           set -euo pipefail
           VERSION=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' FrostMost/app/build.gradle.kts)
+          # Match the Gradle version suffix without evaluating the build script.
+          COMMIT_SHA=$(git rev-parse --short=8 HEAD)
+          VERSION="${VERSION//\$commitSha/$COMMIT_SHA}"
           if [ "$RELEASE_TAG" != "$VERSION" ]; then
             echo "::error::release_tag $RELEASE_TAG differs from versionName $VERSION; the updater compares the tag with the APK's versionName."
             exit 1
@@ -209,6 +214,7 @@ jobs:
         with:
           file: release-files/*
           tag: ${{ inputs.release_tag }}
+          target_commit: ${{ github.sha }}
           release_name: FrostMost ${{ inputs.release_tag }} (${{ inputs.channel }})
           file_glob: true
           # The prerelease flag is the channel marker: stable releases are regular ones,
