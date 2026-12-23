@@ -77,14 +77,46 @@ class MainImportMenuTest {
         assertTrue(HomeMenuItem.entries.none { it.destination == MainDestination.Promotion })
 
     @Test
-    fun serversModalCoversEveryListActionOnce() =
-        assertEquals(MainMoreMenuAction.entries.sorted(), serversModalGroups().flatMap { it.items }.sorted())
+    fun serversModalCoversEveryListActionOnceWhenIdle() = assertEquals(
+        (MainMoreMenuAction.entries - MainMoreMenuAction.StopTesting).sorted(),
+        serversModalGroups(isTesting = false).flatMap { it.items }.sorted(),
+    )
 
     @Test
-    fun serversModalCleanupIsTheOnlyDangerGroup() = assertEquals(
-        listOf(R.string.modal_group_cleanup),
-        serversModalGroups().filter { group -> group.items.any { it.isDanger } }.map { it.titleRes },
-    )
+    fun serversModalOffersOnlyStopInCheckGroupWhileTesting() {
+        val groups = serversModalGroups(isTesting = true)
+        assertEquals(
+            listOf(MainMoreMenuAction.StopTesting),
+            groups.single { it.titleRes == R.string.modal_group_check }.items,
+        )
+        assertEquals(
+            serversModalGroups(isTesting = false).filter { it.titleRes != R.string.modal_group_check },
+            groups.filter { it.titleRes != R.string.modal_group_check },
+        )
+    }
+
+    @Test
+    fun serversModalCleanupIsTheOnlyDangerGroup() {
+        for (testing in listOf(false, true)) {
+            assertEquals(
+                listOf(R.string.modal_group_cleanup),
+                serversModalGroups(testing).filter { group -> group.items.any { it.isDanger } }.map { it.titleRes },
+            )
+        }
+    }
+
+    @Test
+    fun serversWindowChecksAndStopsTheGroupItShows() {
+        val sent = mutableListOf<MainAction>()
+        val dialogs = HomeDialogs { sent += it }
+        dialogs.onMenu(MainMoreMenuAction.TestAllRealPing, "shown-group")
+        dialogs.onMenu(MainMoreMenuAction.TestAll, "shown-group")
+        dialogs.onMenu(MainMoreMenuAction.StopTesting, "shown-group")
+        assertEquals(
+            listOf(MainAction.TestGroupServers("shown-group"), MainAction.TestAllServers, MainAction.CancelTesting),
+            sent,
+        )
+    }
 
     @Test
     fun serverModalHidesLinkSharesForComplexProfiles() = assertEquals(

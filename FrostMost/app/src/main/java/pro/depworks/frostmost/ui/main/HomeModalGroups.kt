@@ -56,9 +56,19 @@ internal fun menuModalGroups(): List<HomeModalGroup<HomeMenuItem>> = listOf(
     ),
 )
 
-/** The list menu of the servers section; the clean-up group is the destructive one. */
-internal fun serversModalGroups(): List<HomeModalGroup<MainMoreMenuAction>> = listOf(
-    HomeModalGroup(R.string.modal_group_check, listOf(MainMoreMenuAction.TestAll, MainMoreMenuAction.TestAllRealPing)),
+/**
+ * The commands under the list of the servers window; the clean-up group is the destructive one.
+ * While a check runs, the check group offers only to stop it: the window is the one place it starts.
+ */
+internal fun serversModalGroups(isTesting: Boolean): List<HomeModalGroup<MainMoreMenuAction>> = listOf(
+    HomeModalGroup(
+        R.string.modal_group_check,
+        if (isTesting) {
+            listOf(MainMoreMenuAction.StopTesting)
+        } else {
+            listOf(MainMoreMenuAction.TestAll, MainMoreMenuAction.TestAllRealPing)
+        },
+    ),
     HomeModalGroup(R.string.modal_group_order, listOf(MainMoreMenuAction.SortByTestResults, MainMoreMenuAction.LocateSelected)),
     HomeModalGroup(R.string.modal_group_subscription, listOf(MainMoreMenuAction.UpdateSubscriptions, MainMoreMenuAction.ExportAll)),
     HomeModalGroup(

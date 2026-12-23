@@ -1,9 +1,6 @@
 package pro.depworks.frostmost.ui.main
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,8 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,15 +29,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -67,18 +56,14 @@ import pro.depworks.frostmost.ui.compose.frostInnerColors
 @Composable
 internal fun HomeConfigurationList(
     groupId: String,
-    focusServers: Boolean,
-    onServersFocused: () -> Unit,
     onOpenServers: () -> Unit,
     routingAvailable: Boolean,
     preset: RoutingType?,
     presetLoaded: Boolean,
-    selectedServerName: String?,
     onAction: (MainAction) -> Unit,
     mainViewModel: MainViewModel,
     uiState: MainUiState,
     dialogs: HomeDialogs,
-    isTesting: Boolean,
     onAddOwnRules: () -> Unit,
     /**
      * Whether this list owns the vertical scroll of the page ([HomeZonePolicy.Fixed]) or the page
@@ -96,84 +81,18 @@ internal fun HomeConfigurationList(
     onAccent: Boolean,
 ) {
     val serverRows by mainViewModel.serverGroupState(groupId).collectAsStateWithLifecycle()
-    // The server window lives beside the list, not inside a lazy item: a scrolled-away row must not
-    // take its open window with it.
+    // The window of one server outlives the servers window that opened it: ⋯ on a row closes the
+    // list and leaves this one open, so it is hosted here, beside the rows on the home screen.
     dialogs.ServerWindow(rows = serverRows.rows, confirmRemove = uiState.confirmRemove)
     val bottomBar = if (zonePolicy == HomeZonePolicy.Columns) {
         0.dp // The two-column layout consumes the safe drawing insets around both columns.
     } else {
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     }
-    val listState = rememberLazyListState()
-    val headingFocus = remember { FocusRequester() }
-    val headingView = remember { BringIntoViewRequester() }
-    LaunchedEffect(focusServers, zonePolicy) {
-        if (!focusServers) return@LaunchedEffect
-        if (zonePolicy == HomeZonePolicy.ScrollAll) {
-            headingView.bringIntoView()
-        } else {
-            // The first item is the rules row. Compose the heading before requesting focus.
-            listState.scrollToItem(1)
-        }
-        headingFocus.requestFocus()
-        onServersFocused()
-    }
-
     val rules: @Composable () -> Unit = {
         RulesRow(preset, presetLoaded, routingAvailable, onAction, onAddOwnRules, onAccent)
     }
-    val header: @Composable () -> Unit = {
-        FrostSurface(colors = sectionPlateColors(onAccent), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(vertical = FrostSpacing.xs)) {
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    // Preserve space for the heading on narrow screens and at large font sizes.
-                    val showLabel = maxWidth >= 300.dp * LocalDensity.current.fontScale
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = FrostSpacing.l),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(
-                            Modifier.weight(1f)
-                                .bringIntoViewRequester(headingView)
-                                .focusRequester(headingFocus)
-                                .focusable()
-                                .semantics(mergeDescendants = true) { heading() },
-                        ) {
-                            Text(stringResource(R.string.home_servers), style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                selectedServerName ?: stringResource(R.string.home_server_none),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = sectionMuted(onAccent),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        CheckTestButton(groupId, isTesting, onAction, onAccent, showLabel)
-                        IconButton(onClick = onOpenServers) {
-                            Icon(
-                                painterResource(R.drawable.ic_more_vert_24dp),
-                                contentDescription = stringResource(R.string.home_servers_menu),
-                                tint = sectionMuted(onAccent),
-                            )
-                        }
-                    }
-                }
-                if (serverRows.rows.isEmpty()) {
-                    Text(
-                        stringResource(R.string.home_servers_empty),
-                        modifier = Modifier.padding(horizontal = FrostSpacing.cardPadding, vertical = FrostSpacing.m),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = sectionMuted(onAccent),
-                    )
-                }
-            }
-        }
-    }
-    val rowContent: @Composable (ServerRowUiModel) -> Unit = { row ->
-        FrostSurface(colors = sectionPlateColors(onAccent), modifier = Modifier.fillMaxWidth()) {
-            ServerRow(row, row.guid == uiState.selectedGuid, dialogs, onAction, onAccent)
-        }
-    }
+    val servers: @Composable () -> Unit = { ServersRow(onOpenServers, onAccent) }
     val padding = PaddingValues(
         start = FrostSpacing.screenH,
         end = FrostSpacing.screenH,
@@ -184,21 +103,43 @@ internal fun HomeConfigurationList(
         // The parent scrolls the page and gives this column unbounded height.
         Column(Modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(FrostSpacing.s)) {
             rules()
-            header()
-            serverRows.rows.forEach { row ->
-                key(row.guid) { rowContent(row) }
-            }
+            servers()
         }
     } else {
         LazyColumn(
-            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = padding,
             verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
         ) {
             item(key = "routing") { rules() }
-            item(key = "servers") { header() }
-            items(serverRows.rows, key = { "server-${it.guid}" }) { row -> rowContent(row) }
+            item(key = "servers") { servers() }
+        }
+    }
+}
+
+/**
+ * "Servers": one row that opens the servers window, the same shape as "Rules" but without a value.
+ * The list, its search and its commands all live in that window ([ServersWindow]).
+ */
+@Composable
+private fun ServersRow(onOpen: () -> Unit, onAccent: Boolean) {
+    FrostSurface(
+        colors = sectionPlateColors(onAccent),
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = FrostSpacing.rowHeight).padding(horizontal = FrostSpacing.l),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
+        ) {
+            Text(
+                stringResource(R.string.home_servers),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                color = sectionContent(onAccent),
+            )
+            Icon(painterResource(R.drawable.ic_chevron_right_24dp), contentDescription = null)
         }
     }
 }
@@ -288,48 +229,22 @@ private fun RulesRow(
 }
 
 /**
- * "Check" / "Stop" of the servers section, at the end of the section
- * header: an icon button whose state is the label too, so it is never an unlabelled glyph.
- * The group travels with the action, so a tap measures the list on screen.
+ * The servers window: the search on top, then the servers of [groupId], then the list commands.
+ * A query replaces the list and the commands with its matches. Choosing a server closes the window,
+ * like choosing a preset closes "Rules".
  */
-@Composable
-private fun CheckTestButton(
-    groupId: String,
-    isTesting: Boolean,
-    onAction: (MainAction) -> Unit,
-    onAccent: Boolean,
-    showLabel: Boolean,
-) {
-    val label = stringResource(if (isTesting) R.string.home_check_stop else R.string.home_check)
-    Row(
-        Modifier
-            .heightIn(min = FrostSpacing.touchTarget)
-            .clip(FrostRadius.chip)
-            .clickable(onClickLabel = label, role = Role.Button) {
-                onAction(if (isTesting) MainAction.CancelTesting else MainAction.TestGroupServers(groupId))
-            },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            painterResource(if (isTesting) R.drawable.ic_stop_24dp else R.drawable.ic_speed_24dp),
-            contentDescription = if (showLabel) null else label,
-            tint = sectionMuted(onAccent),
-            modifier = Modifier.padding(horizontal = if (showLabel) FrostSpacing.xs else FrostSpacing.m).size(24.dp),
-        )
-        if (showLabel) Text(label, style = MaterialTheme.typography.labelLarge, color = sectionContent(onAccent))
-    }
-}
-
 @Composable
 internal fun ServersWindow(
     groupId: String,
     mainViewModel: MainViewModel,
     selectedGuid: String?,
+    isTesting: Boolean,
     dialogs: HomeDialogs,
     onAction: (MainAction) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var query by rememberSaveable(groupId) { mutableStateOf("") }
+    val group by mainViewModel.serverGroupState(groupId).collectAsStateWithLifecycle()
     FrostModal(
         title = stringResource(R.string.home_servers),
         onDismiss = onDismiss,
@@ -337,15 +252,24 @@ internal fun ServersWindow(
     ) {
         SearchTextField(query, { query = it }, Modifier.fillMaxWidth())
         if (query.isBlank()) {
-            serversModalGroups().forEach { group ->
-                FrostModalGroup(stringResource(group.titleRes)) {
-                    group.items.forEach { action ->
+            if (group.rows.isEmpty()) {
+                Text(
+                    stringResource(R.string.home_servers_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                ServerList(groupId, group.rows, selectedGuid, dialogs, onAction, onDismiss)
+            }
+            serversModalGroups(isTesting).forEach { commands ->
+                FrostModalGroup(stringResource(commands.titleRes)) {
+                    commands.items.forEach { action ->
                         FrostModalItem(
                             stringResource(action.labelRes),
                             danger = action.isDanger,
                             onClick = {
                                 onDismiss()
-                                dialogs.onMenu(action)
+                                dialogs.onMenu(action, groupId)
                             },
                         )
                     }
@@ -360,23 +284,49 @@ internal fun ServersWindow(
                     if (rows.isEmpty()) {
                         Text(stringResource(R.string.home_search_nothing, query.trim()))
                     } else {
-                        // Bound the viewport inside the modal's scrollable body for large subscriptions.
-                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
-                            items(rows, key = { it.guid }) { row ->
-                                ServerRow(
-                                    row, row.guid == selectedGuid, dialogs,
-                                    onAction = { action ->
-                                        onDismiss()
-                                        onAction(action)
-                                    },
-                                    onAccent = false,
-                                    onOpenMenu = onDismiss,
-                                )
-                            }
-                        }
+                        ServerList(groupId, rows, selectedGuid, dialogs, onAction, onDismiss, locateSelected = false)
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * The rows of the servers window, in a viewport bounded inside the modal's scrollable body so a
+ * large subscription does not push the commands out of reach. With [locateSelected] the list opens
+ * on the selected server: the position is looked up by GUID once the rows are there and only moves
+ * the scroll, it never names a server.
+ */
+@Composable
+private fun ServerList(
+    groupId: String,
+    rows: List<ServerRowUiModel>,
+    selectedGuid: String?,
+    dialogs: HomeDialogs,
+    onAction: (MainAction) -> Unit,
+    onDismiss: () -> Unit,
+    locateSelected: Boolean = true,
+) {
+    val listState = rememberLazyListState()
+    var located by rememberSaveable(groupId) { mutableStateOf(!locateSelected) }
+    LaunchedEffect(rows, located) {
+        if (located || rows.isEmpty()) return@LaunchedEffect
+        val position = rows.indexOfFirst { it.guid == selectedGuid }
+        if (position > 0) listState.scrollToItem(position)
+        located = true
+    }
+    LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+        items(rows, key = { it.guid }) { row ->
+            ServerRow(
+                row, row.guid == selectedGuid, dialogs,
+                onAction = { action ->
+                    onDismiss()
+                    onAction(action)
+                },
+                onAccent = false,
+                onOpenMenu = onDismiss,
+            )
         }
     }
 }

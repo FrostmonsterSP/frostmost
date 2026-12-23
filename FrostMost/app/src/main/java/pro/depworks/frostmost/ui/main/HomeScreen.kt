@@ -157,7 +157,6 @@ internal fun HomeScreen(
     //
     // The configuration area is one lazy list so the page has a single vertical scroll owner; the
     // screen falls back to scrolling the page itself when the connection area cannot stay fixed.
-    var focusServers by remember { mutableStateOf(false) }
     val isTelevision = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
         Configuration.UI_MODE_TYPE_TELEVISION
     val windowSize = LocalWindowInfo.current.containerSize
@@ -193,7 +192,7 @@ internal fun HomeScreen(
     serversWindowGroup?.let { groupId ->
         if (groupId == displayedGroup) {
             ServersWindow(
-                groupId, mainViewModel, uiState.selectedGuid, dialogs, onAction,
+                groupId, mainViewModel, uiState.selectedGuid, uiState.isTesting, dialogs, onAction,
                 onDismiss = { serversWindowGroup = null },
             )
         } else if (uiState.groups.isNotEmpty()) {
@@ -284,7 +283,7 @@ internal fun HomeScreen(
                                     HomeIssueStrip(
                                         issue = it,
                                         onAccent = onAccent,
-                                        onOtherServer = { focusServers = true },
+                                        onOtherServer = { serversWindowGroup = displayedGroup },
                                         onAllowVpn = { onAction(MainAction.ToggleService) },
                                     )
                                 }
@@ -297,18 +296,14 @@ internal fun HomeScreen(
                             // stored selection is the only group there is to show.
                             groupId = displayedGroup,
                             onOpenServers = { serversWindowGroup = displayedGroup },
-                            focusServers = focusServers,
-                            onServersFocused = { focusServers = false },
                             // Routing needs a card: with no subscription there is no preset to change.
                             routingAvailable = card != null,
                             preset = uiState.routingPreset,
                             presetLoaded = uiState.routingPresetLoaded,
-                            selectedServerName = serverName,
                             onAction = onAction,
                             mainViewModel = mainViewModel,
                             uiState = uiState,
                             dialogs = dialogs,
-                            isTesting = uiState.isTesting,
                             onAddOwnRules = { sheet = HomeSheet.Add },
                             // Tells the list whether it is the scroll owner or the page is: claiming the
                             // viewport inside the page's own scroll crashes with infinite height constraints.

@@ -68,10 +68,9 @@ sealed interface MainAction {
     data object ToggleService : MainAction
     data object TestCurrentServer : MainAction
     data object TestAllServers : MainAction
-    data object TestRealAllServers : MainAction
     /**
-     * Measures the delay of the servers of [groupId]. The home screen's own Check button uses this
-     * form: the group it shows is not always the one the ViewModel has selected (a card can be shown
+     * Measures the real delay of the servers of [groupId]. The servers window uses this form: the
+     * group it shows is not always the one the ViewModel has selected (a card can be shown
      * while the stored selection still names another group), so the group has to travel with the
      * action instead of being read from the selection afterwards.
      */

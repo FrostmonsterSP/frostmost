@@ -32,7 +32,8 @@ internal class HomeDialogs(private val onAction: (MainAction) -> Unit) {
         if (confirm) removeTarget = ServerDeleteTarget(guid, name) else onAction(MainAction.RemoveServer(guid))
     }
 
-    fun onMenu(action: MainMoreMenuAction) = when (action) {
+    /** A command of the servers window showing [groupId]; a real-delay check measures that list. */
+    fun onMenu(action: MainMoreMenuAction, groupId: String) = when (action) {
         MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
         MainMoreMenuAction.DeleteAll -> showDelAll = true
         MainMoreMenuAction.DeleteDuplicate -> showDelDuplicate = true
@@ -41,7 +42,8 @@ internal class HomeDialogs(private val onAction: (MainAction) -> Unit) {
         MainMoreMenuAction.LocateSelected -> onAction(MainAction.LocateSelectedServer)
         MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
         MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
-        MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
+        MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestGroupServers(groupId))
+        MainMoreMenuAction.StopTesting -> onAction(MainAction.CancelTesting)
         MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
     }
 
