@@ -80,8 +80,19 @@ internal fun HomeSheetHost(
     }
     val close = { onSheetChange(null) }
     when (sheet) {
-        HomeSheet.Add -> FrostModal(title = stringResource(R.string.home_add), onDismiss = close, keepsInput = sheet.keepsInput) {
-            AddSheetContent(draft = importDraft, failure = importDraftFailure, onAction = act)
+        HomeSheet.Add -> {
+            // The modal moves its content between pinned and scrolling layouts as the IME
+            // and orientation change. Keep the edit in the host until this sheet closes.
+            var text by rememberSaveable(importDraft) { mutableStateOf(importDraft.orEmpty()) }
+            FrostModal(title = stringResource(R.string.home_add), onDismiss = close, keepsInput = sheet.keepsInput) {
+                AddSheetContent(
+                    text = text,
+                    onTextChange = { text = it },
+                    draft = importDraft,
+                    failure = importDraftFailure,
+                    onAction = act,
+                )
+            }
         }
         HomeSheet.AddWithoutInput -> FrostModal(title = stringResource(R.string.home_add_other), onDismiss = close) {
             AddWaysContent(onAction = act, onNavigate = navigate)
@@ -113,15 +124,20 @@ internal fun rememberImportKind(text: String): ImportKind? {
 }
 
 @Composable
-private fun FrostModalScope.AddSheetContent(draft: String?, failure: SubscriptionFailure?, onAction: (MainAction) -> Unit) {
-    var text by rememberSaveable(draft) { mutableStateOf(draft.orEmpty()) }
+private fun FrostModalScope.AddSheetContent(
+    text: String,
+    onTextChange: (String) -> Unit,
+    draft: String?,
+    failure: SubscriptionFailure?,
+    onAction: (MainAction) -> Unit,
+) {
     val kind = rememberImportKind(text)
     // The failure belongs to the address that failed; editing the field hides it.
     val shownFailure = failure?.takeIf { text.trim() == draft?.trim() }
     Column(verticalArrangement = Arrangement.spacedBy(FrostSpacing.s)) {
         FrostTextField(
             value = text,
-            onValueChange = { text = it },
+            onValueChange = onTextChange,
             label = stringResource(R.string.home_add_input_label),
             isError = kind == ImportKind.Invalid || shownFailure != null,
             maxLines = 4,
