@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.Context
 import androidx.core.content.ContextCompat
 import androidx.work.Configuration
-import androidx.work.WorkManager
 import pro.depworks.frostmost.AppConfig.ANG_PACKAGE
 import pro.depworks.frostmost.handler.AppLocaleManager
 import pro.depworks.frostmost.handler.MmkvManager
@@ -12,7 +11,7 @@ import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.handler.SubscriptionUpdater
 import pro.depworks.frostmost.ui.compose.ThemeManager
 
-class FrostMostApplication : Application() {
+class FrostMostApplication : Application(), Configuration.Provider {
     companion object {
         lateinit var application: FrostMostApplication
     }
@@ -26,10 +25,14 @@ class FrostMostApplication : Application() {
         application = this
     }
 
-    private val workManagerConfiguration: Configuration = Configuration.Builder()
-        .setDefaultProcessName("${ANG_PACKAGE}:bg")
-        .setWorkerFactory(SubscriptionUpdater.WorkerFactory)
-        .build()
+    // Keep RemoteWorkManager and AndroidX SystemJobService in the same process so
+    // both schedulers share one Processor. Daemon and test processes need no eager setup.
+    override val workManagerConfiguration: Configuration by lazy {
+        Configuration.Builder()
+            .setDefaultProcessName(ANG_PACKAGE)
+            .setWorkerFactory(SubscriptionUpdater.WorkerFactory)
+            .build()
+    }
 
     /**
      * Initializes the application.
@@ -40,9 +43,6 @@ class FrostMostApplication : Application() {
         MmkvManager.initialize(this)
 
         AppLocaleManager.initialize(this)
-
-        // Initialize WorkManager with the custom configuration
-        WorkManager.initialize(this, workManagerConfiguration)
 
         // Ensure critical preference defaults are present in MMKV early
         SettingsManager.initApp(this)

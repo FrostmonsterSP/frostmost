@@ -291,7 +291,7 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="${applicationId}.action.widget.click" />
-                <action android:name="${applicationId}.action.activity" />
+                <action android:name="${applicationId}.action.widget.state" />
             </intent-filter>
         </receiver>
         <receiver
@@ -352,11 +352,6 @@
                 tools:node="remove" />
 
         </provider>
-
-        <service
-            android:name="androidx.work.multiprocess.RemoteWorkManagerService"
-            android:exported="false"
-            android:process=":bg" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

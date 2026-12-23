@@ -2,6 +2,7 @@ package pro.depworks.frostmost.handler
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 
 class SplitAppListTest {
@@ -71,5 +72,25 @@ class SplitAppListTest {
     @Test
     fun keepsTheSelectionWhenTheDownloadFails() {
         assertNull(SplitAppList.load("https://example.test/list") { null })
+    }
+
+    @Test
+    fun periodicFetchRetriesOnlyWhenThereIsNoResponse() {
+        assertSame(SplitAppList.PeriodicFetch.Unavailable, SplitAppList.classifyPeriodic(null))
+    }
+
+    @Test
+    fun periodicFetchKeepsTheSelectionForAnInvalidOrEmptyList() {
+        assertSame(SplitAppList.PeriodicFetch.Rejected, SplitAppList.classifyPeriodic("com.example.app\nnot a package"))
+        assertSame(SplitAppList.PeriodicFetch.Rejected, SplitAppList.classifyPeriodic("# only a comment\n"))
+        assertSame(SplitAppList.PeriodicFetch.Rejected, SplitAppList.classifyPeriodic(""))
+    }
+
+    @Test
+    fun periodicFetchAppliesAValidListAsTheStrictParserReadsIt() {
+        assertEquals(
+            SplitAppList.PeriodicFetch.Valid(setOf("org.telegram.messenger", "com.example.app")),
+            SplitAppList.classifyPeriodic("org.telegram.messenger\ncom.example.app\norg.telegram.messenger\n"),
+        )
     }
 }

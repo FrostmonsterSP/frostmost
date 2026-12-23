@@ -73,24 +73,26 @@ class WidgetProvider : AppWidgetProvider() {
             } else {
                 LauncherManager.startServiceFromToggle(context)
             }
-        } else if (AppConfig.BROADCAST_ACTION_ACTIVITY == intent.action) {
+        } else if (AppConfig.BROADCAST_ACTION_WIDGET_STATE == intent.action) {
+            val isRunning = runningStateFor(intent.getIntExtra("key", 0)) ?: return
             AppWidgetManager.getInstance(context)?.let { manager ->
-                when (intent.getIntExtra("key", 0)) {
-                    AppConfig.MSG_STATE_RUNNING, AppConfig.MSG_STATE_START_SUCCESS -> {
-                        updateWidgetBackground(
-                            context, manager, manager.getAppWidgetIds(ComponentName(context, WidgetProvider::class.java)),
-                            true
-                        )
-                    }
-
-                    AppConfig.MSG_STATE_NOT_RUNNING, AppConfig.MSG_STATE_START_FAILURE, AppConfig.MSG_STATE_STOP_SUCCESS -> {
-                        updateWidgetBackground(
-                            context, manager, manager.getAppWidgetIds(ComponentName(context, WidgetProvider::class.java)),
-                            false
-                        )
-                    }
-                }
+                updateWidgetBackground(
+                    context, manager, manager.getAppWidgetIds(ComponentName(context, WidgetProvider::class.java)),
+                    isRunning
+                )
             }
+        }
+    }
+
+    companion object {
+        /**
+         * The run state a UI message reports, or null when the message says nothing about it.
+         * MessageHelper sends the widget only the messages this maps.
+         */
+        internal fun runningStateFor(what: Int): Boolean? = when (what) {
+            AppConfig.MSG_STATE_RUNNING, AppConfig.MSG_STATE_START_SUCCESS -> true
+            AppConfig.MSG_STATE_NOT_RUNNING, AppConfig.MSG_STATE_START_FAILURE, AppConfig.MSG_STATE_STOP_SUCCESS -> false
+            else -> null
         }
     }
 }

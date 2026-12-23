@@ -4,14 +4,13 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Build
+import android.os.SystemClock
 import pro.depworks.frostmost.AppConfig
-import pro.depworks.frostmost.extension.delay
 import pro.depworks.frostmost.util.LogUtil
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * Watches the network that carries the tunnel and reports topology changes.
@@ -25,16 +24,44 @@ import kotlinx.coroutines.launch
  */
 class NetworkMonitor(
     private val connectivity: ConnectivityManager,
-    private val onUnderlyingNetworksChanged: (Array<Network>?) -> Unit,
-    private val onHandover: () -> Unit,
+    onUnderlyingNetworksChanged: (Array<Network>?) -> Unit,
+    onHandover: () -> Unit,
+    clock: () -> Long = SystemClock::elapsedRealtime,
 ) {
     private companion object {
-        const val HANDOVER_DEBOUNCE_MS = 1000L
+        // NetworkCapabilities.TRANSPORT_* from CELLULAR (0) to USB (8); unknown values read as absent.
+        val TRANSPORTS = 0..8
+
+        fun fingerprintOf(caps: NetworkCapabilities): UpstreamFingerprint {
+            // NOT_ROAMING and NOT_SUSPENDED arrive with API 28, the level the monitor starts at.
+            val hasP = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+            return UpstreamFingerprint(
+                transports = TRANSPORTS.filter(caps::hasTransport).toSet(),
+                notMetered = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+                notRoaming = hasP && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING),
+                notSuspended = hasP && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED),
+            )
+        }
     }
 
-    private var upstream: Network? = null
-    private var handoverJob: Job? = null
+    @Volatile
     private var registered = false
+
+    // Owns the pending handover; tracker.stop() in unregister() cancels it.
+    private val tracker = UpstreamTracker<Network>(
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        clock = clock,
+        onUnderlyingNetworkChanged = { network ->
+            onUnderlyingNetworksChanged(network?.let { arrayOf(it) })
+        },
+        onHandover = {
+            try {
+                onHandover()
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "NetworkMonitor: Failed to handle upstream change", e)
+            }
+        },
+    )
 
     /**
      * Unfortunately registerDefaultNetworkCallback is going to return our VPN interface:
@@ -55,21 +82,18 @@ class NetworkMonitor(
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            val previous = upstream
-            upstream = network
-            onUnderlyingNetworksChanged(arrayOf(network))
-            if (previous != null && previous != network) {
-                scheduleHandover(network)
-            }
+            LogUtil.i(AppConfig.TAG, "NetworkMonitor: Upstream available: $network")
+            tracker.available(network)
         }
 
         override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-            // it's a good idea to refresh capabilities
-            onUnderlyingNetworksChanged(arrayOf(network))
+            // Signal strength and bandwidth updates arrive here many times a minute; the tracker
+            // passes on only a change in what the VPN takes over from its upstream.
+            tracker.capabilitiesChanged(network, fingerprintOf(networkCapabilities))
         }
 
         override fun onLost(network: Network) {
-            onUnderlyingNetworksChanged(null)
+            tracker.lost(network)
         }
     }
 
@@ -79,41 +103,28 @@ class NetworkMonitor(
     fun register() {
         if (registered) return
         try {
+            tracker.start()
             connectivity.requestNetwork(request, callback)
             registered = true
         } catch (e: Exception) {
+            tracker.stop()
             LogUtil.e(AppConfig.TAG, "NetworkMonitor: Failed to request network", e)
         }
     }
 
     /**
      * Stops watching and drops the tracked state. Safe to call more than once.
+     * A pending handover is cancelled. One that already passed its check can still call
+     * onHandover; CoreServiceManager refuses that call because this monitor is no longer its own.
      */
     fun unregister() {
-        handoverJob?.cancel()
-        handoverJob = null
-        upstream = null
+        tracker.stop()
         if (!registered) return
         registered = false
         try {
             connectivity.unregisterNetworkCallback(callback)
         } catch (e: Exception) {
             LogUtil.w(AppConfig.TAG, "NetworkMonitor: Failed to unregister callback", e)
-        }
-    }
-
-    private fun scheduleHandover(network: Network) {
-        LogUtil.i(AppConfig.TAG, "NetworkMonitor: Upstream is now $network")
-        handoverJob?.cancel()
-        handoverJob = CoroutineScope(Dispatchers.IO).launch {
-            try {
-                delay(HANDOVER_DEBOUNCE_MS)
-                onHandover()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "NetworkMonitor: Failed to handle upstream change", e)
-            }
         }
     }
 }

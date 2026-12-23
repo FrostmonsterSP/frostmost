@@ -35,6 +35,27 @@ object SplitAppList {
         return if (entries.isEmpty()) null else SplitAppListEntries(entries.toList(), skipped)
     }
 
+    /** What the periodic task does with a downloaded list. */
+    sealed interface PeriodicFetch {
+        /** No response or an HTTP failure: worth another try. */
+        data object Unavailable : PeriodicFetch
+
+        /** A response that is not a valid list: keep the applied selection and wait for the next period. */
+        data object Rejected : PeriodicFetch
+
+        data class Valid(val packages: Set<String>) : PeriodicFetch
+    }
+
+    /**
+     * Classifies a periodic download. Content does not get better by downloading it again, so
+     * only a missing response is [PeriodicFetch.Unavailable]; retrying a rejected list would
+     * fetch it again and again with WorkManager's backoff.
+     */
+    fun classifyPeriodic(content: String?): PeriodicFetch {
+        if (content == null) return PeriodicFetch.Unavailable
+        return parse(content)?.let(PeriodicFetch::Valid) ?: PeriodicFetch.Rejected
+    }
+
     /**
      * Downloads [url] with [fetch] and reads it, so a slow host becomes a failure rather than a
      * wait. [fetch] is a parameter because the transport is a singleton a unit test cannot stub.

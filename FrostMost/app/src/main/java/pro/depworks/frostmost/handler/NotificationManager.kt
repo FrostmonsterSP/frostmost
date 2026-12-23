@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Build
+import android.os.PowerManager
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import pro.depworks.frostmost.AppConfig
@@ -22,6 +23,7 @@ import pro.depworks.frostmost.util.LogUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.min
@@ -37,6 +39,12 @@ object NotificationManager {
     private var lastQueryTime = 0L
     private var mBuilder: NotificationCompat.Builder? = null
     private var speedNotificationJob: Job? = null
+
+    // Owns the speed loop. Start runs on the reload thread as well as on the main thread
+    // (ACTION_SCREEN_ON), so the job is checked and replaced under speedLock: without it two
+    // loops could poll the core at once.
+    private val speedScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val speedLock = Any()
     private var mNotificationManager: NotificationManager? = null
 
     /**
@@ -45,16 +53,37 @@ object NotificationManager {
      */
     fun startSpeedNotification() {
         if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SPEED_ENABLED) != true) return
-        if (speedNotificationJob != null || CoreServiceManager.isRunning() == false) return
+        synchronized(speedLock) {
+            if (speedNotificationJob != null || CoreServiceManager.isRunning() == false) return
+            // A core reload after a network handover, or a start from boot or always-on VPN, also
+            // calls this while the screen is off; ACTION_SCREEN_ON starts the loop when it is needed.
+            if (!shouldRunSpeedLoop(isScreenInteractive())) {
+                LogUtil.i(AppConfig.TAG, "NotificationManager: speed loop not started, screen is off")
+                return
+            }
 
-        var lastZeroSpeed = false
+            LogUtil.i(AppConfig.TAG, "NotificationManager: speed loop started")
+            var lastZeroSpeed = false
 
-        speedNotificationJob = CoroutineScope(Dispatchers.IO).launch {
-            while (isActive) {
-                lastZeroSpeed = updateSpeedNotificationOnce(lastZeroSpeed)
-                delay(QUERY_INTERVAL_MS)
+            speedNotificationJob = speedScope.launch {
+                while (isActive) {
+                    lastZeroSpeed = updateSpeedNotificationOnce(lastZeroSpeed)
+                    delay(QUERY_INTERVAL_MS)
+                }
             }
         }
+    }
+
+    /**
+     * The speed loop polls the core and reposts the notification every [QUERY_INTERVAL_MS],
+     * so it runs only while the screen is on. When the screen state is unknown the loop runs,
+     * as it did before this check.
+     */
+    internal fun shouldRunSpeedLoop(interactive: Boolean?): Boolean = interactive != false
+
+    private fun isScreenInteractive(): Boolean? {
+        val service = getService() ?: return null
+        return (service.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive
     }
 
     /**
@@ -134,8 +163,10 @@ object NotificationManager {
         service.stopForeground(Service.STOP_FOREGROUND_REMOVE)
 
         mBuilder = null
-        speedNotificationJob?.cancel()
-        speedNotificationJob = null
+        synchronized(speedLock) {
+            speedNotificationJob?.cancel()
+            speedNotificationJob = null
+        }
         mNotificationManager = null
     }
 
@@ -143,9 +174,14 @@ object NotificationManager {
      * Stops the speed notification.
      */
     fun stopSpeedNotification() {
-        speedNotificationJob?.let {
-            it.cancel()
-            speedNotificationJob = null
+        val stopped = synchronized(speedLock) {
+            speedNotificationJob?.also {
+                it.cancel()
+                speedNotificationJob = null
+            }
+        }
+        if (stopped != null) {
+            LogUtil.i(AppConfig.TAG, "NotificationManager: speed loop stopped")
             updateNotification("", 0, 0)
         }
     }

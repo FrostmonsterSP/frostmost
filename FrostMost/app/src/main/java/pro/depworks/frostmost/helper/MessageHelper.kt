@@ -10,6 +10,7 @@ import androidx.core.content.ContextCompat
 import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.dto.SubscriptionUpdateMessage
 import pro.depworks.frostmost.dto.TestServiceMessage
+import pro.depworks.frostmost.receiver.WidgetProvider
 import pro.depworks.frostmost.service.CoreTestService
 import pro.depworks.frostmost.service.SubscriptionUpdateService
 import pro.depworks.frostmost.util.LogUtil
@@ -69,6 +70,11 @@ object MessageHelper {
      */
     fun sendMsg2UI(ctx: Context, what: Int, content: Serializable, requestId: String? = null) {
         sendMsg(ctx, AppConfig.BROADCAST_ACTION_ACTIVITY, what, content, requestId)
+        // The widget is a manifest receiver in the daemon process. It gets only the run-state
+        // messages: on the activity action every test result would start that process.
+        if (WidgetProvider.runningStateFor(what) != null) {
+            sendMsg(ctx, AppConfig.BROADCAST_ACTION_WIDGET_STATE, what, "")
+        }
     }
 
     /**
