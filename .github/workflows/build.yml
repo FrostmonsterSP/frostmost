@@ -22,7 +22,8 @@ on:
       # reference: it is not merged into these branches, and building it would produce an
       # upstream-branded clone under this repository's name.
       - master
-      # Unstable builds: signed APKs in the run's artifacts, no GitHub release.
+      # A push to master publishes a stable release, a push to develop an unstable (candidate)
+      # one; see the sign-and-release job.
       - develop
 
 permissions:
@@ -144,7 +145,9 @@ jobs:
   sign-and-release:
     needs: build
     runs-on: ubuntu-26.04
-    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+    # A push publishes from its branch: master to stable, develop to candidate. A manual run
+    # publishes only when given a release_tag.
+    if: github.event_name == 'push' || inputs.release_tag != ''
 
     steps:
       - name: Checkout code
@@ -152,32 +155,83 @@ jobs:
         with:
           fetch-depth: '0'
 
-      - name: Check tag and channel against versionName
+      - name: Resolve tag and channel against versionName
+        id: release
         env:
-          RELEASE_TAG: ${{ inputs.release_tag }}
-          CHANNEL: ${{ inputs.channel }}
+          EVENT: ${{ github.event_name }}
+          BRANCH: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           VERSION=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' FrostMost/app/build.gradle.kts)
           # Match the Gradle version suffix without evaluating the build script.
           COMMIT_SHA=$(git rev-parse --short=8 HEAD)
           VERSION="${VERSION//\$commitSha/$COMMIT_SHA}"
+          # A stable release is a plain version with an optional numeric revision (1.0.0, 1.0.0-2).
+          IS_RELEASE_VERSION=false
+          if printf '%s' "$VERSION" | grep -Eq '^[0-9]+(\.[0-9]+)*(-[0-9]+)?$'; then
+            IS_RELEASE_VERSION=true
+          fi
+
+          if [ "$EVENT" = push ]; then
+            RELEASE_TAG="$VERSION"
+            case "$BRANCH" in
+              master) CHANNEL=stable ;;
+              develop) CHANNEL=candidate ;;
+              *)
+                echo "::error::Push to $BRANCH has no release channel."
+                exit 1
+                ;;
+            esac
+          else
+            RELEASE_TAG="$INPUT_TAG"
+            CHANNEL="$INPUT_CHANNEL"
+          fi
+
           if [ "$RELEASE_TAG" != "$VERSION" ]; then
             echo "::error::release_tag $RELEASE_TAG differs from versionName $VERSION; the updater compares the tag with the APK's versionName."
             exit 1
           fi
-          # A stable release is a plain version with an optional numeric revision (1.0.0, 1.0.0-2).
-          if [ "$CHANNEL" = stable ] && ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+(\.[0-9]+)*(-[0-9]+)?$'; then
+          if [ "$CHANNEL" = stable ] && [ "$IS_RELEASE_VERSION" != true ]; then
             echo "::error::versionName $VERSION is not a release version; publish it to the candidate channel."
             exit 1
           fi
 
+          PUBLISH=true
+          if [ "$EVENT" = push ]; then
+            # develop may carry the next release version just before it is merged. Publishing it
+            # here as a prerelease would take the tag, and the master push would then skip the
+            # stable release.
+            if [ "$CHANNEL" = candidate ] && [ "$IS_RELEASE_VERSION" = true ]; then
+              echo "::notice::versionName $VERSION is a release version; it is published from master, not develop."
+              PUBLISH=false
+            # A push that leaves versionName unchanged (a docs commit on master, a re-run) finds its
+            # release published already; keep that release as it is.
+            elif RESPONSE=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/${RELEASE_TAG//+/%2B}" 2>&1); then
+              echo "::notice::Release $RELEASE_TAG already exists; nothing to publish."
+              PUBLISH=false
+            elif ! printf '%s' "$RESPONSE" | grep -q 'HTTP 404'; then
+              echo "::error::Could not check for release $RELEASE_TAG: $RESPONSE"
+              exit 1
+            fi
+          fi
+
+          {
+            echo "tag=$RELEASE_TAG"
+            echo "channel=$CHANNEL"
+            echo "publish=$PUBLISH"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Download APK artifacts
+        if: steps.release.outputs.publish == 'true'
         uses: actions/download-artifact@v8
         with:
           path: release
 
       - name: Sign APK files
+        if: steps.release.outputs.publish == 'true'
         env:
           # FrostMost release key, dedicated to this fork. It is NOT the upstream
           # 2dust key, so a FrostMost signature never vouches for an upstream build
@@ -210,15 +264,16 @@ jobs:
           gpg --armor --export "$KEY" > release-files/frostmost-public-key.asc
 
       - name: Upload APKs, signatures and public key to release
+        if: steps.release.outputs.publish == 'true'
         uses: svenstaro/upload-release-action@v2
         with:
           file: release-files/*
-          tag: ${{ inputs.release_tag }}
+          tag: ${{ steps.release.outputs.tag }}
           target_commit: ${{ github.sha }}
-          release_name: FrostMost ${{ inputs.release_tag }} (${{ inputs.channel }})
+          release_name: FrostMost ${{ steps.release.outputs.tag }} (${{ steps.release.outputs.channel }})
           file_glob: true
           # The prerelease flag is the channel marker: stable releases are regular ones,
           # candidate releases are prereleases. Builds up to 1.0.0 read /releases/latest,
           # which skips prereleases, so they never see a candidate.
-          prerelease: ${{ inputs.channel == 'candidate' }}
-          make_latest: ${{ inputs.channel != 'candidate' }}
+          prerelease: ${{ steps.release.outputs.channel == 'candidate' }}
+          make_latest: ${{ steps.release.outputs.channel != 'candidate' }}

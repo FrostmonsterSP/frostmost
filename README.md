@@ -45,7 +45,7 @@ per-app VPN bypass. A standalone client with direct library integration is still
   first and directly second, and shows the progress. A release installs only over an APK signed with
   the FrostMost release key; for any other build the app explains how to reinstall.
 - **Build version.** The latest release is `1.0.1`. Builds of `develop` are unstable: they use
-  `1.0.2rc1+<short commit SHA>` as `versionName` and are published as CI artifacts, not as releases.
+  `1.0.2rc2+<short commit SHA>` as `versionName` and are published as prereleases.
 
 ### Inherited from v2rayNG / Унаследовано от v2rayNG
 
@@ -77,13 +77,12 @@ updater selects the right one automatically.
 работает везде, но больше по размеру. Файлы с `-fdroid` в имени — сборка варианта F-Droid; встроенный
 апдейтер выбирает нужный сам.
 
-Unstable builds of `develop` are in the artifacts of the
-[Build APK workflow](https://github.com/FrostmonsterSP/frostmost/actions/workflows/build.yml) (a GitHub
-account is required). They carry the release signature and install over a release of the same edition.
+Every push to `master` publishes a stable release, and every push to `develop` an unstable one,
+marked as a prerelease. Unstable builds carry the release signature and install over a release of
+the same edition.
 
-Нестабильные сборки `develop` лежат в артефактах
-[workflow Build APK](https://github.com/FrostmonsterSP/frostmost/actions/workflows/build.yml) (нужен
-аккаунт GitHub). Они подписаны релизным ключом и ставятся поверх релиза того же варианта.
+Каждый пуш в `master` публикует стабильный релиз, каждый пуш в `develop` — нестабильный, с пометкой
+prerelease. Нестабильные сборки подписаны релизным ключом и ставятся поверх релиза того же варианта.
 
 > [!IMPORTANT]
 > FrostMost has its own signing keys and is **not** signed with an upstream v2rayNG key.
