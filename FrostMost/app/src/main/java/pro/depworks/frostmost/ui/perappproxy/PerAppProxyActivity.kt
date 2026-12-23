@@ -1,7 +1,8 @@
 package pro.depworks.frostmost.ui.perappproxy
 
-import android.os.Bundle
-import androidx.activity.viewModels
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
+import pro.depworks.frostmost.ui.base.SectionController
 import androidx.annotation.StringRes
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,7 +55,6 @@ import coil3.request.ImageRequest
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.AppInfo
 import pro.depworks.frostmost.extension.toastSuccess
-import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FormTextField
 import pro.depworks.frostmost.ui.compose.FrostActionModal
@@ -85,12 +85,15 @@ private enum class PerAppMenuAction(@StringRes val labelRes: Int) {
     ExportSelection(R.string.menu_item_export_proxy_app)
 }
 
-class PerAppProxyActivity : BaseComponentActivity() {
+class PerAppProxyActivity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::PerAppProxySection)
+}
 
-    private val viewModel: PerAppProxyViewModel by viewModels()
+internal class PerAppProxySection(environment: SectionEnvironment) : SectionController(environment) {
+    private val viewModel: PerAppProxyViewModel by sectionViewModel()
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun initialize() {
         viewModel.loadApps(this)
     }
 

@@ -1,7 +1,9 @@
 package pro.depworks.frostmost.ui
 
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
+import pro.depworks.frostmost.ui.base.SectionController
 import android.content.Intent
-import android.os.Bundle
 import android.webkit.WebView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,7 +32,6 @@ import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.BuildConfig
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.core.CoreNativeManager
-import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostCardGroup
 import pro.depworks.frostmost.ui.compose.FrostModal
@@ -41,12 +42,12 @@ import pro.depworks.frostmost.ui.compose.VersionInfoBlock
 import pro.depworks.frostmost.ui.compose.frostPageColors
 import pro.depworks.frostmost.util.Utils
 
-class AboutActivity : BaseComponentActivity() {
+class AboutActivity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::AboutSection)
+}
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-    }
-
+internal class AboutSection(environment: SectionEnvironment) : SectionController(environment) {
     @Composable
     override fun ScreenContent() {
         AboutScreen(

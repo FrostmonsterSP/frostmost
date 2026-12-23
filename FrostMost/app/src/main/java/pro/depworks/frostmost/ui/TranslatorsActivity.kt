@@ -1,6 +1,8 @@
 package pro.depworks.frostmost.ui
 
-import android.os.Bundle
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
+import pro.depworks.frostmost.ui.base.SectionController
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.TranslatorsCredit
 import pro.depworks.frostmost.dto.TranslatorsParser
-import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostCardGroup
 import pro.depworks.frostmost.ui.compose.FrostSpacing
@@ -38,12 +39,12 @@ import pro.depworks.frostmost.ui.compose.NavigationBarsSpacer
 import pro.depworks.frostmost.ui.compose.frostPageColors
 import pro.depworks.frostmost.util.Utils
 
-class TranslatorsActivity : BaseComponentActivity() {
+class TranslatorsActivity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::TranslatorsSection)
+}
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-    }
-
+internal class TranslatorsSection(environment: SectionEnvironment) : SectionController(environment) {
     @Composable
     override fun ScreenContent() {
         TranslatorsScreen(onBackClick = { finish() })

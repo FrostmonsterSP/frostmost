@@ -1,6 +1,8 @@
 package pro.depworks.frostmost.ui.server
 
-import android.os.Bundle
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
+import pro.depworks.frostmost.ui.base.SectionController
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,7 +38,6 @@ import pro.depworks.frostmost.extension.toast
 import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
-import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FormDropdownField
 import pro.depworks.frostmost.ui.compose.FormTextField
@@ -57,23 +58,21 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.util.UUID
 
-class ServerProxyChainActivity : BaseComponentActivity() {
+class ServerProxyChainActivity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::ServerProxyChainSection)
+}
 
+internal class ServerProxyChainSection(environment: SectionEnvironment) : SectionController(environment) {
     private val editGuid by lazy { intent.getStringExtra("guid").orEmpty() }
-    private val isRunning by lazy {
-        intent.getBooleanExtra("isRunning", false)
-                && editGuid.isNotEmpty()
-                && editGuid == MmkvManager.getSelectServer()
-    }
+    private val isRunning get() = runningProfile(editGuid)
     private val subscriptionId by lazy { intent.getStringExtra("subscriptionId") }
 
     private lateinit var allRemarks: List<String>
     private lateinit var initialRemarks: String
     private lateinit var initialMembers: List<String>
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
+    override fun loadEditor() {
         allRemarks = SettingsManager.getProfileRemarks(
             excludeConfigTypes = setOf(EConfigType.CUSTOM, EConfigType.POLICYGROUP, EConfigType.PROXYCHAIN)
         )

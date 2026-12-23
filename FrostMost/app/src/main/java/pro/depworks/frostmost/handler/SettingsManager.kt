@@ -29,6 +29,8 @@ import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
 import java.io.File
 import java.io.FileOutputStream
+import java.util.UUID
+import pro.depworks.frostmost.extension.moveItem
 import kotlin.random.Random
 
 object SettingsManager {
@@ -48,10 +50,12 @@ object SettingsManager {
      * Initialize routing rulesets.
      * @param context The application context.
      */
+    @Synchronized
     private fun initRoutingRulesets(context: Context) {
         val exist = MmkvManager.decodeRoutingRulesets()
         if (exist.isNullOrEmpty()) {
-            val rulesetList = getPresetRoutingRulesets(context)
+            val rulesetList = getPresetRoutingRulesets(context) ?: return
+            fillRoutingIds(rulesetList)
             MmkvManager.encodeRoutingRulesets(rulesetList)
         }
     }
@@ -126,6 +130,7 @@ object SettingsManager {
      * @param content The content of the rulesets, a JSON array of rulesets.
      * @return True when at least one incoming set was appended, false when the content held none.
      */
+    @Synchronized
     fun addRoutingRulesets(content: String?): Boolean {
         if (content.isNullOrEmpty()) return false
         try {
@@ -134,6 +139,7 @@ object SettingsManager {
 
             val existing = MmkvManager.decodeRoutingRulesets() ?: mutableListOf()
             val merged = RoutingRulesetAdd.merge(existing.toList(), incoming)
+            fillRoutingIds(merged)
             MmkvManager.encodeRoutingRulesets(merged.toMutableList())
             return true
         } catch (e: Exception) {
@@ -146,6 +152,7 @@ object SettingsManager {
      * Common method to reset routing rulesets.
      * @param rulesetList The list of rulesets.
      */
+    @Synchronized
     private fun resetRoutingRulesetsCommon(rulesetList: MutableList<RulesetItem>) {
         val rulesetNew: MutableList<RulesetItem> = mutableListOf()
         MmkvManager.decodeRoutingRulesets()?.forEach { key ->
@@ -155,56 +162,67 @@ object SettingsManager {
         }
 
         rulesetNew.addAll(rulesetList)
+        fillRoutingIds(rulesetNew)
         MmkvManager.encodeRoutingRulesets(rulesetNew)
     }
 
-    /**
-     * Get a routing ruleset by index.
-     * @param index The index of the ruleset.
-     * @return The RulesetItem.
-     */
-    fun getRoutingRuleset(index: Int): RulesetItem? {
-        if (index < 0) return null
-
-        val rulesetList = MmkvManager.decodeRoutingRulesets()
-        if (rulesetList.isNullOrEmpty()) return null
-
-        return rulesetList[index]
+    // A reimport can contain a retained locked rule. Keep the first ID and disambiguate copies.
+    private fun fillRoutingIds(items: List<RulesetItem>): Boolean {
+        val seen = mutableSetOf<String>()
+        var changed = false
+        for (item in items) {
+            if (item.id.isNullOrBlank() || !seen.add(item.id)) {
+                item.id = UUID.randomUUID().toString()
+                seen.add(item.id)
+                changed = true
+            }
+        }
+        return changed
     }
 
-    /**
-     * Save a routing ruleset.
-     * @param index The index of the ruleset.
-     * @param ruleset The RulesetItem to save.
-     */
-    fun saveRoutingRuleset(index: Int, ruleset: RulesetItem?) {
-        if (ruleset == null) return
+    @Synchronized
+    fun getRoutingRulesets(): List<RulesetItem> {
+        val rules = MmkvManager.decodeRoutingRulesets() ?: return emptyList()
+        if (fillRoutingIds(rules)) MmkvManager.encodeRoutingRulesets(rules)
+        return rules
+    }
 
-        var rulesetList = MmkvManager.decodeRoutingRulesets()
-        if (rulesetList.isNullOrEmpty()) {
-            rulesetList = mutableListOf()
-        }
+    fun getRoutingRuleset(id: String): RulesetItem? = getRoutingRulesets().find { it.id == id }
 
-        if (index < 0 || index >= rulesetList.count()) {
-            rulesetList.add(0, ruleset)
+    @Synchronized
+    fun saveRoutingRuleset(id: String?, item: RulesetItem): Boolean {
+        val rules = getRoutingRulesets().toMutableList()
+        if (id == null) {
+            rules.add(0, item.copy(id = UUID.randomUUID().toString()))
         } else {
-            rulesetList[index] = ruleset
+            val index = rules.indexOfFirst { it.id == id }
+            if (index < 0) return false
+            rules[index] = item.copy(id = id)
         }
-        MmkvManager.encodeRoutingRulesets(rulesetList)
+        MmkvManager.encodeRoutingRulesets(rules)
+        return true
     }
 
-    /**
-     * Remove a routing ruleset by index.
-     * @param index The index of the ruleset.
-     */
-    fun removeRoutingRuleset(index: Int) {
-        if (index < 0) return
+    @Synchronized
+    fun removeRoutingRuleset(id: String): Boolean {
+        val rules = getRoutingRulesets().toMutableList()
+        if (!rules.removeAll { it.id == id }) return false
+        MmkvManager.encodeRoutingRulesets(rules)
+        return true
+    }
 
-        val rulesetList = MmkvManager.decodeRoutingRulesets()
-        if (rulesetList.isNullOrEmpty()) return
+    @Synchronized
+    fun setRoutingRuleEnabled(id: String, enabled: Boolean) {
+        val rule = getRoutingRuleset(id) ?: return
+        saveRoutingRuleset(id, rule.copy(enabled = enabled))
+    }
 
-        rulesetList.removeAt(index)
-        MmkvManager.encodeRoutingRulesets(rulesetList)
+    @Synchronized
+    fun moveRoutingRule(fromId: String, toId: String) {
+        val rules = getRoutingRulesets().toMutableList()
+        val from = rules.indexOfFirst { it.id == fromId }
+        val to = rules.indexOfFirst { it.id == toId }
+        if (rules.moveItem(from, to)) MmkvManager.encodeRoutingRulesets(rules)
     }
 
     /**

@@ -1,9 +1,10 @@
 package pro.depworks.frostmost.ui.apppicker
 
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
+import pro.depworks.frostmost.ui.base.SectionController
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
-import androidx.activity.viewModels
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,7 +32,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.AppInfo
-import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppListItem
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostActionModal
@@ -47,11 +47,10 @@ private enum class AppPickerMenuAction(@StringRes val labelRes: Int) {
     InvertSelection(R.string.menu_item_invert_selection)
 }
 
-class AppPickerActivity : BaseComponentActivity() {
-
+class AppPickerActivity : SectionActivity() {
     companion object {
-        private const val EXTRA_SELECTED_PACKAGES = "selected_packages"
-        private const val EXTRA_PICKER_TITLE = "picker_title"
+        internal const val EXTRA_SELECTED_PACKAGES = "selected_packages"
+        internal const val EXTRA_PICKER_TITLE = "picker_title"
 
         fun createIntent(
             context: Context,
@@ -66,21 +65,24 @@ class AppPickerActivity : BaseComponentActivity() {
             return intent?.getStringArrayListExtra(EXTRA_SELECTED_PACKAGES).orEmpty()
         }
     }
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::AppPickerSection)
+}
 
-    private val viewModel: AppPickerViewModel by viewModels()
+internal class AppPickerSection(environment: SectionEnvironment) : SectionController(environment) {
+    private val viewModel: AppPickerViewModel by sectionViewModel()
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val initial = intent.getStringArrayListExtra(EXTRA_SELECTED_PACKAGES).orEmpty()
+    override fun initialize() {
+        val initial = intent.getStringArrayListExtra(AppPickerActivity.EXTRA_SELECTED_PACKAGES).orEmpty()
         viewModel.initialize(initial)
         viewModel.loadApps(this)
     }
 
     override fun finish() {
         setResult(
-            RESULT_OK,
+            android.app.Activity.RESULT_OK,
             Intent().apply {
-                putStringArrayListExtra(EXTRA_SELECTED_PACKAGES, ArrayList(viewModel.getSelectedPackages()))
+                putStringArrayListExtra(AppPickerActivity.EXTRA_SELECTED_PACKAGES, ArrayList(viewModel.getSelectedPackages()))
             }
         )
         super.finish()
@@ -106,7 +108,7 @@ class AppPickerActivity : BaseComponentActivity() {
     }
 
     private fun resolveScreenTitle(): String {
-        return intent.getStringExtra(EXTRA_PICKER_TITLE) ?: getString(R.string.per_app_proxy_settings)
+        return intent.getStringExtra(AppPickerActivity.EXTRA_PICKER_TITLE) ?: getString(R.string.per_app_proxy_settings)
     }
 }
 

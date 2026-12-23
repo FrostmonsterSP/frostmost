@@ -1,6 +1,8 @@
 package pro.depworks.frostmost.ui.server
 
-import android.os.Bundle
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
+import pro.depworks.frostmost.ui.base.SectionController
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,12 +32,10 @@ import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.entities.ProfileItem
 import pro.depworks.frostmost.enums.BalancerStrategyType
 import pro.depworks.frostmost.enums.EConfigType
-import pro.depworks.frostmost.extension.isNotNullEmpty
 import pro.depworks.frostmost.extension.toast
 import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
-import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FormDropdownField
 import pro.depworks.frostmost.ui.compose.FormTextField
@@ -45,29 +45,26 @@ import pro.depworks.frostmost.ui.compose.FrostSaveBar
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.SettingsSwitchItem
 
-class ServerGroupActivity : BaseComponentActivity() {
+class ServerGroupActivity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::ServerGroupSection)
+}
 
+internal class ServerGroupSection(environment: SectionEnvironment) : SectionController(environment) {
     private val editGuid by lazy { intent.getStringExtra("guid").orEmpty() }
-    private val isRunning by lazy {
-        intent.getBooleanExtra("isRunning", false)
-                && editGuid.isNotEmpty()
-                && editGuid == MmkvManager.getSelectServer()
-    }
+    private val isRunning get() = runningProfile(editGuid)
     private val subscriptionId by lazy { intent.getStringExtra("subscriptionId") }
-    private val subIds = mutableListOf<String>()
-    private val subDisplay = mutableListOf<String>()
+    private val subscriptions = linkedMapOf<String, String>()
     private lateinit var fallbackSuggestions: List<String>
 
     private lateinit var initialRemarks: String
     private lateinit var initialFilter: String
     private var initialType: Int = 0
-    private var initialSubIndex: Int = 0
+    private var initialSubId = ""
     private var initialTestOutbounds: Boolean = false
     private lateinit var initialFallbackTag: String
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
+    override fun loadEditor() {
         val config = MmkvManager.decodeServerConfig(editGuid)
         populateSubscriptionSpinner()
         fallbackSuggestions = (
@@ -82,11 +79,7 @@ class ServerGroupActivity : BaseComponentActivity() {
         initialTestOutbounds = config == null || config.policyGroupTestOutbounds != false ||
                 !BalancerStrategyType.from(config.policyGroupType).supportsObservatory
         initialFallbackTag = config?.policyGroupFallbackTag.orEmpty()
-        initialSubIndex = if (config != null) {
-            subIds.indexOf(config.policyGroupSubscriptionId ?: "").let { if (it >= 0) it else 0 }
-        } else if (subscriptionId.isNotNullEmpty()) {
-            subIds.indexOf(subscriptionId).let { if (it >= 0) it else 0 }
-        } else 0
+        initialSubId = if (config != null) config.policyGroupSubscriptionId.orEmpty() else subscriptionId.orEmpty()
     }
 
     @Composable
@@ -94,17 +87,17 @@ class ServerGroupActivity : BaseComponentActivity() {
         ServerGroupScreen(
             editGuid = editGuid,
             isRunning = isRunning,
-            subDisplay = subDisplay,
+            subscriptions = subscriptions,
             initialRemarks = initialRemarks,
             initialFilter = initialFilter,
             initialType = initialType,
-            initialSubIndex = initialSubIndex,
+            initialSubId = initialSubId,
             initialTestOutbounds = initialTestOutbounds,
             initialFallbackTag = initialFallbackTag,
             fallbackSuggestions = fallbackSuggestions,
             onBackClick = { finish() },
-            onSave = { remarks, filter, typeIdx, subIdx, testOutbounds, fallbackTag ->
-                saveServer(remarks, filter, typeIdx, subIdx, testOutbounds, fallbackTag)
+            onSave = { remarks, filter, typeIdx, subId, testOutbounds, fallbackTag ->
+                saveServer(remarks, filter, typeIdx, subId, testOutbounds, fallbackTag)
             },
             onDelete = { deleteServer() }
         )
@@ -114,7 +107,7 @@ class ServerGroupActivity : BaseComponentActivity() {
         remarks: String,
         filter: String,
         typeIdx: Int,
-        subIdx: Int,
+        subId: String,
         testOutbounds: Boolean,
         fallbackTag: String,
     ): Boolean {
@@ -130,7 +123,7 @@ class ServerGroupActivity : BaseComponentActivity() {
         config.policyGroupFilter = filter.trim()
         config.policyGroupType = typeIdx.toString()
         config.policyGroupSubscriptionId =
-            subIds.getOrNull(subIdx)
+            subId
         config.policyGroupTestOutbounds = testOutbounds
         config.policyGroupFallbackTag = fallbackTag.trim().takeIf { it.isNotEmpty() }
 
@@ -149,7 +142,7 @@ class ServerGroupActivity : BaseComponentActivity() {
         config.description = buildString {
             append(typeDisplay)
             append(" - ")
-            append(subDisplay.getOrNull(subIdx).orEmpty())
+            append(subscriptions[subId].orEmpty())
             append(" - ")
             append(config.policyGroupFilter)
         }
@@ -192,17 +185,9 @@ class ServerGroupActivity : BaseComponentActivity() {
 
     private fun populateSubscriptionSpinner() {
         val subs = MmkvManager.decodeSubscriptions()
-        subIds.clear()
-        subDisplay.clear()
-        subDisplay.add(getString(R.string.filter_config_all))
-        subIds.add("")
+        subscriptions[""] = getString(R.string.filter_config_all)
         subs.forEach { sub ->
-            val name = when {
-                sub.subscription.remarks.isNotBlank() -> sub.subscription.remarks
-                else -> sub.guid
-            }
-            subDisplay.add(name)
-            subIds.add(sub.guid)
+            subscriptions[sub.guid] = sub.subscription.remarks.ifBlank { getString(R.string.title_sub_setting) }
         }
     }
 
@@ -214,16 +199,16 @@ class ServerGroupActivity : BaseComponentActivity() {
 fun ServerGroupScreen(
     editGuid: String,
     isRunning: Boolean,
-    subDisplay: List<String>,
+    subscriptions: Map<String, String>,
     initialRemarks: String,
     initialFilter: String,
     initialType: Int,
-    initialSubIndex: Int,
+    initialSubId: String,
     initialTestOutbounds: Boolean,
     initialFallbackTag: String,
     fallbackSuggestions: List<String>,
     onBackClick: () -> Unit,
-    onSave: (String, String, Int, Int, Boolean, String) -> Boolean,
+    onSave: (String, String, Int, String, Boolean, String) -> Boolean,
     onDelete: () -> Unit
 ) {
     val typeEntries = stringArrayResource(R.array.policy_group_type).toList()
@@ -232,7 +217,7 @@ fun ServerGroupScreen(
     var isRemarksError by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf(initialFilter) }
     var typeValue by rememberSaveable { mutableStateOf(typeEntries.getOrNull(initialType).orEmpty()) }
-    var subValue by rememberSaveable { mutableStateOf(subDisplay.getOrNull(initialSubIndex).orEmpty()) }
+    var subValue by rememberSaveable { mutableStateOf(initialSubId) }
     var testOutbounds by rememberSaveable { mutableStateOf(initialTestOutbounds) }
     var fallbackTag by rememberSaveable { mutableStateOf(initialFallbackTag) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -246,8 +231,7 @@ fun ServerGroupScreen(
 
         if (!remarksErr) {
             val typeIdx = typeEntries.indexOf(typeValue).coerceAtLeast(0)
-            val subIdx = subDisplay.indexOf(subValue).coerceAtLeast(0)
-            onSave(remarks, filter, typeIdx, subIdx, testOutbounds, fallbackTag)
+            onSave(remarks, filter, typeIdx, subValue, testOutbounds, fallbackTag)
         }
     }
 
@@ -305,7 +289,8 @@ fun ServerGroupScreen(
                     FormDropdownField(
                         label = stringResource(R.string.title_policy_group_subscription_id),
                         value = subValue,
-                        options = subDisplay,
+                        options = subscriptions.keys.toList(),
+                        optionLabel = { subscriptions[it].orEmpty() },
                         onValueChange = { subValue = it }
                     )
                     FormTextField(stringResource(R.string.title_policy_group_subscription_filter), filter, { filter = it })

@@ -1,6 +1,8 @@
 package pro.depworks.frostmost.ui.subscription
 
-import android.os.Bundle
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
+import pro.depworks.frostmost.ui.base.SectionController
 import android.text.TextUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,7 +36,6 @@ import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsChangeManager
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.handler.SubscriptionUpdater
-import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FormDropdownField
 import pro.depworks.frostmost.ui.compose.FormTextField
@@ -49,14 +50,17 @@ import pro.depworks.frostmost.util.Utils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-class SubEditActivity : BaseComponentActivity() {
+class SubEditActivity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::SubEditSection)
+}
+
+internal class SubEditSection(environment: SectionEnvironment) : SectionController(environment) {
     private val editSubId by lazy { intent.getStringExtra("subId").orEmpty() }
     private lateinit var suggestions: List<String>
     private lateinit var subItem: SubscriptionItem
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
+    override fun loadEditor() {
         suggestions = SettingsManager.getProfileRemarks(
             excludeConfigTypes = setOf(
                 EConfigType.CUSTOM,

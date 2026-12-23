@@ -80,36 +80,26 @@ class MainActivity : HelperBaseComponentActivity() {
             else mainViewModel.onAction(MainAction.VpnPermissionDenied)
         }
 
-    private val profileEditorLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode != RESULT_OK) return@registerForActivityResult
-            val data = result.data ?: return@registerForActivityResult
-            val action = data.getStringExtra(ProfileEditorResult.EXTRA_ACTION)
-                ?: return@registerForActivityResult
-            if (action != ProfileEditorResult.ACTION_SAVED &&
-                action != ProfileEditorResult.ACTION_DELETED
-            ) return@registerForActivityResult
-            val restartService = data.getBooleanExtra(
-                ProfileEditorResult.EXTRA_RESTART_SERVICE, false
-            )
-            val selectedProfileSaved = action == ProfileEditorResult.ACTION_SAVED &&
-                    data.getStringExtra(ProfileEditorResult.EXTRA_GUID) == mainViewModel.uiState.value.selectedGuid
-            mainViewModel.onAction(MainAction.RefreshGroups)
-            if (restartService || selectedProfileSaved) LauncherManager.restartService(this)
-        }
+    private val sectionStores: SectionStores by viewModels()
+    private var navigator: FrostNavigator? = null
 
-    private val settingsActivityLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            val restartService = SettingsChangeManager.consumeRestartService()
-            val refreshGroups = SettingsChangeManager.consumeSetupGroupTab()
-            mainViewModel.refreshUiSettings()
-            if (refreshGroups) mainViewModel.onAction(MainAction.RefreshGroups)
-            if (restartService) LauncherManager.restartService(this)
+    private fun sectionClosed(data: Intent?) {
+        val action = data?.getStringExtra(ProfileEditorResult.EXTRA_ACTION)
+        val savedSelection = action == ProfileEditorResult.ACTION_SAVED &&
+            data.getStringExtra(ProfileEditorResult.EXTRA_GUID) == mainViewModel.uiState.value.selectedGuid
+        val restart = SettingsChangeManager.consumeRestartService()
+        val refresh = SettingsChangeManager.consumeSetupGroupTab()
+        mainViewModel.refreshUiSettings()
+        if (refresh || action != null) mainViewModel.onAction(MainAction.RefreshGroups)
+        if (restart || savedSelection || data?.getBooleanExtra(ProfileEditorResult.EXTRA_RESTART_SERVICE, false) == true) {
+            LauncherManager.restartService(this)
         }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mainViewModel.onAction(MainAction.Initialize)
+        if (savedInstanceState == null) mainViewModel.refreshUiSettings()
 
         // Only a fresh launch: after recreation the extra was already handled (and cleared).
         if (savedInstanceState == null) handleImportLink(intent)
@@ -118,6 +108,9 @@ class MainActivity : HelperBaseComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.hasExtra(EXTRA_IMPORT_LINK) || intent.hasExtra(EXTRA_IMPORT_ROUTING_LINK) ||
+            intent.hasExtra(EXTRA_IMPORT_SPLIT_LINK)
+        ) navigator?.home()
         setIntent(intent)
         handleImportLink(intent)
     }
@@ -148,7 +141,10 @@ class MainActivity : HelperBaseComponentActivity() {
     @Composable
     override fun ScreenContent() {
         BackHandler { moveTaskToBack(false) }
+        val host = rememberNavigator(sectionStores, ::sectionClosed)
+        androidx.compose.runtime.SideEffect { navigator = host }
         HomeScreen(
+            navigator = host,
             mainViewModel = mainViewModel,
             onAction = { action ->
                 when (action) {
@@ -174,7 +170,7 @@ class MainActivity : HelperBaseComponentActivity() {
 
     /** "Configure" uses the existing subscription editor in this first version. */
     private fun editSubscription(subId: String) {
-        settingsActivityLauncher.launch(Intent(this, SubEditActivity::class.java).putExtra("subId", subId))
+        navigator?.open(Intent(this, SubEditActivity::class.java).putExtra("subId", subId), MainDestination.Subscriptions)
     }
 
     private fun shareToClipboard(guid: String): Boolean =
@@ -215,7 +211,7 @@ class MainActivity : HelperBaseComponentActivity() {
                 return
             }
         }
-        settingsActivityLauncher.launch(intent)
+        navigator?.open(intent, destination)
     }
 
     private fun handleFabAction() {
@@ -273,7 +269,7 @@ class MainActivity : HelperBaseComponentActivity() {
         }.apply {
             putExtra("subscriptionId", mainViewModel.uiState.value.selectedGroupId)
         }
-        profileEditorLauncher.launch(intent)
+        navigator?.open(intent, MainDestination.Subscriptions)
     }
 
     private fun importQRcode() {
@@ -328,12 +324,12 @@ class MainActivity : HelperBaseComponentActivity() {
             putExtra("createConfigType", profile.configType.value)
             putExtra("subscriptionId", mainViewModel.uiState.value.selectedGroupId)
         }
-        profileEditorLauncher.launch(intent)
+        navigator?.open(intent, MainDestination.Subscriptions)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BUTTON_B) {
-            moveTaskToBack(false)
+            onBackPressedDispatcher.onBackPressed()
             return true
         }
         return super.onKeyDown(keyCode, event)

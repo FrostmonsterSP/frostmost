@@ -1,6 +1,7 @@
 package pro.depworks.frostmost.ui.server
 
-import android.os.Bundle
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionController
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -37,7 +38,6 @@ import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.handler.ProfileConfigManager
 import pro.depworks.frostmost.handler.CertificateFingerprintManager
 import pro.depworks.frostmost.handler.MmkvManager
-import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FormDropdownField
 import pro.depworks.frostmost.ui.compose.FormTextField
@@ -65,22 +65,16 @@ import kotlinx.coroutines.withContext
  * Nothing here reads or writes a profile: the screens hand their `ServerUiState` to
  * [saveServer], which is unchanged from the previous implementation.
  */
-abstract class BaseServerActivity : BaseComponentActivity() {
-
+internal abstract class BaseServerSection(environment: SectionEnvironment) : SectionController(environment) {
     protected abstract val serverConfigType: EConfigType
 
     protected val editGuid by lazy { intent.getStringExtra("guid").orEmpty() }
-    protected val isRunning by lazy {
-        intent.getBooleanExtra("isRunning", false)
-                && editGuid.isNotEmpty()
-                && editGuid == MmkvManager.getSelectServer()
-    }
+    protected val isRunning get() = runningProfile(editGuid)
     protected val subscriptionId by lazy { intent.getStringExtra("subscriptionId") }
 
     protected lateinit var initialConfig: ProfileItem
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun loadEditor() {
         val existingConfig = MmkvManager.decodeServerConfig(editGuid)
         initialConfig = existingConfig ?: ProfileItem.create(serverConfigType)
     }

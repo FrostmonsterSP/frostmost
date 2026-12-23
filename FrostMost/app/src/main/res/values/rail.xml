@@ -1,0 +1,12 @@
+<resources>
+    <string name="rail_home">Home</string>
+    <string name="rail_apps">Apps</string>
+    <string name="rail_assets">Resources</string>
+    <string name="rail_backup">Backup</string>
+    <string name="rail_expand">Expand navigation</string>
+    <string name="rail_collapse">Collapse navigation</string>
+    <string name="rail_expanded">Navigation expanded</string>
+    <string name="rail_collapsed">Navigation collapsed</string>
+    <string name="rail_server_status">%1$s · %2$s</string>
+    <string name="rail_vpn_action">%1$s VPN</string>
+</resources>

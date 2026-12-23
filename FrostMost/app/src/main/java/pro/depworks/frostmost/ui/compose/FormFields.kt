@@ -209,6 +209,7 @@ fun FormDropdownField(
     enabled: Boolean = true,
     placeholder: String? = null,
     supportingText: String? = null,
+    optionLabel: (String) -> String = { it },
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     val chooseLabel = stringResource(R.string.form_choose_from_list)
@@ -218,7 +219,7 @@ fun FormDropdownField(
             .padding(vertical = FrostSpacing.xs)
     ) {
         FrostTextField(
-            value = value,
+            value = optionLabel(value),
             onValueChange = { if (editable) onValueChange(it) },
             readOnly = !editable,
             enabled = enabled,
@@ -250,7 +251,7 @@ fun FormDropdownField(
                     .clickable(enabled = enabled, role = Role.Button, onClickLabel = chooseLabel) { choosing = true }
                     .semantics {
                         contentDescription = label
-                        stateDescription = value
+                        stateDescription = optionLabel(value)
                     }
             )
         }
@@ -259,7 +260,7 @@ fun FormDropdownField(
         FrostChoiceModal(
             title = label,
             options = options,
-            optionLabel = { it },
+            optionLabel = { optionLabel(it) },
             selected = formChoiceSelected(options, value),
             onSelected = onValueChange,
             onDismiss = { choosing = false },

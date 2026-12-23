@@ -1,6 +1,8 @@
 package pro.depworks.frostmost.ui.userasset
 
-import android.os.Bundle
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
+import pro.depworks.frostmost.ui.base.SectionController
 import android.text.TextUtils
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,7 +30,6 @@ import pro.depworks.frostmost.dto.entities.AssetUrlItem
 import pro.depworks.frostmost.extension.toast
 import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.handler.MmkvManager
-import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FormTextField
 import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
@@ -40,21 +41,23 @@ import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
 import java.io.File
 
-class UserAssetUrlActivity : BaseComponentActivity() {
+class UserAssetUrlActivity : SectionActivity() {
     companion object {
         const val ASSET_URL_QRCODE = "ASSET_URL_QRCODE"
     }
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::UserAssetUrlSection)
+}
 
+internal class UserAssetUrlSection(environment: SectionEnvironment) : SectionController(environment) {
     private val extDir by lazy { File(Utils.userAssetPath(this)) }
     private val editAssetId by lazy { intent.getStringExtra("assetId").orEmpty() }
     private lateinit var initialRemarks: String
     private lateinit var initialUrl: String
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
+    override fun loadEditor() {
         val assetItem = MmkvManager.decodeAsset(editAssetId)
-        val assetUrlQrcode = intent.getStringExtra(ASSET_URL_QRCODE)
+        val assetUrlQrcode = intent.getStringExtra(UserAssetUrlActivity.ASSET_URL_QRCODE)
         val assetNameQrcode = File(assetUrlQrcode.toString()).name
 
         when {

@@ -550,7 +550,7 @@ fun <T> FrostChoiceModal(
     footer: (@Composable FrostModalScope.() -> Unit)? = null,
 ) {
     val focus = remember { FocusRequester() }
-    val focusIndex = choiceFocusIndex(options, selected)
+    val focusIndex = choiceFocusIndex(options, selected, optionEnabled)
     FrostModalFrame(
         title = title,
         onDismiss = onDismiss,
@@ -569,15 +569,21 @@ fun <T> FrostChoiceModal(
             }
         }
         if (footer != null) footer()
-        if (options.isNotEmpty()) {
+        if (focusIndex >= 0) {
             LaunchedEffect(Unit) { focus.requestFocus() }
         }
     }
 }
 
-/** The option a choice list starts on: the current one, otherwise the first. */
-internal fun <T> choiceFocusIndex(options: List<T>, selected: T?): Int =
-    options.indexOf(selected).coerceAtLeast(0)
+/** Read-only selections stay checked. The remote starts on the first actionable option instead. */
+internal fun <T> choiceFocusIndex(
+    options: List<T>,
+    selected: T?,
+    optionEnabled: (T) -> Boolean = { true },
+): Int {
+    val current = options.indexOfFirst { it == selected && optionEnabled(it) }
+    return if (current >= 0) current else options.indexOfFirst(optionEnabled)
+}
 
 /** A QR code to scan from another device. */
 @Composable

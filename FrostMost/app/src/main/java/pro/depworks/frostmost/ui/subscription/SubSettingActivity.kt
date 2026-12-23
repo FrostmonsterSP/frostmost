@@ -1,8 +1,9 @@
 package pro.depworks.frostmost.ui.subscription
 
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
+import pro.depworks.frostmost.ui.base.SectionController
 import android.content.Intent
-import android.os.Bundle
-import androidx.activity.viewModels
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +45,6 @@ import pro.depworks.frostmost.dto.entities.SubscriptionCache
 import pro.depworks.frostmost.extension.toast
 import pro.depworks.frostmost.handler.MmkvManager.rememberMmkvBool
 import pro.depworks.frostmost.handler.SettingsManager
-import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostActionModal
 import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
@@ -73,12 +73,13 @@ private enum class SubscriptionShareAction(@StringRes val labelRes: Int) {
 
 private data class SubscriptionDeleteTarget(val guid: String, val name: String)
 
-class SubSettingActivity : BaseComponentActivity() {
-    private val viewModel: SubscriptionsViewModel by viewModels()
+class SubSettingActivity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::SubSettingSection)
+}
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-    }
+internal class SubSettingSection(environment: SectionEnvironment) : SectionController(environment) {
+    private val viewModel: SubscriptionsViewModel by sectionViewModel()
 
     @Composable
     override fun ScreenContent() {
@@ -102,7 +103,6 @@ class SubSettingActivity : BaseComponentActivity() {
     }
 
     override fun onResume() {
-        super.onResume()
         viewModel.reload()
     }
 

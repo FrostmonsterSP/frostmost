@@ -1,7 +1,9 @@
 package pro.depworks.frostmost.ui.routing
 
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
+import pro.depworks.frostmost.ui.base.SectionController
 import android.app.Activity
-import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -27,16 +29,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.lifecycleScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import pro.depworks.frostmost.AppConfig.BUILTIN_OUTBOUND_TAGS
 import pro.depworks.frostmost.AppConfig.TAG_PROXY
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.entities.RulesetItem
 import pro.depworks.frostmost.extension.nullIfBlank
+import pro.depworks.frostmost.extension.toastError
 import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.ui.apppicker.AppPickerActivity
-import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FormDropdownField
 import pro.depworks.frostmost.ui.compose.FormTextField
@@ -51,70 +56,108 @@ import pro.depworks.frostmost.ui.compose.verticalScrollbar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 private val ROUTING_NETWORK_OPTIONS = listOf("tcp", "udp", "tcp,udp")
 
-class RoutingEditActivity : BaseComponentActivity() {
-    private val position by lazy { intent.getIntExtra("position", -1) }
+class RoutingEditActivity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::RoutingEditSection)
+}
 
-    private var initial: RulesetItem? = null
-    private lateinit var outboundSuggestions: List<String>
-    private var canUseProcess: Boolean = false
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        initial = SettingsManager.getRoutingRuleset(position)
-        val profileRemarks = SettingsManager.getProfileRemarks()
-        outboundSuggestions = (BUILTIN_OUTBOUND_TAGS.toList() + profileRemarks).distinct()
-        canUseProcess = SettingsManager.canUseProcessRouting()
-    }
+internal class RoutingEditSection(environment: SectionEnvironment) : SectionController(environment) {
+    private val editor: RoutingEditViewModel by sectionViewModel()
 
     @Composable
     override fun ScreenContent() {
-        RoutingEditScreen(
-            position = position,
-            initial = initial,
-            outboundSuggestions = outboundSuggestions,
-            canUseProcess = canUseProcess,
-            onBackClick = { finish() },
-            onSave = { saveServer(it) },
-            onDelete = { deleteServer() }
-        )
-    }
-
-    private fun saveServer(rulesetItem: RulesetItem): Boolean {
-        if (rulesetItem.remarks.isNullOrEmpty()) {
-            return false
+        val state by editor.state.collectAsStateWithLifecycle()
+        when (val current = state) {
+            RoutingEditState.Loading -> LaunchedEffect(editor) {
+                editor.load(intent.getStringExtra("ruleId"))
+            }
+            RoutingEditState.Missing -> LaunchedEffect(editor) {
+                toastError(R.string.routing_rule_missing)
+                finish()
+            }
+            RoutingEditState.Saved, RoutingEditState.Deleted -> LaunchedEffect(editor) {
+                if (current == RoutingEditState.Saved) toastSuccess(R.string.toast_success)
+                finish()
+            }
+            is RoutingEditState.Ready -> RoutingEditScreen(
+                initial = current.rule,
+                outboundSuggestions = current.suggestions,
+                canUseProcess = current.canUseProcess,
+                onBackClick = { finish() },
+                onSave = editor::save,
+                onDelete = editor::delete
+            )
         }
-        if (position < 0 && rulesetItem.id.isEmpty()) {
-            rulesetItem.id = UUID.randomUUID().toString()
-        }
-        SettingsManager.saveRoutingRuleset(position, rulesetItem)
-        toastSuccess(R.string.toast_success)
-        finish()
-        return true
     }
+}
 
-    private fun deleteServer(): Boolean {
-        if (position >= 0) {
-            lifecycleScope.launch(Dispatchers.IO) {
-                SettingsManager.removeRoutingRuleset(position)
-                withContext(Dispatchers.Main) { finish() }
+internal sealed interface RoutingEditState {
+    data object Loading : RoutingEditState
+    data object Missing : RoutingEditState
+    data object Saved : RoutingEditState
+    data object Deleted : RoutingEditState
+    data class Ready(
+        val rule: RulesetItem?,
+        val suggestions: List<String>,
+        val canUseProcess: Boolean
+    ) : RoutingEditState
+}
+
+// The editor outlives recreation independently of the routing list.
+internal class RoutingEditViewModel : ViewModel() {
+    private val _state = MutableStateFlow<RoutingEditState>(RoutingEditState.Loading)
+    val state = _state.asStateFlow()
+    private var started = false
+    private var submitting = false
+
+    fun load(id: String?) {
+        if (started) return
+        started = true
+        viewModelScope.launch {
+            _state.value = withContext(Dispatchers.IO) {
+                val rule = id?.let(SettingsManager::getRoutingRuleset)
+                if (id != null && rule == null) return@withContext RoutingEditState.Missing
+                RoutingEditState.Ready(
+                    rule,
+                    (BUILTIN_OUTBOUND_TAGS.toList() + SettingsManager.getProfileRemarks()).distinct(),
+                    SettingsManager.canUseProcessRouting()
+                )
             }
         }
-        return true
+    }
+
+    fun save(item: RulesetItem) {
+        val ready = state.value as? RoutingEditState.Ready ?: return
+        if (item.remarks.isNullOrBlank()) return
+        submit(RoutingEditState.Saved) { SettingsManager.saveRoutingRuleset(ready.rule?.id, item) }
+    }
+
+    fun delete() {
+        val id = (state.value as? RoutingEditState.Ready)?.rule?.id ?: return
+        submit(RoutingEditState.Deleted) { SettingsManager.removeRoutingRuleset(id) }
+    }
+
+    private fun submit(success: RoutingEditState, write: () -> Boolean) {
+        if (submitting) return
+        submitting = true
+        viewModelScope.launch {
+            _state.value = if (withContext(Dispatchers.IO) { write() }) success else RoutingEditState.Missing
+        }
     }
 }
 
 @Composable
 fun RoutingEditScreen(
-    position: Int,
     initial: RulesetItem?,
     outboundSuggestions: List<String>,
     canUseProcess: Boolean,
     onBackClick: () -> Unit,
-    onSave: (RulesetItem) -> Boolean,
+    onSave: (RulesetItem) -> Unit,
     onDelete: () -> Unit
 ) {
     val context = LocalContext.current
@@ -136,6 +179,13 @@ fun RoutingEditScreen(
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     val selectedNetwork = network.ifBlank { "tcp,udp" }
 
+    val navigator = pro.depworks.frostmost.ui.main.LocalNavigator.current
+    LaunchedEffect(navigator?.pickerResult) {
+        navigator?.pickerResult?.let {
+            processText = AppPickerActivity.getSelectedPackages(it).joinToString(",")
+            navigator.pickerResult = null
+        }
+    }
     val processPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -146,7 +196,7 @@ fun RoutingEditScreen(
     }
 
     fun buildRuleset(): RulesetItem {
-        val rulesetItem = SettingsManager.getRoutingRuleset(position) ?: RulesetItem()
+        val rulesetItem = initial?.copy() ?: RulesetItem()
         rulesetItem.apply {
             this.remarks = remarks
             this.locked = locked
@@ -192,7 +242,7 @@ fun RoutingEditScreen(
                 title = stringResource(R.string.routing_rule_title),
                 onBackClick = onBackClick,
                 actions = {
-                    if (position >= 0) {
+                    if (initial != null) {
                         IconButton(onClick = { showDeleteConfirm = true }) {
                             Icon(
                                 painterResource(R.drawable.ic_delete_24dp),
@@ -283,7 +333,10 @@ fun RoutingEditScreen(
                                 .map { it.trim() }
                                 .filter { it.isNotEmpty() }
                                 .distinct()
-                            processPickerLauncher.launch(
+                            val launchPicker: (android.content.Intent) -> Unit = {
+                                if (navigator == null) processPickerLauncher.launch(it) else navigator.open(it)
+                            }
+                            launchPicker(
                                 AppPickerActivity.createIntent(
                                     context = context,
                                     selectedPackages = current,

@@ -17,7 +17,7 @@ object ProfileEditorResult {
     const val ACTION_SAVED = "saved"
     const val ACTION_DELETED = "deleted"
 
-    fun Activity.finishSaved(
+    internal fun pro.depworks.frostmost.ui.base.SectionController.finishSaved(
         guid: String,
         restartService: Boolean
     ) {
@@ -32,7 +32,7 @@ object ProfileEditorResult {
         finish()
     }
 
-    fun Activity.finishDeleted(guid: String) {
+    internal fun pro.depworks.frostmost.ui.base.SectionController.finishDeleted(guid: String) {
         setResult(
             Activity.RESULT_OK,
             Intent().apply {

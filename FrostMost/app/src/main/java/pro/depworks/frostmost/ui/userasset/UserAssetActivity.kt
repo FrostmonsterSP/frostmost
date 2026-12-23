@@ -1,12 +1,13 @@
 package pro.depworks.frostmost.ui.userasset
 
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
+import pro.depworks.frostmost.ui.base.SectionController
 import android.content.Intent
 import android.net.Uri
-import android.os.Bundle
 import android.provider.OpenableColumns
 import android.text.format.DateFormat
 import android.text.format.Formatter
-import androidx.activity.viewModels
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,7 +54,6 @@ import pro.depworks.frostmost.extension.toastError
 import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
-import pro.depworks.frostmost.ui.base.HelperBaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostActionModal
 import pro.depworks.frostmost.ui.compose.FrostCardGroup
@@ -83,15 +83,18 @@ private enum class AddAssetMenuAction(@StringRes val labelRes: Int) {
 
 private data class AssetDeleteTarget(val guid: String, val name: String)
 
-class UserAssetActivity : HelperBaseComponentActivity() {
+class UserAssetActivity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::UserAssetSection)
+}
 
-    private val viewModel: UserAssetViewModel by viewModels()
+internal class UserAssetSection(environment: SectionEnvironment) : SectionController(environment) {
+    private val viewModel: UserAssetViewModel by sectionViewModel()
     private val extDir by lazy { File(Utils.userAssetPath(this)) }
     private val isLoadingState = MutableStateFlow(false)
     private val geoFilesSourceState = MutableStateFlow("")
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun initialize() {
         geoFilesSourceState.value = getGeoFilesSources()
     }
 
@@ -127,7 +130,6 @@ class UserAssetActivity : HelperBaseComponentActivity() {
     }
 
     override fun onResume() {
-        super.onResume()
         refreshData()
     }
 
@@ -242,7 +244,7 @@ class UserAssetActivity : HelperBaseComponentActivity() {
 
     private fun initAssets() {
         lifecycleScope.launch(Dispatchers.Default) {
-            SettingsManager.initAssets(this@UserAssetActivity, assets)
+            SettingsManager.initAssets(this@UserAssetSection, assets)
             withContext(Dispatchers.Main) {
                 refreshData()
             }

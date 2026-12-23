@@ -45,6 +45,20 @@ class FrostModalLayoutTest {
     fun choiceFocusesTheFirstWhenSelectionIsGone() = assertEquals(0, choiceFocusIndex(listOf("a", "b"), "z"))
 
     @Test
+    fun disabledSelectionKeepsFocusOnTheFirstEnabledOption() {
+        val options = listOf("custom", "global", "local")
+        assertEquals(1, choiceFocusIndex(options, "custom") { it != "custom" })
+        assertEquals(2, choiceFocusIndex(options, "local") { it != "custom" })
+        assertEquals(1, choiceFocusIndex(options, null) { it != "custom" })
+    }
+
+    @Test
+    fun choiceSkipsFocusWhenThereAreNoEnabledOptions() {
+        assertEquals(-1, choiceFocusIndex(emptyList<String>(), null))
+        assertEquals(-1, choiceFocusIndex(listOf("custom"), "custom") { false })
+    }
+
+    @Test
     fun formChoiceMarksTheCurrentValue() = assertEquals("tcp", formChoiceSelected(listOf("tcp", "udp"), "tcp"))
 
     @Test

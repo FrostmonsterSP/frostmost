@@ -7,6 +7,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +54,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -160,10 +163,18 @@ fun AppTopBar(
                     modifier = Modifier.weight(1f),
                 )
             } else {
+                // A section can finish loading after the rail click. Request focus once its title exists.
+                val titleFocus = remember { FocusRequester() }
+                val input = LocalInputModeManager.current
+                val wide = LocalFrostWindowClass.current != FrostWindowClass.Compact
+                LaunchedEffect(Unit) {
+                    if (wide && input.inputMode == InputMode.Keyboard) titleFocus.requestFocus()
+                }
                 Text(
                     text = title,
                     modifier = Modifier
                         .weight(1f)
+                        .then(if (wide) Modifier.focusRequester(titleFocus).focusable() else Modifier)
                         .semantics { heading() },
                     style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,

@@ -1,5 +1,7 @@
 package pro.depworks.frostmost.ui.server
 
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -9,8 +11,12 @@ import pro.depworks.frostmost.dto.entities.ProfileItem
 import pro.depworks.frostmost.enums.EConfigType
 import pro.depworks.frostmost.ui.compose.FormTextField
 
-class ServerTrojanActivity : BaseServerActivity() {
+class ServerTrojanActivity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::ServerTrojanSection)
+}
 
+internal class ServerTrojanSection(environment: SectionEnvironment) : BaseServerSection(environment) {
     override val serverConfigType: EConfigType = EConfigType.TROJAN
 
     @Composable

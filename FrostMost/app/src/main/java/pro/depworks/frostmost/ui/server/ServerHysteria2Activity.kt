@@ -1,5 +1,7 @@
 package pro.depworks.frostmost.ui.server
 
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
@@ -10,8 +12,12 @@ import pro.depworks.frostmost.enums.EConfigType
 import pro.depworks.frostmost.ui.compose.FormTextField
 import pro.depworks.frostmost.ui.compose.SettingsSwitchItem
 
-class ServerHysteria2Activity : BaseServerActivity() {
+class ServerHysteria2Activity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::ServerHysteria2Section)
+}
 
+internal class ServerHysteria2Section(environment: SectionEnvironment) : BaseServerSection(environment) {
     override val serverConfigType: EConfigType = EConfigType.HYSTERIA2
 
     @Composable

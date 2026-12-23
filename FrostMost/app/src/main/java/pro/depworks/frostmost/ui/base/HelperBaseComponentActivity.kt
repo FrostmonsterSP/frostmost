@@ -53,7 +53,7 @@ abstract class HelperBaseComponentActivity : BaseComponentActivity() {
      * @param mimeType MIME type filter for files
      * @param onResult Callback invoked with the selected file URI (null if cancelled)
      */
-    protected fun launchFileChooser(
+    internal fun launchFileChooser(
         mimeType: String = "*/*",
         onResult: (Uri?) -> Unit
     ) {
@@ -68,7 +68,7 @@ abstract class HelperBaseComponentActivity : BaseComponentActivity() {
      * @param fileName Default file name for the new document
      * @param onResult Callback invoked with the created file URI (null if cancelled)
      */
-    protected fun launchCreateDocument(
+    internal fun launchCreateDocument(
         fileName: String,
         onResult: (Uri?) -> Unit
     ) {
@@ -81,7 +81,7 @@ abstract class HelperBaseComponentActivity : BaseComponentActivity() {
      *
      * @param onResult Callback invoked with the scan result string (null if cancelled or failed)
      */
-    protected fun launchQRCodeScanner(
+    internal fun launchQRCodeScanner(
         onResult: (String?) -> Unit
     ) {
         qrCodeScanner.launch(onResult)

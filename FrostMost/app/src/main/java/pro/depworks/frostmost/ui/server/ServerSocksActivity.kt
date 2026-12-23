@@ -1,5 +1,7 @@
 package pro.depworks.frostmost.ui.server
 
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
@@ -7,8 +9,12 @@ import pro.depworks.frostmost.R
 import pro.depworks.frostmost.enums.EConfigType
 import pro.depworks.frostmost.ui.compose.FormTextField
 
-class ServerSocksActivity : BaseServerActivity() {
+class ServerSocksActivity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::ServerSocksSection)
+}
 
+internal class ServerSocksSection(environment: SectionEnvironment) : BaseServerSection(environment) {
     override val serverConfigType: EConfigType = EConfigType.SOCKS
 
     @Composable

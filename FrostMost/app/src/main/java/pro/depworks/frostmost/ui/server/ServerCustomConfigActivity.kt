@@ -1,6 +1,8 @@
 package pro.depworks.frostmost.ui.server
 
-import android.os.Bundle
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
+import pro.depworks.frostmost.ui.base.SectionController
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -63,7 +65,6 @@ import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.fmt.CustomFmt
 import pro.depworks.frostmost.handler.ProfileConfigManager
 import pro.depworks.frostmost.handler.MmkvManager
-import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FormTextField
 import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
@@ -79,20 +80,19 @@ import pro.depworks.frostmost.ui.compose.verticalScrollbar
 import pro.depworks.frostmost.util.LogUtil
 import kotlinx.coroutines.flow.collectLatest
 
-class ServerCustomConfigActivity : BaseComponentActivity() {
+class ServerCustomConfigActivity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::ServerCustomConfigSection)
+}
 
+internal class ServerCustomConfigSection(environment: SectionEnvironment) : SectionController(environment) {
     private val editGuid by lazy { intent.getStringExtra("guid").orEmpty() }
-    private val isRunning by lazy {
-        intent.getBooleanExtra("isRunning", false)
-                && editGuid.isNotEmpty()
-                && editGuid == MmkvManager.getSelectServer()
-    }
+    private val isRunning get() = runningProfile(editGuid)
 
     private var initialRemarks: String = ""
     private var initialContent: String = ""
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun loadEditor() {
         val config = MmkvManager.decodeServerConfig(editGuid)
         initialRemarks = config?.remarks ?: ""
         initialContent = MmkvManager.decodeServerRaw(editGuid).orEmpty()

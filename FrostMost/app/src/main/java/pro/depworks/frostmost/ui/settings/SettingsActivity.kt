@@ -1,17 +1,20 @@
 package pro.depworks.frostmost.ui.settings
 
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
+import pro.depworks.frostmost.ui.base.SectionController
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
-import android.os.Bundle
 import android.provider.Settings
-import androidx.activity.viewModels
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -42,13 +45,11 @@ import pro.depworks.frostmost.handler.MmkvManager.rememberMmkvBool
 import pro.depworks.frostmost.handler.MmkvManager.rememberMmkvString
 import pro.depworks.frostmost.handler.SettingsChangeManager
 import pro.depworks.frostmost.root.RootManager
-import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.CollapsiblePreferenceGroupHeader
 import pro.depworks.frostmost.ui.compose.FrostScreenPadding
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.HomeMotionEnterSpec
-import pro.depworks.frostmost.ui.compose.NavigationBarsSpacer
 import pro.depworks.frostmost.ui.compose.SettingsCard
 import pro.depworks.frostmost.ui.compose.SettingsDivider
 import pro.depworks.frostmost.ui.compose.SettingsEditItem
@@ -61,12 +62,15 @@ import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
 import kotlinx.coroutines.launch
 
-class SettingsActivity : BaseComponentActivity() {
+class SettingsActivity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::SettingsSection)
+}
 
-    private val viewModel: SettingsViewModel by viewModels()
+internal class SettingsSection(environment: SectionEnvironment) : SectionController(environment) {
+    private val viewModel: SettingsViewModel by sectionViewModel()
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun initialize() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 viewModel.refreshSystemVpnSettingsAvailability()
@@ -234,12 +238,13 @@ fun SettingsScreen(
             )
         }
     ) { innerPadding ->
-        Column(
+        SettingsGrid(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScrollbar(scrollState)
                 .verticalScroll(scrollState)
+                .navigationBarsPadding()
                 .padding(FrostScreenPadding)
         ) {
             // --- interface ---
@@ -771,8 +776,6 @@ fun SettingsScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(FrostSpacing.xxl))
-            NavigationBarsSpacer()
         }
     }
 }
@@ -798,6 +801,36 @@ private fun SettingsSection(
         )
         if (expanded) {
             SettingsCard { content() }
+        }
+    }
+}
+
+private val SETTINGS_COLUMN_MIN = 360.dp
+
+internal fun settingsColumns(width: Dp) =
+    if (width >= SETTINGS_COLUMN_MIN * 2 + FrostSpacing.l) 2 else 1
+
+// Keep a single composition and scroll owner when the window crosses the column threshold.
+@Composable
+private fun SettingsGrid(modifier: Modifier, content: @Composable () -> Unit) {
+    BoxWithConstraints(modifier) {
+        val columns = settingsColumns(maxWidth)
+        Layout(content = content) { items, constraints ->
+            val gap = FrostSpacing.l.roundToPx()
+            val width = (constraints.maxWidth - gap * (columns - 1)) / columns
+            val cell = constraints.copy(minWidth = width, maxWidth = width, minHeight = 0)
+            val heights = IntArray(columns)
+            val positions = IntArray(items.size)
+            val cards = items.mapIndexed { index, item ->
+                val column = index % columns
+                positions[index] = heights[column]
+                item.measure(cell).also { heights[column] += it.height }
+            }
+            layout(constraints.maxWidth, heights.max()) {
+                cards.forEachIndexed { index, card ->
+                    card.placeRelative((index % columns) * (width + gap), positions[index])
+                }
+            }
         }
     }
 }

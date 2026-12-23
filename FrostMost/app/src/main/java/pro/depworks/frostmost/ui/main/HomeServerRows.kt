@@ -12,7 +12,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,40 +35,12 @@ import pro.depworks.frostmost.ui.compose.frostInnerColors
 import pro.depworks.frostmost.ui.compose.frostRaisedColors
 
 /**
- * The servers of [groupId] as rows of the configuration section: the section owns no scroll
- * container of its own, so the page keeps a single vertical scroll owner. Rows are keyed by server
- * GUID, never by their position.
- */
-@Composable
-internal fun ServerRowList(
-    rows: List<ServerRowUiModel>,
-    selectedGuid: String?,
-    dialogs: HomeDialogs,
-    onAction: (MainAction) -> Unit,
-    onAccent: Boolean = false,
-) {
-    Column(Modifier.fillMaxWidth().padding(vertical = FrostSpacing.xs)) {
-        rows.forEach { row ->
-            key(row.guid) {
-                ServerRow(
-                    row = row,
-                    isSelected = row.guid == selectedGuid,
-                    dialogs = dialogs,
-                    onAction = onAction,
-                    onAccent = onAccent,
-                )
-            }
-        }
-    }
-}
-
-/**
  * One server: the name, one calm line of technical detail, and an overflow menu for the rare
  * actions, so a row carries a single focusable node and one activation ("select this server").
  * Deletion stays behind an explicit menu entry and a confirmation, never a row tap.
  */
 @Composable
-private fun ServerRow(
+internal fun ServerRow(
     row: ServerRowUiModel,
     isSelected: Boolean,
     dialogs: HomeDialogs,
@@ -112,18 +83,17 @@ private fun ServerRow(
         FrostSurface(
             colors = colors,
             shape = FrostRadius.tile,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).semantics {
+                selected = isSelected
+                if (isSelected) stateDescription = selectedLabel
+            },
             onClick = { onAction(MainAction.SelectServer(row.guid)) },
             onClickLabel = stringResource(R.string.home_server_select),
         ) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = FrostSpacing.m, end = FrostSpacing.xs, top = FrostSpacing.s, bottom = FrostSpacing.s)
-                    .semantics(mergeDescendants = true) {
-                        selected = isSelected
-                        if (isSelected) stateDescription = selectedLabel
-                    },
+                    .padding(start = FrostSpacing.m, end = FrostSpacing.xs, top = FrostSpacing.s, bottom = FrostSpacing.s),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
             ) {

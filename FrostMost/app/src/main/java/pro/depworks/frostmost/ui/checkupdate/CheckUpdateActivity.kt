@@ -1,13 +1,13 @@
 package pro.depworks.frostmost.ui.checkupdate
 
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
+import pro.depworks.frostmost.ui.base.SectionController
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.os.Bundle
 import android.provider.Settings
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,7 +35,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.BuildConfig
 import pro.depworks.frostmost.R
-import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostCardGroup
 import pro.depworks.frostmost.ui.compose.FrostModal
@@ -52,16 +51,19 @@ import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
 import kotlinx.coroutines.launch
 
-class CheckUpdateActivity : BaseComponentActivity() {
+class CheckUpdateActivity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::CheckUpdateSection)
+}
 
-    private val viewModel: CheckUpdateViewModel by viewModels()
+internal class CheckUpdateSection(environment: SectionEnvironment) : SectionController(environment) {
+    private val viewModel: CheckUpdateViewModel by sectionViewModel()
 
-    private val installSourceSettings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+    private val installSourceSettings = registerInstallerSettings {
         viewModel.installUpdate(returnedFromSettings = true)
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun initialize() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.installRequest.collect(::openInstallRequest)

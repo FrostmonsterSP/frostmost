@@ -41,12 +41,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import pro.depworks.frostmost.ui.compose.FrostWindowClass
+import pro.depworks.frostmost.ui.compose.LocalFrostWindowClass
+import pro.depworks.frostmost.ui.compose.frostWindowClass
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
@@ -59,10 +65,8 @@ import java.util.Date
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -87,15 +91,15 @@ import pro.depworks.frostmost.ui.compose.topBarOnAccentColors
 
 /**
  * Home screen of the fork: which subscription, whether the VPN is on, and how to turn it on.
- * Durable state comes from [MainViewModel]; only expansion, menus and the search field are local.
+ * Durable state comes from [MainViewModel]; only menus and the search field are local.
  *
  * The screen follows the FrostMost map: a fixed connection area (top bar, subscription row, hero
- * card, quick actions, message) above a scrollable configuration area (routing and servers, opening
- * in place). On a window too short to keep the connection area usable the whole page becomes one
+ * card, quick actions, message) above a scrollable configuration area (routing and servers). On a window too short to keep the connection area usable the whole page becomes one
  * scroll container instead, so nothing is clipped or shrunk away.
  */
 @Composable
-fun HomeScreen(
+internal fun HomeScreen(
+    navigator: FrostNavigator,
     mainViewModel: MainViewModel,
     onAction: (MainAction) -> Unit,
     onNavigate: (MainDestination) -> Unit,
@@ -155,22 +159,30 @@ fun HomeScreen(
     //
     // The configuration area is one lazy list so the page has a single vertical scroll owner; the
     // screen falls back to scrolling the page itself when the connection area cannot stay fixed.
-    var sectionState by rememberSaveable(stateSaver = homeSectionStateSaver) { mutableStateOf(HomeSectionState()) }
+    var focusServers by remember { mutableStateOf(false) }
     // This copy is the source of truth for the server search: the ViewModel's filter is cleared by
     // other actions, so the field cannot read it back.
     var searchQuery by rememberSaveable { mutableStateOf("") }
     // A selection made elsewhere (a share dialog, the subscription editor) must still be findable.
+    var searchGroup by rememberSaveable { mutableStateOf(shownId) }
     LaunchedEffect(shownId) {
-        if (searchQuery.isNotEmpty()) {
+        if (shownId == null) return@LaunchedEffect
+        if (searchGroup != shownId && searchQuery.isNotEmpty()) {
             searchQuery = ""
             onAction(MainAction.Search(""))
+        } else if (searchQuery.isNotEmpty()) {
+            onAction(MainAction.Search(searchQuery))
         }
+        searchGroup = shownId
     }
     val isTelevision = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
         Configuration.UI_MODE_TYPE_TELEVISION
     val windowSize = LocalWindowInfo.current.containerSize
+    val windowClass = with(LocalDensity.current) { frostWindowClass(windowSize.width.toDp()) }
+    val scale = LocalDensity.current.fontScale
+    var limitedHeight by remember(windowSize, scale, shownId, issue, card?.announce) { mutableStateOf(false) }
     val fixedZonePolicy = with(LocalDensity.current) {
-        homeZonePolicy(isTelevision, windowSize.width.toDp(), windowSize.height.toDp())
+        homeZonePolicy(windowClass, windowSize.height.toDp(), limitedHeight)
     }
 
     var sheet by rememberSaveable { mutableStateOf<HomeSheet?>(null) }
@@ -193,137 +205,150 @@ fun HomeScreen(
     dialogs.Show(qrBitmap = uiState.shareQRCodeBitmap)
     (uiState.importState as? HomeImportState.Confirm)?.let { HomeLinkConfirm(it, onAction) }
 
-    // Downloading replaces the page (never an empty home); first run shows only its form.
-    if (uiState.importState is HomeImportState.Downloading) {
-        HomeDownloading()
-        return
-    }
-    val serverCount = uiState.serverCount
-    if (serverCount != null && shouldShowFirstRun(cards, serverCount)) {
-        HomeFirstRun(
-            failed = uiState.importState as? HomeImportState.Failed,
-            isTelevision = isTelevision,
+    CompositionLocalProvider(LocalFrostWindowClass provides windowClass) {
+        FrostRailHost(
+            wide = windowClass != FrostWindowClass.Compact,
+            selected = navigator.selected,
+            connection = connection,
+            page = page,
+            accent = accent,
+            onAccent = onAccent,
             onAction = onAction,
-            onOtherWays = { sheet = HomeSheet.AddWithoutInput },
-        )
-        return
-    }
-
-    // The server search is the only text input of the page itself. With the keyboard up, the fixed
-    // connection area would leave its results no room, so it steps aside until the keyboard closes.
-    // A sheet has its own input and its own window: the page behind it must not move.
-    val ime = WindowInsets.ime
-    val density = LocalDensity.current
-    val imeVisible by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
-
-    HomeFixedZoneLayout(
-        page = page,
-        showConnectionArea = !imeVisible || sheet != null,
-        header = {
-            HomeTopBar(
-                connection = connection,
-                page = page,
-                onAccent = onAccent,
-                onAdd = { sheet = HomeSheet.Add },
-                onMore = { sheet = HomeSheet.More },
-            )
-        },
-        connectionArea = {
-            if (card == null) {
-                HomeEmpty(onAdd = { sheet = HomeSheet.Add })
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(FrostSpacing.cardGap)) {
-                    if (isTelevision) {
-                        HomeTelevisionSubscription(
-                            cards = cards,
-                            card = card,
-                            connection = connection,
-                            onAccent = onAccent,
-                            onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, card.id)) },
-                            onToggle = { onAction(MainAction.ToggleService) },
-                            onConfigure = { onEditSubscription(card.id) },
-                        )
-                    } else {
-                        HomeSubscriptionPager(
-                            cards = cards,
-                            shownId = card.id,
-                            connection = connection,
-                            onAccent = onAccent,
-                            onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, card.id)) },
-                            onToggle = { onAction(MainAction.ToggleService) },
-                            onConfigure = onEditSubscription,
-                        )
-                    }
-                    HomeActionRow(
-                        card = card,
-                        issue = issue,
-                        updating = isLoading,
-                        onAccent = onAccent,
-                        onUpdate = { onAction(MainAction.UpdateGroupSubscription(card.id)) },
-                        onOpenLink = { url -> onAction(MainAction.OpenSubscriptionLink(url)) },
-                    )
-                    HomeBypassAppsRow(
-                        enabled = uiState.appBypassEnabled,
-                        onAccent = onAccent,
-                        onClick = { onNavigate(MainDestination.PerAppProxy) },
-                    )
-                    issue?.let {
-                        HomeIssueStrip(
-                            issue = it,
-                            onAccent = onAccent,
-                            onOtherServer = { sectionState = sectionState.expand(HomeSection.Servers) },
-                            onAllowVpn = { onAction(MainAction.ToggleService) },
-                        )
-                    }
-                    card.announce?.takeIf { it.isNotBlank() }?.let { text ->
-                        HomeAnnounceStrip(cardId = card.id, text = text, onAccent = onAccent)
-                    }
+            onNavigate = { if (it == null) navigator.home() else onNavigate(it) },
+        ) {
+            navigator.Content(uiState.selectedGuid.takeIf { uiState.isRunning }) {
+                // Downloading replaces the page (never an empty home); first run shows only its form.
+                if (uiState.importState is HomeImportState.Downloading) {
+                    HomeDownloading()
+                    return@Content
                 }
-            }
-        },
-        configuration = {
-            HomeConfigurationList(
-                // The card on screen, so the list always matches it; with no card at all the
-                // stored selection is the only group there is to show.
-                groupId = shownId ?: uiState.selectedGroupId,
-                sectionState = sectionState,
-                onSectionChange = { next -> sectionState = next },
-                // Routing needs a card: with no subscription there is no preset to change.
-                routingAvailable = card != null,
-                preset = uiState.routingPreset,
-                presetLoaded = uiState.routingPresetLoaded,
-                selectedServerName = serverName,
-                searchQuery = searchQuery,
-                onSearchQueryChange = { query ->
-                    searchQuery = query
-                    onAction(MainAction.Search(query))
-                },
-                onAction = onAction,
-                mainViewModel = mainViewModel,
-                uiState = uiState,
-                dialogs = dialogs,
-                isTesting = uiState.isTesting,
-                onAddOwnRules = { sheet = HomeSheet.Add },
-                // Tells the list whether it is the scroll owner or the page is: claiming the
-                // viewport inside the page's own scroll crashes with infinite height constraints.
-                zonePolicy = fixedZonePolicy,
-                // The same flag the blocks above the list read, passed rather than derived again:
-                // the sections are drawn on the accent too, and with the scheme's opaque surface
-                // they read as holes in the page.
-                onAccent = onAccent,
-            )
-        },
-        fixedZone = fixedZonePolicy,
-        undo = {
-            val undoName = uiState.undoTargetId?.let { id -> cards.firstOrNull { it.id == id }?.name }
-            if (undoName != null) {
-                HomeUndoBar(
-                    targetName = undoName,
-                    onUndo = { onAction(MainAction.UndoSwitch) },
+                val serverCount = uiState.serverCount
+                if (serverCount != null && shouldShowFirstRun(cards, serverCount)) {
+                    HomeFirstRun(
+                        failed = uiState.importState as? HomeImportState.Failed,
+                        isTelevision = isTelevision,
+                        onAction = onAction,
+                        onOtherWays = { sheet = HomeSheet.AddWithoutInput },
+                    )
+                    return@Content
+                }
+
+                // The server search is the only text input of the page itself. With the keyboard up, the fixed
+                // connection area would leave its results no room, so it steps aside until the keyboard closes.
+                // A sheet has its own input and its own window: the page behind it must not move.
+                val ime = WindowInsets.ime
+                val density = LocalDensity.current
+                val imeVisible by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
+
+                HomeFixedZoneLayout(
+                    page = page,
+                    showConnectionArea = !imeVisible || sheet != null,
+                    header = {
+                        HomeTopBar(
+                            connection = connection,
+                            page = page,
+                            onAccent = onAccent,
+                            onAdd = { sheet = HomeSheet.Add },
+                            onMore = { sheet = HomeSheet.More },
+                        )
+                    },
+                    connectionArea = {
+                        if (card == null) {
+                            HomeEmpty(onAdd = { sheet = HomeSheet.Add })
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(FrostSpacing.cardGap)) {
+                                if (isTelevision) {
+                                    HomeTelevisionSubscription(
+                                        cards = cards,
+                                        card = card,
+                                        connection = connection,
+                                        onAccent = onAccent,
+                                        onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, card.id)) },
+                                        onToggle = { onAction(MainAction.ToggleService) },
+                                        onConfigure = { onEditSubscription(card.id) },
+                                    )
+                                } else {
+                                    HomeSubscriptionPager(
+                                        cards = cards,
+                                        shownId = card.id,
+                                        connection = connection,
+                                        onAccent = onAccent,
+                                        onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, card.id)) },
+                                        onToggle = { onAction(MainAction.ToggleService) },
+                                        onConfigure = onEditSubscription,
+                                    )
+                                }
+                                HomeActionRow(
+                                    card = card,
+                                    issue = issue,
+                                    updating = isLoading,
+                                    onAccent = onAccent,
+                                    onUpdate = { onAction(MainAction.UpdateGroupSubscription(card.id)) },
+                                    onOpenLink = { url -> onAction(MainAction.OpenSubscriptionLink(url)) },
+                                )
+                                HomeBypassAppsRow(
+                                    enabled = uiState.appBypassEnabled,
+                                    onAccent = onAccent,
+                                    onClick = { onNavigate(MainDestination.PerAppProxy) },
+                                )
+                                issue?.let {
+                                    HomeIssueStrip(
+                                        issue = it,
+                                        onAccent = onAccent,
+                                        onOtherServer = { focusServers = true },
+                                        onAllowVpn = { onAction(MainAction.ToggleService) },
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    configuration = {
+                        HomeConfigurationList(
+                            // The card on screen, so the list always matches it; with no card at all the
+                            // stored selection is the only group there is to show.
+                            groupId = shownId ?: uiState.selectedGroupId,
+                            focusServers = focusServers,
+                            onServersFocused = { focusServers = false },
+                            // Routing needs a card: with no subscription there is no preset to change.
+                            routingAvailable = card != null,
+                            preset = uiState.routingPreset,
+                            presetLoaded = uiState.routingPresetLoaded,
+                            selectedServerName = serverName,
+                            searchQuery = searchQuery,
+                            onSearchQueryChange = { query ->
+                                searchQuery = query
+                                onAction(MainAction.Search(query))
+                            },
+                            onAction = onAction,
+                            mainViewModel = mainViewModel,
+                            uiState = uiState,
+                            dialogs = dialogs,
+                            isTesting = uiState.isTesting,
+                            onAddOwnRules = { sheet = HomeSheet.Add },
+                            // Tells the list whether it is the scroll owner or the page is: claiming the
+                            // viewport inside the page's own scroll crashes with infinite height constraints.
+                            zonePolicy = fixedZonePolicy,
+                            // The same flag the blocks above the list read, passed rather than derived again:
+                            // the sections are drawn on the accent too, and with the scheme's opaque surface
+                            // they read as holes in the page.
+                            onAccent = onAccent,
+                        )
+                    },
+                    fixedZone = fixedZonePolicy,
+                    onInsufficientSpace = { limitedHeight = true },
+                    undo = {
+                        val undoName = uiState.undoTargetId?.let { id -> cards.firstOrNull { it.id == id }?.name }
+                        if (undoName != null) {
+                            HomeUndoBar(
+                                targetName = undoName,
+                                onUndo = { onAction(MainAction.UndoSwitch) },
+                            )
+                        }
+                    },
                 )
             }
-        },
-    )
+        }
+    }
 }
 
 /**
@@ -384,7 +409,9 @@ private fun HomeTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(FrostSpacing.m),
     ) {
-        BrandMark(onAccent = onAccent, onClick = onMore)
+        if (LocalFrostWindowClass.current == FrostWindowClass.Compact) {
+            BrandMark(onAccent = onAccent, onClick = onMore)
+        }
         Column(
             Modifier
                 .weight(1f)
@@ -406,49 +433,6 @@ private fun HomeTopBar(
             )
         }
         AddButton(onAccent = onAccent, onClick = onAdd)
-    }
-}
-
-/**
- * The brand mark leading the top bar, so the bar opens with the product's own sign rather than with
- * bare text.
- *
- * It opens the system menu, and nothing else on the page does, so it stands on a plate of its own:
- * a bare mark read as decoration. The plate has the size and the corner of the "Add" button at the
- * other end of the bar, in a quieter tone, so "Add" stays the main action. The mark takes the
- * plate's foreground; both vectors carry the same geometry, see `drawable/ic_brand_mark.xml`.
- *
- * Box size: the mark is drawn 14..86 on its 100-unit canvas, so the ink is 72 % of
- * [BRAND_MARK_SIZE]. 32 dp of box gives 23 dp of ink on the 48 dp plate.
- */
-@Composable
-private fun BrandMark(onAccent: Boolean, onClick: () -> Unit) {
-    val openMenu = stringResource(R.string.home_open_menu)
-    FrostSurface(
-        colors = if (onAccent) {
-            topBarOnAccentColors()
-        } else {
-            FrostSurfaceColors(
-                MaterialTheme.colorScheme.primaryContainer,
-                MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-        },
-        modifier = Modifier
-            .size(FrostSpacing.touchTarget)
-            .semantics { contentDescription = openMenu },
-        shape = FrostRadius.tile,
-        onClick = onClick,
-        onClickLabel = openMenu,
-    ) {
-        Icon(
-            painterResource(
-                if (onAccent) R.drawable.ic_brand_mark_on_accent else R.drawable.ic_brand_mark
-            ),
-            contentDescription = null,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .size(BRAND_MARK_SIZE),
-        )
     }
 }
 
@@ -485,12 +469,6 @@ private fun HomeBypassAppsRow(enabled: Boolean, onAccent: Boolean, onClick: () -
         }
     }
 }
-
-/**
- * Side of the brand mark's box. The mark is drawn 14..86 on its 100-unit canvas, so the ink is
- * 72 % of this value; 32 dp of box gives 23 dp of ink.
- */
-private val BRAND_MARK_SIZE = 32.dp
 
 /**
  * Secondary line on a surface: one alpha for every muted label of the screen. It is a property of
@@ -568,27 +546,13 @@ private fun HomeEmpty(onAdd: () -> Unit) {
     }
 }
 
-internal enum class HomeZonePolicy { Fixed, ScrollAll, TelevisionColumns }
+internal enum class HomeZonePolicy { Fixed, ScrollAll, Columns }
 
-private val MIN_FIXED_ZONE_WINDOW = 480.dp
-private val MIN_TELEVISION_COLUMNS_WIDTH = 840.dp
-private val MIN_TELEVISION_COLUMNS_HEIGHT = 360.dp
-
-internal fun homeZonePolicy(isTelevision: Boolean, width: Dp, height: Dp): HomeZonePolicy = when {
-    isTelevision && width >= MIN_TELEVISION_COLUMNS_WIDTH && height >= MIN_TELEVISION_COLUMNS_HEIGHT ->
-        HomeZonePolicy.TelevisionColumns
-    height < MIN_FIXED_ZONE_WINDOW -> HomeZonePolicy.ScrollAll
+internal fun homeZonePolicy(window: FrostWindowClass, height: Dp, limitedHeight: Boolean = false): HomeZonePolicy = when {
+    window == FrostWindowClass.Expanded -> HomeZonePolicy.Columns
+    limitedHeight || height < 480.dp -> HomeZonePolicy.ScrollAll
     else -> HomeZonePolicy.Fixed
 }
-
-/**
- * Saves the open sections by name, so rotation and process death reopen what the user had open.
- * Names, not ordinals, so a saved state stays readable if the enum gains a member.
- */
-private val homeSectionStateSaver = listSaver<HomeSectionState, String>(
-    save = { state -> state.expanded.map { it.name } },
-    restore = { names -> HomeSectionState(HomeSection.entries.filter { it.name in names }.toSet()) },
-)
 
 @Composable
 private fun HomeFixedZoneLayout(
@@ -597,11 +561,12 @@ private fun HomeFixedZoneLayout(
     connectionArea: @Composable () -> Unit,
     configuration: @Composable () -> Unit,
     fixedZone: HomeZonePolicy,
+    onInsufficientSpace: () -> Unit,
     showConnectionArea: Boolean,
     undo: @Composable () -> Unit,
 ) {
-    val televisionColumns = fixedZone == HomeZonePolicy.TelevisionColumns
-    val insets = if (televisionColumns) {
+    val columns = fixedZone == HomeZonePolicy.Columns
+    val insets = if (columns) {
         Modifier.windowInsetsPadding(WindowInsets.safeDrawing).imePadding()
     } else {
         // The bottom stays open: the list scrolls behind the navigation bar and pads its own end.
@@ -615,28 +580,27 @@ private fun HomeFixedZoneLayout(
         // A stacked page stops growing on a tablet; the accent behind it still fills the window.
         val stackedPage = Modifier
             .align(Alignment.TopCenter)
-            .widthIn(max = FrostSpacing.maxContentWidth)
+            .widthIn(max = 600.dp)
             .fillMaxSize()
         when (fixedZone) {
-            HomeZonePolicy.TelevisionColumns -> Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = FrostSpacing.xxl, vertical = FrostSpacing.xl),
-            ) {
-                header()
-                Row(
-                    Modifier.weight(1f).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(FrostSpacing.l),
-                ) {
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState())
-                            .padding(start = FrostSpacing.screenH, top = FrostSpacing.cardGap),
-                    ) { connectionArea() }
-                    Box(Modifier.weight(1f)) { configuration() }
+            HomeZonePolicy.Columns -> BoxWithConstraints(Modifier.fillMaxSize()) {
+                val left = (maxWidth * 0.4f).coerceAtLeast(360.dp)
+                Column(Modifier.fillMaxSize()) {
+                    if (showConnectionArea) header()
+                    Row(
+                        Modifier.weight(1f).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(FrostSpacing.l),
+                    ) {
+                        Column(
+                            Modifier
+                                .width(left)
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = FrostSpacing.screenH, top = FrostSpacing.cardGap),
+                        ) { connectionArea() }
+                        Box(Modifier.weight(1f)) { configuration() }
+                    }
+                    undo()
                 }
-                undo()
             }
             HomeZonePolicy.Fixed -> Column(stackedPage) {
                 header()
@@ -649,7 +613,10 @@ private fun HomeFixedZoneLayout(
                     ) { connectionArea() }
                 }
                 // Filling what the connection area leaves: the list, not the page, scrolls here.
-                Box(Modifier.weight(1f)) { configuration() }
+                val minimum = with(LocalDensity.current) { (FrostSpacing.rowHeight * 2).roundToPx() }
+                Box(Modifier.weight(1f).onSizeChanged {
+                    if (showConnectionArea && it.height < minimum) onInsufficientSpace()
+                }) { configuration() }
             }
             HomeZonePolicy.ScrollAll -> Column(
                 stackedPage.verticalScroll(rememberScrollState()),
@@ -665,7 +632,7 @@ private fun HomeFixedZoneLayout(
                 configuration()
             }
         }
-        if (!televisionColumns) {
+        if (!columns) {
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -904,51 +871,6 @@ private fun HomeIssueStrip(
                     onClick = onClick,
                 )
             }
-        }
-    }
-}
-
-/**
- * Provider message: two lines, expands on tap. Expansion is visual state only, saved per card id.
- * On the accent page it takes the translucent white plate; the card keeps its own pair otherwise.
- */
-@Composable
-private fun HomeAnnounceStrip(
-    cardId: String,
-    text: String,
-    onAccent: Boolean,
-) {
-    var expanded by rememberSaveable(cardId) { mutableStateOf(false) }
-    val toggleLabel = stringResource(if (expanded) R.string.home_announce_collapse else R.string.home_announce_expand)
-    val state = stringResource(if (expanded) R.string.home_announce_expanded else R.string.home_announce_collapsed)
-    FrostSurface(
-        colors = if (onAccent) {
-            FrostSurfaceColors(Color.White.copy(alpha = HOME_ON_ACCENT_OVERLAY), ACCENT_ON_PAGE)
-        } else {
-            frostCardColors()
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { stateDescription = state },
-        onClick = { expanded = !expanded },
-        onClickLabel = toggleLabel,
-    ) {
-        Row(
-            Modifier.padding(FrostSpacing.m),
-            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_about_24dp),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodySmall,
-                color = LocalContentColor.current,
-                maxLines = if (expanded) Int.MAX_VALUE else 2,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }

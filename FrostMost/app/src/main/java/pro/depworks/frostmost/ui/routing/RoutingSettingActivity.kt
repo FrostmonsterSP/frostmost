@@ -1,8 +1,9 @@
 package pro.depworks.frostmost.ui.routing
 
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
+import pro.depworks.frostmost.ui.base.SectionController
 import android.content.Intent
-import android.os.Bundle
-import androidx.activity.viewModels
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,7 +49,6 @@ import pro.depworks.frostmost.extension.toastError
 import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
-import pro.depworks.frostmost.ui.base.HelperBaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostActionModal
 import pro.depworks.frostmost.ui.compose.FrostCardGroup
@@ -89,12 +89,16 @@ private enum class RoutingPreset(val type: RoutingType, @StringRes val labelRes:
     RussiaWhitelist(RoutingType.WHITE_RUSSIA, R.string.routing_preset_russia_whitelist)
 }
 
-class RoutingSettingActivity : HelperBaseComponentActivity() {
-    private val viewModel: RoutingSettingsViewModel by viewModels()
+class RoutingSettingActivity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::RoutingSettingSection)
+}
+
+internal class RoutingSettingSection(environment: SectionEnvironment) : SectionController(environment) {
+    private val viewModel: RoutingSettingsViewModel by sectionViewModel()
     private val domainStrategyState = MutableStateFlow("")
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun initialize() {
         domainStrategyState.value = getDomainStrategy()
     }
 
@@ -105,8 +109,8 @@ class RoutingSettingActivity : HelperBaseComponentActivity() {
             domainStrategyState = domainStrategyState,
             onBackClick = { finish() },
             onAddRule = { startActivity(Intent(this, RoutingEditActivity::class.java)) },
-            onEditRule = { position ->
-                startActivity(Intent(this, RoutingEditActivity::class.java).putExtra("position", position))
+            onEditRule = { ruleId ->
+                startActivity(Intent(this, RoutingEditActivity::class.java).putExtra("ruleId", ruleId))
             },
             onDomainStrategySelected = { value ->
                 MmkvManager.encodeSettings(AppConfig.PREF_ROUTING_DOMAIN_STRATEGY, value)
@@ -120,7 +124,6 @@ class RoutingSettingActivity : HelperBaseComponentActivity() {
     }
 
     override fun onResume() {
-        super.onResume()
         viewModel.reload()
     }
 
@@ -132,7 +135,7 @@ class RoutingSettingActivity : HelperBaseComponentActivity() {
     private fun importPredefined(type: RoutingType) {
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                SettingsManager.resetRoutingRulesetsFromPresets(this@RoutingSettingActivity, type)
+                SettingsManager.resetRoutingRulesetsFromPresets(this@RoutingSettingSection, type)
                 launch(Dispatchers.Main) {
                     viewModel.reload()
                     toastSuccess(R.string.toast_success)
@@ -198,7 +201,7 @@ fun RoutingSettingScreen(
     domainStrategyState: MutableStateFlow<String>,
     onBackClick: () -> Unit,
     onAddRule: () -> Unit,
-    onEditRule: (Int) -> Unit,
+    onEditRule: (String) -> Unit,
     onDomainStrategySelected: (String) -> Unit,
     onImportPredefined: (RoutingType) -> Unit,
     onImportClipboard: () -> Unit,
@@ -213,10 +216,9 @@ fun RoutingSettingScreen(
     val domainStrategies = stringArrayResource(R.array.routing_domain_strategy).toList()
     val lazyListState = rememberLazyListState()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
-        // Lazy list indices include the preceding non-rule content, so resolve the stable rule keys.
-        val fromIndex = rulesets.indexOfFirst { it.id == from.key }
-        val toIndex = rulesets.indexOfFirst { it.id == to.key }
-        viewModel.move(fromIndex, toIndex)
+        val fromId = from.key as? String
+        val toId = to.key as? String
+        if (fromId != null && toId != null) viewModel.move(fromId, toId)
     }
 
     Scaffold(
@@ -296,10 +298,10 @@ fun RoutingSettingScreen(
             if (rulesets.isEmpty()) {
                 item(key = "empty") { FrostEmptyNote() }
             }
-            itemsIndexed(
+            items(
                 items = rulesets,
-                key = { _, ruleset -> ruleset.id }
-            ) { index, ruleset ->
+                key = { ruleset -> ruleset.id }
+            ) { ruleset ->
                 ReorderableItem(reorderableState, key = ruleset.id) { isDragging ->
                     // One card per rule, so a row that is dragged reads as the card it was and the
                     // list itself has no background that would move with the row.
@@ -309,10 +311,9 @@ fun RoutingSettingScreen(
                     ) {
                         RoutingRulesetItem(
                             ruleset = ruleset,
-                            onEdit = { onEditRule(index) },
+                            onEdit = { onEditRule(ruleset.id) },
                             onEnabledChange = { checked ->
-                                val updated = ruleset.copy(enabled = checked)
-                                viewModel.update(index, updated)
+                                viewModel.update(ruleset.id, checked)
                             }
                         )
                     }

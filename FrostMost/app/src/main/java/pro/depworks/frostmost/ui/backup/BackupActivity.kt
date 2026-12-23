@@ -1,9 +1,10 @@
 package pro.depworks.frostmost.ui.backup
 
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
+import pro.depworks.frostmost.ui.base.SectionController
 import android.content.Intent
 import android.net.Uri
-import android.os.Bundle
-import androidx.activity.viewModels
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,7 +36,6 @@ import pro.depworks.frostmost.dto.entities.WebDavConfig
 import pro.depworks.frostmost.extension.toastError
 import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.handler.SettingsManager
-import pro.depworks.frostmost.ui.base.HelperBaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostActionModal
 import pro.depworks.frostmost.ui.compose.FrostCardGroup
@@ -58,12 +58,15 @@ enum class BackupLocation(@StringRes val labelRes: Int) {
     WebDav(R.string.backup_location_webdav)
 }
 
-class BackupActivity : HelperBaseComponentActivity() {
+class BackupActivity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::BackupSection)
+}
 
-    private val viewModel: BackupViewModel by viewModels()
+internal class BackupSection(environment: SectionEnvironment) : SectionController(environment) {
+    private val viewModel: BackupViewModel by sectionViewModel()
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    override fun initialize() {
         observeViewModel()
     }
 
@@ -81,7 +84,7 @@ class BackupActivity : HelperBaseComponentActivity() {
                         }
 
                         is BackupViewModel.BackupViewModelEvent.RestoreSuccess -> {
-                            SettingsManager.initApp(this@BackupActivity)
+                            SettingsManager.initApp(this@BackupSection)
                         }
 
                         else -> {}

@@ -1,9 +1,10 @@
 package pro.depworks.frostmost.ui.logcat
 
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
+import pro.depworks.frostmost.ui.base.SectionController
 import android.content.ClipData
 import android.content.Intent
-import android.os.Bundle
-import androidx.activity.viewModels
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -47,7 +48,6 @@ import androidx.lifecycle.lifecycleScope
 import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.extension.toastError
-import pro.depworks.frostmost.ui.base.BaseComponentActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostCardGroup
 import pro.depworks.frostmost.ui.compose.FrostEmptyNote
@@ -68,12 +68,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class LogcatActivity : BaseComponentActivity() {
-    private val viewModel: LogcatViewModel by viewModels()
+class LogcatActivity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::LogcatSection)
+}
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-    }
+internal class LogcatSection(environment: SectionEnvironment) : SectionController(environment) {
+    private val viewModel: LogcatViewModel by sectionViewModel()
 
     @Composable
     override fun ScreenContent() {
@@ -100,7 +101,7 @@ class LogcatActivity : BaseComponentActivity() {
                 logFile.writeText(logText, Charsets.UTF_8)
 
                 val uri = FileProvider.getUriForFile(
-                    this@LogcatActivity,
+                    this@LogcatSection,
                     "${packageName}.cache",
                     logFile
                 )

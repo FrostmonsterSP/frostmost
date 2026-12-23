@@ -84,12 +84,14 @@ internal fun FrostPowerControl(
     busy: Boolean,
     pressed: Boolean,
     active: Boolean = true,
+    compact: Boolean = false,
 ) {
     // The glyph's tone, one value for every state of the circle:
     //  * running   — the circle is the inverse surface, so the glyph is its on-colour;
     //  * otherwise  — the circle is the accent itself, so the glyph is `on-accent`;
     //  * not the shown card, or a start already in flight — the same pair, dimmed. It is still a
     //    control that says what it would do, so it is dimmed rather than emptied out.
+    val diameter = if (compact) FrostSpacing.touchTarget else POWER_DIAMETER
     val idle = active && (enabled || busy)
     val glyph = when {
         isRunning -> MaterialTheme.colorScheme.inverseOnSurface
@@ -110,9 +112,9 @@ internal fun FrostPowerControl(
         ),
         shape = CircleShape,
         border = if (ring == Color.Transparent) null else BorderStroke(POWER_RING, ring),
-        modifier = Modifier.size(POWER_DIAMETER),
+        modifier = Modifier.size(diameter),
     ) {
-        Box(Modifier.size(POWER_DIAMETER), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(diameter), contentAlignment = Alignment.Center) {
             Icon(
                 painterResource(R.drawable.ic_power_24dp),
                 contentDescription = null,

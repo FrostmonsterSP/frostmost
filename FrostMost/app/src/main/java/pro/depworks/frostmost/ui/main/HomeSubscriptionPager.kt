@@ -16,20 +16,26 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,9 +43,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -52,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.extension.toTrafficString
 import pro.depworks.frostmost.ui.compose.FrostElevation
+import pro.depworks.frostmost.ui.compose.FrostModal
 import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostSurface
@@ -226,7 +236,13 @@ internal fun HomeSubscriptionPager(
     ) { page ->
         val card = cards.getOrNull(page) ?: return@HorizontalPager
         val active = card.id == shownId
+        val cardFocus = remember { FocusRequester() }
+        val input = LocalInputModeManager.current
+        LaunchedEffect(active) {
+            if (active && input.inputMode == InputMode.Keyboard) cardFocus.requestFocus()
+        }
         HomeHeroCard(
+            televisionFocus = cardFocus.takeIf { active },
             card = card,
             // Only the shown card reports the connection: a neighbour is a preview of another
             // subscription, and its own state is not what this screen is showing.
@@ -430,6 +446,55 @@ internal fun HomeHeroCard(
                 // visible growth of the plate, so the card reads as unfolding around its switch.
                 openInset = panelInset,
             )
+            card.announce?.takeIf { it.isNotBlank() }?.let { message ->
+                ProviderMessage(card.id, message, surface, active)
+            }
+        }
+    }
+}
+
+/** Darken the actual hero tone, including its lighter connected state. */
+internal fun providerMessageColors(surface: Color) = FrostSurfaceColors(
+    Color.Black.copy(alpha = HOME_ON_ACCENT_OVERLAY).compositeOver(surface),
+    ACCENT_ON_PAGE,
+)
+
+@Composable
+private fun ProviderMessage(cardId: String, message: String, surface: Color, active: Boolean) {
+    var open by rememberSaveable(cardId, active) { mutableStateOf(false) }
+    val title = stringResource(R.string.home_announce_title)
+    val name = stringResource(R.string.home_announce_name, message)
+    FrostSurface(
+        colors = providerMessageColors(surface),
+        modifier = Modifier.fillMaxWidth(),
+        shape = FrostRadius.chip,
+        onClick = if (active) ({ open = true }) else null,
+        onClickLabel = stringResource(R.string.home_announce_open),
+    ) {
+        Row(
+            Modifier.fillMaxWidth()
+                .heightIn(min = FrostSpacing.touchTarget)
+                .padding(horizontal = FrostSpacing.m)
+                .clearAndSetSemantics { if (active) contentDescription = name },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
+        ) {
+            Icon(painterResource(R.drawable.ic_about_24dp), contentDescription = null)
+            Text(
+                text = message,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Icon(painterResource(R.drawable.ic_chevron_right_24dp), contentDescription = null)
+        }
+    }
+    if (active && open) {
+        FrostModal(title = title, onDismiss = { open = false }) {
+            SelectionContainer {
+                Text(message, style = MaterialTheme.typography.bodyLarge)
+            }
         }
     }
 }

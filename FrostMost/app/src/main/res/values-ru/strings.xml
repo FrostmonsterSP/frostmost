@@ -634,10 +634,9 @@
     <string name="home_issue_traffic">Трафик закончился. Пополните подписку в кабинете</string>
     <string name="home_issue_permission">Без разрешения Android VPN не включится</string>
     <string name="home_issue_permission_action">Разрешить</string>
-    <string name="home_announce_expand">Развернуть</string>
-    <string name="home_announce_collapse">Свернуть</string>
-    <string name="home_announce_expanded">Развёрнуто</string>
-    <string name="home_announce_collapsed">Свёрнуто</string>
+    <string name="home_announce_title">Сообщение провайдера</string>
+    <string name="home_announce_open">Открыть</string>
+    <string name="home_announce_name">Сообщение провайдера: %1$s</string>
     <string name="home_rules">Правила</string>
     <string name="home_rules_choose">Выбрать правила</string>
     <string name="home_rules_custom">Свои правила</string>

@@ -1,5 +1,7 @@
 package pro.depworks.frostmost.ui.server
 
+import pro.depworks.frostmost.ui.base.SectionEnvironment
+import pro.depworks.frostmost.ui.base.SectionActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -11,8 +13,12 @@ import pro.depworks.frostmost.enums.EConfigType
 import pro.depworks.frostmost.ui.compose.FormDropdownField
 import pro.depworks.frostmost.ui.compose.FormTextField
 
-class ServerVlessActivity : BaseServerActivity() {
+class ServerVlessActivity : SectionActivity() {
+    @Composable
+    override fun ScreenContent() = StandaloneSection(::ServerVlessSection)
+}
 
+internal class ServerVlessSection(environment: SectionEnvironment) : BaseServerSection(environment) {
     override val serverConfigType: EConfigType = EConfigType.VLESS
 
     @Composable

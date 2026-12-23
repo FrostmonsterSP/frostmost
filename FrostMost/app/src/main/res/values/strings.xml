@@ -631,10 +631,9 @@
     <string name="home_issue_traffic">Traffic is used up. Top up the subscription in your account</string>
     <string name="home_issue_permission">Without Android’s permission the VPN won’t turn on</string>
     <string name="home_issue_permission_action">Allow</string>
-    <string name="home_announce_expand">Expand</string>
-    <string name="home_announce_collapse">Collapse</string>
-    <string name="home_announce_expanded">Expanded</string>
-    <string name="home_announce_collapsed">Collapsed</string>
+    <string name="home_announce_title">Provider message</string>
+    <string name="home_announce_open">Open</string>
+    <string name="home_announce_name">Provider message: %1$s</string>
     <string name="home_rules">Rules</string>
     <string name="home_rules_choose">Choose rules</string>
     <string name="home_rules_custom">Custom rules</string>
