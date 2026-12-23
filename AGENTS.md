@@ -285,10 +285,10 @@ them, and do not write a new clickable-plus-background combination by hand.
   palettes are checked by `HomeModelsTest` and `ColourSchemeTest`.
 - A status label never sits directly on a saturated accent: it travels in a chip with its own
   background (measured 1.08–1.29:1 otherwise, at every hue).
-- The logo is the only entry to the system menu and stands on its own plate. The "Rules" and "Servers"
-  headers carry a chevron beside the title. Both are user decisions.
+- The brand and menu glyph share one button. It opens the compact menu or expands the wide rail.
+  Rules opens a choice modal. Servers stays visible and has no expansion chevron.
 - From `LARGE_FONT_SCALE` the three card actions take a line each and "Add" keeps only its glyph.
-- Section expansion, the search text and the shown group must survive rotation; keys are domain ids
+- The navigation stack, the search text and the shown group must survive rotation; keys are domain ids
   (group id, server GUID), never list positions.
 - The configuration area has one vertical scroll owner. `LazyColumn` cannot be measured inside
   `verticalScroll`, so the short-window path renders eager content instead.
@@ -328,7 +328,7 @@ the file's timestamp before installing it.
 
 ## Current fork behavior and versioning
 
-- The logo opens the system menu. The home row “Приложения с обходом” opens per-app VPN bypass
+- The logo opens navigation. The home row “Приложения с обходом” opens per-app VPN bypass
   settings; it displays the current state. The default routing preset for a new install is Russia.
 - New server subscriptions default to automatic updates every 120 minutes. An explicit user choice
   must survive save/load. The split-app URL is global, HTTPS-only, and supplies exact Android package
