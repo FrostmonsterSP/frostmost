@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipException
 import java.util.zip.ZipOutputStream
@@ -92,6 +93,29 @@ class ZipUtilTest {
             "parent" to byteArrayOf(1),
             "parent/child" to byteArrayOf(2),
         )
+        assertArchiveRejected(archive)
+    }
+
+    @Test
+    fun extractArchiveRejectsDamagedEntry() {
+        val contents = "stored value".toByteArray()
+        val archive = File(tempDir, "stored.zip")
+        ZipOutputStream(archive.outputStream()).use { output ->
+            output.putNextEntry(
+                ZipEntry("config").apply {
+                    method = ZipEntry.STORED
+                    size = contents.size.toLong()
+                    crc = CRC32().apply { update(contents) }.value
+                },
+            )
+            output.write(contents)
+            output.closeEntry()
+        }
+        val bytes = archive.readBytes()
+        val position = String(bytes, Charsets.ISO_8859_1).indexOf("stored value")
+        bytes[position] = 'S'.code.toByte()
+        archive.writeBytes(bytes)
+
         assertArchiveRejected(archive)
     }
 

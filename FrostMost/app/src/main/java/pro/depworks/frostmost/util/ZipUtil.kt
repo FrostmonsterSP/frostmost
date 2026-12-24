@@ -7,6 +7,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
@@ -248,7 +249,7 @@ object ZipUtil {
 
             zip.getInputStream(entry).use { input ->
                 BufferedOutputStream(FileOutputStream(target)).use { output ->
-                    totalBytes += copyEntry(input, output, entry.size, totalBytes, limits)
+                    totalBytes += copyEntry(input, output, entry, totalBytes, limits)
                 }
             }
         }
@@ -257,12 +258,14 @@ object ZipUtil {
     private fun copyEntry(
         input: InputStream,
         output: BufferedOutputStream,
-        expectedBytes: Long,
+        entry: ZipEntry,
         currentTotalBytes: Long,
         limits: ExtractionLimits,
     ): Long {
         val buffer = ByteArray(BUFFER_SIZE)
         var entryBytes = 0L
+        // ZipFile does not compare the stored checksum by itself.
+        val checksum = CRC32()
         while (true) {
             val read = input.read(buffer)
             if (read < 0) break
@@ -274,10 +277,14 @@ object ZipUtil {
                 throw ZipException("ZIP entry exceeds the expanded-size limit while extracting")
             }
             output.write(buffer, 0, read)
+            checksum.update(buffer, 0, read)
             entryBytes += readBytes
         }
-        if (entryBytes != expectedBytes) {
+        if (entryBytes != entry.size) {
             throw ZipException("ZIP entry expanded size differs from its declared size")
+        }
+        if (entry.crc != -1L && checksum.value != entry.crc) {
+            throw ZipException("ZIP entry is damaged: its checksum differs")
         }
         return entryBytes
     }

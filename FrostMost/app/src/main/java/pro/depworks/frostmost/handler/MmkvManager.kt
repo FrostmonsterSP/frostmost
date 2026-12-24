@@ -31,6 +31,8 @@ import pro.depworks.frostmost.util.Utils
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import java.io.File
+import java.io.IOException
 
 internal class ProfileStorageException(message: String) : IllegalStateException(message)
 
@@ -38,13 +40,13 @@ object MmkvManager {
 
     //region private
 
-    private const val ID_MAIN = "MAIN"
+    internal const val ID_MAIN = "MAIN"
     private const val ID_PROFILE_FULL_CONFIG = "PROFILE_FULL_CONFIG"
     private const val ID_SERVER_RAW = "SERVER_RAW"
     private const val ID_SERVER_AFF = "SERVER_AFF"
     private const val ID_SUB = "SUB"
     private const val ID_ASSET = "ASSET"
-    private const val ID_SETTING = "SETTING"
+    internal const val ID_SETTING = "SETTING"
     private const val KEY_SELECTED_SERVER = "SELECTED_SERVER"
     private const val KEY_ANG_CONFIGS = "ANG_CONFIGS"
     private const val KEY_SUB_SERVER_PREFIX = "SUB_SERVERS_"
@@ -147,6 +149,15 @@ object MmkvManager {
             logLevel,
             recoveryHandler
         )
+        if (isMainProcess(context)) ConfigurationRestore.of(context.filesDir).recoverInterrupted()
+    }
+
+    /** The kernel's name of this process: the public API for it is newer than the lowest supported version. */
+    private fun isMainProcess(context: Context): Boolean = try {
+        File("/proc/self/cmdline").readText().substringBefore('\u0000').trim() == context.packageName
+    } catch (e: IOException) {
+        Log.e(TAG, "Failed to read the process name", e)
+        false
     }
 
     private fun recoverFromStorageError(mmapID: String, error: String): MMKVRecoverStrategic {

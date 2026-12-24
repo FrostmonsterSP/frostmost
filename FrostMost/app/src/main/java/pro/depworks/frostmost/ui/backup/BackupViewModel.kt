@@ -6,6 +6,7 @@ import com.tencent.mmkv.MMKV
 import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.entities.WebDavConfig
+import pro.depworks.frostmost.handler.ConfigurationRestore
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsChangeManager
 import pro.depworks.frostmost.handler.WebDavManager
@@ -193,10 +194,12 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                     return@withContext false
                 }
 
-                val count = MMKV.restoreAllFromDirectory(backupDir.absolutePath)
-                SettingsChangeManager.makeSetupGroupTab()
-                SettingsChangeManager.makeRestartService()
-                count > 0
+                val restored = ConfigurationRestore.of(getApplication<Application>().filesDir).restore(backupDir)
+                if (restored) {
+                    SettingsChangeManager.makeSetupGroupTab()
+                    SettingsChangeManager.makeRestartService()
+                }
+                restored
             } finally {
                 backupDir.deleteRecursively()
             }
