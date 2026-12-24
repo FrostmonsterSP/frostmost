@@ -80,7 +80,7 @@ v2rayNG is a source of code, not a dependency.
   for comparison and porting. Never push to them.
 - Inherited code is FrostMost code. Once touched, it follows these guides; coming from upstream is
   not a reason to keep a behavior or a pattern.
-- Remove the remaining upstream ties (Promotion, the 2dust app list, root and Tasker, upstream URLs)
+- Remove the remaining upstream ties (root and Tasker, upstream URLs)
   through `docs/superpowers/plans/2026-12-22-frostmost-legacy.md`, not ad hoc. Replacing the
   `AndroidLibXrayLite` submodule with a FrostMost-owned core integration is a separate decision.
 
@@ -302,6 +302,9 @@ them, and do not write a new clickable-plus-background combination by hand.
   work: on a fresh install it is the only group, and the import that breaks the order happens later.
   Do not delete the group — `decodeAllServerList`, `OrphanProfileCleaner` and the server migration read
   it.
+- The default group's stored remarks stay `"Default"`. Screens show a localized name through
+  `subscriptionDisplayName` (`handler/SubscriptionGroupName.kt`); never write that name to storage. A
+  name the user gave is kept.
 - The expiry rail measures the subscription's own period, not a fixed window: the anchor is the 2nd of
   the current month (the 2nd of the previous one before the 2nd), and the share is
   `remaining / (expire - anchor)`. A fixed 30-day window pins the rail at 1.0 for every subscription
