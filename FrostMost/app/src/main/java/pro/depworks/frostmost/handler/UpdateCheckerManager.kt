@@ -217,7 +217,22 @@ object UpdateCheckerManager {
         if (v1.preRelease == v2.preRelease) return 0
         if (v1.preRelease.isEmpty()) return 1
         if (v2.preRelease.isEmpty()) return -1
-        return v1.preRelease.compareTo(v2.preRelease).coerceIn(-1, 1)
+        return comparePreRelease(v1.preRelease, v2.preRelease)
+    }
+
+    /** Runs of digits compare as numbers, everything else as text: rc2 < rc10. */
+    private fun comparePreRelease(a: String, b: String): Int {
+        val left = PRE_RELEASE_PART.findAll(a).map { it.value }.toList()
+        val right = PRE_RELEASE_PART.findAll(b).map { it.value }.toList()
+        for ((x, y) in left.zip(right)) {
+            val result = if (x[0].isDigit() && y[0].isDigit()) {
+                x.toBigInteger().compareTo(y.toBigInteger())
+            } else {
+                x.compareTo(y)
+            }
+            if (result != 0) return result.coerceIn(-1, 1)
+        }
+        return left.size.compareTo(right.size)
     }
 
     /**
@@ -259,6 +274,7 @@ object UpdateCheckerManager {
         return ParsedVersion(numbers, preRelease.toString().trimStart('-', '+', '_', ' '))
     }
 
+    private val PRE_RELEASE_PART = Regex("[0-9]+|[^0-9]+")
     private val REVISION = Regex("-\\d{1,9}")
 
     internal data class ParsedVersion(val numbers: List<Int>, val preRelease: String)

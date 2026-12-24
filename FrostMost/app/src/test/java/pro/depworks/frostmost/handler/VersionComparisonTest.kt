@@ -51,6 +51,16 @@ class VersionComparisonTest {
         assertEquals(0, newer("0.9.0rc1", "0.9.0-rc1"))
     }
 
+    /** Text order would put rc10 before rc2 and hide the tenth candidate from everyone. */
+    @Test
+    fun numbersInsideASuffixCompareAsNumbers() {
+        assertTrue(newer("1.0.2rc10", "1.0.2rc2") > 0)
+        assertTrue(newer("1.0.2rc9+1a2b3c4d", "1.0.2rc10+5e6f7a8b") < 0)
+        assertTrue(newer("1.0.2rc1", "1.0.2rc") > 0)
+        assertTrue(newer("1.0.2rc1", "1.0.2beta2") > 0)
+        assertEquals(0, newer("1.0.2rc01", "1.0.2rc1"))
+    }
+
     /** Tags may carry a `v` prefix and different segment counts. */
     @Test
     fun tagPrefixesAndMissingSegmentsAreTolerated() {
