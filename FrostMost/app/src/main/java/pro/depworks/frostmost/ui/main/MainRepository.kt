@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import androidx.core.content.ContextCompat
 import pro.depworks.frostmost.FrostMostApplication
 import pro.depworks.frostmost.AppConfig
+import pro.depworks.frostmost.dto.AppUpdateOffer
 import pro.depworks.frostmost.dto.ConnectionTestResult
 import pro.depworks.frostmost.dto.RealPingResult
 import pro.depworks.frostmost.dto.SubscriptionImportResult
@@ -24,6 +25,7 @@ import pro.depworks.frostmost.handler.ProfileConfigManager
 import pro.depworks.frostmost.handler.AppLocaleManager
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
+import pro.depworks.frostmost.handler.AppUpdateReminder
 import pro.depworks.frostmost.handler.SubscriptionUpdater
 import pro.depworks.frostmost.helper.MessageHelper
 import pro.depworks.frostmost.util.HttpUtil
@@ -250,6 +252,12 @@ class MainRepository(
     override fun syncSubscriptions() {
         SubscriptionUpdater.sync(app)
     }
+
+    override fun scheduleAppUpdateCheck() = AppUpdateReminder.schedule(app)
+
+    override fun pendingAppUpdate(): AppUpdateOffer? = AppUpdateReminder.pendingOffer()
+
+    override fun dismissAppUpdate(version: String) = AppUpdateReminder.dismiss(app, version)
 
     override fun initAssets() {
         SettingsManager.initAssets(app, app.assets)

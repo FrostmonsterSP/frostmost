@@ -68,6 +68,10 @@ internal class HomeDialogs(private val onAction: (MainAction) -> Unit) {
         }
     }
 
+    /** Whether a window of this holder is open, so an unasked one must wait. */
+    val isOpen: Boolean
+        get() = showDelAll || showDelDuplicate || showDelInvalid || removeTarget != null || serverGuid != null
+
     /** The window of the server [serverGuid] names; nothing when that server is no longer in [rows]. */
     @Composable
     fun ServerWindow(rows: List<ServerRowUiModel>, confirmRemove: Boolean) {

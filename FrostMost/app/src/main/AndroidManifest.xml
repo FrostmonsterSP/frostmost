@@ -296,6 +296,9 @@
             </intent-filter>
         </receiver>
         <receiver
+            android:name=".receiver.AppUpdateDismissReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".receiver.BootReceiver"
             android:exported="true"
             android:label="BootReceiver">

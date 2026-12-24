@@ -4,6 +4,7 @@ import pro.depworks.frostmost.ui.base.SectionEnvironment
 import pro.depworks.frostmost.ui.base.SectionActivity
 import pro.depworks.frostmost.ui.base.SectionController
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -54,6 +55,14 @@ import kotlinx.coroutines.launch
 class CheckUpdateActivity : SectionActivity() {
     @Composable
     override fun ScreenContent() = StandaloneSection(::CheckUpdateSection)
+
+    companion object {
+        internal const val EXTRA_INSTALL = "pro.depworks.frostmost.extra.INSTALL_UPDATE"
+
+        /** Opens the update screen for a user who already chose to update: the download starts at once. */
+        fun installIntent(context: Context): Intent =
+            Intent(context, CheckUpdateActivity::class.java).putExtra(EXTRA_INSTALL, true)
+    }
 }
 
 internal class CheckUpdateSection(environment: SectionEnvironment) : SectionController(environment) {
@@ -64,6 +73,11 @@ internal class CheckUpdateSection(environment: SectionEnvironment) : SectionCont
     }
 
     override fun initialize() {
+        if (intent.getBooleanExtra(CheckUpdateActivity.EXTRA_INSTALL, false)) {
+            // Handled once: recreation must not start the download again.
+            intent.removeExtra(CheckUpdateActivity.EXTRA_INSTALL)
+            viewModel.installWhenFound()
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.installRequest.collect(::openInstallRequest)

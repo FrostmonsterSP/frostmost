@@ -227,6 +227,8 @@ object SubscriptionUpdater {
                 UpdateTask(appContext, workerParameters)
             workerClassName.endsWith(".handler.SubscriptionUpdater\$SplitAppListTask") ->
                 SplitAppListTask(appContext, workerParameters)
+            workerClassName.endsWith(".handler.AppUpdateReminder\$CheckTask") ->
+                AppUpdateReminder.CheckTask(appContext, workerParameters)
             else -> null
         }
     }

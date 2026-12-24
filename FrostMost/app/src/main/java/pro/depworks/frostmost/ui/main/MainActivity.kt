@@ -106,6 +106,11 @@ class MainActivity : HelperBaseComponentActivity() {
         checkAndRequestPermission(PermissionType.POST_NOTIFICATIONS) {}
     }
 
+    override fun onStart() {
+        super.onStart()
+        mainViewModel.onAction(MainAction.RefreshAppUpdate)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasExtra(EXTRA_IMPORT_LINK) || intent.hasExtra(EXTRA_IMPORT_ROUTING_LINK) ||
@@ -162,6 +167,10 @@ class MainActivity : HelperBaseComponentActivity() {
                     is MainAction.ShareClipboard -> shareToClipboard(action.guid)
                     is MainAction.ShareFullContent -> shareFullContentAsync(action.guid)
                     is MainAction.OpenSubscriptionLink -> openSubscriptionLink(action.url)
+                    MainAction.StartAppUpdate -> {
+                        mainViewModel.onAction(action)
+                        navigator?.open(CheckUpdateActivity.installIntent(this), MainDestination.CheckUpdate)
+                    }
                     else -> mainViewModel.onAction(action)
                 }
             },

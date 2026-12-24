@@ -12,7 +12,7 @@ class SubscriptionWorkerFactoryTest {
     private val params = mock<WorkerParameters>()
 
     @Test
-    fun restoresBothStoredWorkerTypesAcrossPackageRenames() {
+    fun restoresEveryStoredWorkerTypeAcrossPackageRenames() {
         val factory = SubscriptionUpdater.WorkerFactory
         assertInstanceOf(
             SubscriptionUpdater.UpdateTask::class.java,
@@ -21,6 +21,10 @@ class SubscriptionWorkerFactoryTest {
         assertInstanceOf(
             SubscriptionUpdater.SplitAppListTask::class.java,
             factory.createWorker(context, "legacy.client.handler.SubscriptionUpdater\$SplitAppListTask", params)
+        )
+        assertInstanceOf(
+            AppUpdateReminder.CheckTask::class.java,
+            factory.createWorker(context, "legacy.client.handler.AppUpdateReminder\$CheckTask", params)
         )
     }
 

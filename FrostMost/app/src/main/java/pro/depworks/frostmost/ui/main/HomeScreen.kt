@@ -200,6 +200,14 @@ internal fun HomeScreen(
     }
     (uiState.importState as? HomeImportState.Confirm)?.let { HomeLinkConfirm(it, onAction) }
 
+    // Nobody asked for this window, so it waits for the home screen and for the windows the user opened.
+    uiState.appUpdate?.let { offer ->
+        val free = navigator.selected == null && sheet == null && serversWindowGroup == null && !dialogs.isOpen &&
+            uiState.shareQRCodeBitmap == null && uiState.pendingRules == null &&
+            uiState.importState is HomeImportState.Idle
+        if (free) AppUpdateWindow(offer, onAction)
+    }
+
     CompositionLocalProvider(LocalFrostWindowClass provides windowClass) {
         FrostRailHost(
             wide = windowClass != FrostWindowClass.Compact,

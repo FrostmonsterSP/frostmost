@@ -342,6 +342,9 @@ class MainViewModel(
             MainAction.UndoSwitch -> undoSwitch()
             MainAction.VpnPermissionDenied -> switchModel.onPermissionDenied()
             MainAction.ClearHomeIssue -> switchModel.clearIssue()
+            MainAction.RefreshAppUpdate -> refreshAppUpdate()
+            is MainAction.DismissAppUpdate -> dismissAppUpdate(action.version)
+            MainAction.StartAppUpdate -> _uiState.update { it.copy(appUpdate = null) }
             is MainAction.RemoveServer -> removeServerAndRefresh(action.guid)
             is MainAction.ApplyImport -> applyImport(action.text)
             is MainAction.PrefillImport -> _uiState.update { it.copy(importDraft = action.text) }
@@ -390,6 +393,19 @@ class MainViewModel(
         }
     }
 
+    // ---------- App update ----------
+    private fun refreshAppUpdate() {
+        viewModelScope.launch {
+            val offer = withContext(ioDispatcher) { dataSource.pendingAppUpdate() }
+            _uiState.update { it.copy(appUpdate = offer) }
+        }
+    }
+
+    private fun dismissAppUpdate(version: String) {
+        _uiState.update { it.copy(appUpdate = null) }
+        viewModelScope.launch(ioDispatcher) { dataSource.dismissAppUpdate(version) }
+    }
+
     // ---------- Initialization ----------
     fun initialize() {
         viewModelScope.launch(preloadDispatcher) {
@@ -398,6 +414,7 @@ class MainViewModel(
                 delay(32)
                 dataSource.initAssets()
                 dataSource.syncSubscriptions()
+                dataSource.scheduleAppUpdateCheck()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {

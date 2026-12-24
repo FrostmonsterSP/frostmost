@@ -1,5 +1,6 @@
 package pro.depworks.frostmost.ui.main
 
+import pro.depworks.frostmost.dto.AppUpdateOffer
 import pro.depworks.frostmost.dto.SubscriptionImportResult
 import pro.depworks.frostmost.dto.SubscriptionUpdateResult
 import pro.depworks.frostmost.dto.TestServiceMessage
@@ -90,5 +91,11 @@ interface MainDataSource : Closeable {
     fun currentRoutingPreset(): RoutingType?
 
     fun syncSubscriptions()
+
+    /** Schedules the daily check for a new release of the app. */
+    fun scheduleAppUpdateCheck()
+    /** The release to offer on the home screen, or null when there is none or the user refused it. */
+    fun pendingAppUpdate(): AppUpdateOffer?
+    fun dismissAppUpdate(version: String)
     fun initAssets()
 }

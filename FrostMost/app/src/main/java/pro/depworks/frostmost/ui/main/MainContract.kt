@@ -1,5 +1,6 @@
 package pro.depworks.frostmost.ui.main
 
+import pro.depworks.frostmost.dto.AppUpdateOffer
 import pro.depworks.frostmost.dto.ConnectionTestResult
 import pro.depworks.frostmost.dto.GroupMapItem
 import pro.depworks.frostmost.dto.LocateTarget
@@ -48,6 +49,8 @@ data class MainUiState(
     val serverCount: Int? = null,
     /** Deep-link confirmation, download progress and first-run failure of a subscription import. */
     val importState: HomeImportState = HomeImportState.Idle,
+    /** New release of the app to offer in a window; null when there is none or the user answered. */
+    val appUpdate: AppUpdateOffer? = null,
 )
 
 /** A replacement of the routing rules that needs the "existing rules will be deleted" confirmation. */
@@ -126,4 +129,10 @@ sealed interface MainAction {
     data object UndoSwitch : MainAction
     data object VpnPermissionDenied : MainAction
     data object ClearHomeIssue : MainAction
+
+    /** The app came to the foreground: reads the offer again, as the notification may have been answered. */
+    data object RefreshAppUpdate : MainAction
+    data class DismissAppUpdate(val version: String) : MainAction
+    /** Opens the update screen, which starts the download at once. */
+    data object StartAppUpdate : MainAction
 }

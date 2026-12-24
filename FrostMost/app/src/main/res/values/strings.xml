@@ -15,6 +15,7 @@
     <string name="notification_channel_subscription_updates">Subscription updates</string>
     <string name="notification_channel_connection_checks">Connection checks</string>
     <string name="notification_channel_subscription_alerts">Subscription alerts</string>
+    <string name="notification_channel_app_updates">App updates</string>
     <string name="notification_subscription_alert_title">Subscription</string>
     <string name="notification_subscription_traffic_alert">%1$s: %2$s of traffic left</string>
     <string name="notification_subscription_traffic_depleted">%1$s: traffic used up</string>
@@ -431,6 +432,9 @@
     <string name="update_already_latest_version">Already on the latest version</string>
     <string name="update_new_version_found">New version found: %s</string>
     <string name="update_now">Update now</string>
+    <string name="update_not_now">Not now</string>
+    <string name="update_available">Version %s is available</string>
+    <string name="update_available_hint">Tap to download and install</string>
     <string name="update_downloading">Downloading update…</string>
     <string name="update_downloading_progress">Downloading update… %1$d%%</string>
     <string name="update_download_apk">Download APK</string>

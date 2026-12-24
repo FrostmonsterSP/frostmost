@@ -9,6 +9,7 @@ import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.core.CoreNativeManager
 import pro.depworks.frostmost.dto.CheckUpdateResult
+import pro.depworks.frostmost.handler.AppUpdateReminder
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.UpdateCheckerManager
 import pro.depworks.frostmost.ui.base.BaseViewModel
@@ -57,6 +58,9 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
     private var downloadJob: Job? = null
     private var downloadedApk: File? = null
 
+    /** The user chose to update before this screen opened, so the check leads straight to the download. */
+    private var installWhenFound = false
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             _coreVersion.value = CoreNativeManager.getLibVersion()
@@ -80,6 +84,7 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
                 if (result.hasUpdate) {
                     _updateResult.value = result
                     _showUpdateDialog.value = true
+                    if (installWhenFound) installUpdate()
                 } else {
                     toastSuccess(R.string.update_already_latest_version)
                 }
@@ -88,8 +93,16 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to check for updates", e)
                 toastError(R.string.toast_failure)
+            } finally {
+                installWhenFound = false
             }
         }
+    }
+
+    /** Call right after the ViewModel is created: its first check is still running then. */
+    fun installWhenFound() {
+        installWhenFound = true
+        viewModelScope.launch(Dispatchers.IO) { AppUpdateReminder.accept(app) }
     }
 
     fun installUpdate(returnedFromSettings: Boolean = false) {

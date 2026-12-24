@@ -15,6 +15,7 @@
     <string name="notification_channel_subscription_updates">Обновления подписок</string>
     <string name="notification_channel_connection_checks">Проверки соединения</string>
     <string name="notification_channel_subscription_alerts">Оповещения о подписке</string>
+    <string name="notification_channel_app_updates">Обновления приложения</string>
     <string name="notification_subscription_alert_title">Подписка</string>
     <string name="notification_subscription_traffic_alert">%1$s: осталось трафика %2$s</string>
     <string name="notification_subscription_traffic_depleted">%1$s: трафик закончился</string>
@@ -435,6 +436,9 @@
     <string name="update_already_latest_version">Установлена последняя версия</string>
     <string name="update_new_version_found">Найдена новая версия: %s</string>
     <string name="update_now">Обновить</string>
+    <string name="update_not_now">Не сейчас</string>
+    <string name="update_available">Доступна версия %s</string>
+    <string name="update_available_hint">Нажмите, чтобы скачать и установить</string>
     <string name="update_downloading">Загрузка обновления…</string>
     <string name="update_downloading_progress">Загрузка обновления… %1$d%%</string>
     <string name="update_download_apk">Скачать APK</string>
