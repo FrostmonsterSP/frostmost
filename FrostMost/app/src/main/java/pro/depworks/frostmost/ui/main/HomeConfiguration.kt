@@ -53,10 +53,14 @@ import pro.depworks.frostmost.ui.compose.FrostTextButton
 import pro.depworks.frostmost.ui.compose.frostCardColors
 import pro.depworks.frostmost.ui.compose.frostInnerColors
 
+/** The rows of [HomeConfigurationList]: the fixed layout must leave room for all of them. */
+internal const val HOME_CONFIGURATION_ROWS = 3
+
 @Composable
 internal fun HomeConfigurationList(
     groupId: String,
     onOpenServers: () -> Unit,
+    onOpenBypassApps: () -> Unit,
     routingAvailable: Boolean,
     preset: RoutingType?,
     presetLoaded: Boolean,
@@ -92,7 +96,20 @@ internal fun HomeConfigurationList(
     val rules: @Composable () -> Unit = {
         RulesRow(preset, presetLoaded, routingAvailable, onAction, onAddOwnRules, onAccent)
     }
-    val servers: @Composable () -> Unit = { ServersRow(onOpenServers, onAccent) }
+    // "Servers" opens a window that holds the list, its search and its commands ([ServersWindow]).
+    val servers: @Composable () -> Unit = {
+        SectionLinkRow(title = stringResource(R.string.home_servers), onOpen = onOpenServers, onAccent = onAccent)
+    }
+    // It opens a screen, so it states its value in words: a switch would promise a toggle.
+    val bypassApps: @Composable () -> Unit = {
+        SectionLinkRow(
+            title = stringResource(R.string.home_bypass_apps),
+            value = stringResource(if (uiState.appBypassEnabled) R.string.home_bypass_on else R.string.home_bypass_off),
+            openLabel = stringResource(R.string.home_bypass_settings),
+            onOpen = onOpenBypassApps,
+            onAccent = onAccent,
+        )
+    }
     val padding = PaddingValues(
         start = FrostSpacing.screenH,
         end = FrostSpacing.screenH,
@@ -104,6 +121,7 @@ internal fun HomeConfigurationList(
         Column(Modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(FrostSpacing.s)) {
             rules()
             servers()
+            bypassApps()
         }
     } else {
         LazyColumn(
@@ -113,19 +131,24 @@ internal fun HomeConfigurationList(
         ) {
             item(key = "routing") { rules() }
             item(key = "servers") { servers() }
+            item(key = "bypassApps") { bypassApps() }
         }
     }
 }
 
-/**
- * "Servers": one row that opens the servers window, the same shape as "Rules" but without a value.
- * The list, its search and its commands all live in that window ([ServersWindow]).
- */
+/** A section that only leads somewhere: the same shape as "Rules", with an optional short [value]. */
 @Composable
-private fun ServersRow(onOpen: () -> Unit, onAccent: Boolean) {
+private fun SectionLinkRow(
+    title: String,
+    onOpen: () -> Unit,
+    onAccent: Boolean,
+    value: String? = null,
+    openLabel: String? = null,
+) {
     FrostSurface(
         colors = sectionPlateColors(onAccent),
         onClick = onOpen,
+        onClickLabel = openLabel,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -134,11 +157,14 @@ private fun ServersRow(onOpen: () -> Unit, onAccent: Boolean) {
             horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
         ) {
             Text(
-                stringResource(R.string.home_servers),
+                title,
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleMedium,
                 color = sectionContent(onAccent),
             )
+            if (value != null) {
+                Text(value, style = MaterialTheme.typography.bodyMedium, color = sectionMuted(onAccent))
+            }
             Icon(painterResource(R.drawable.ic_chevron_right_24dp), contentDescription = null)
         }
     }

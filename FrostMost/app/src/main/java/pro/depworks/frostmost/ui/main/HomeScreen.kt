@@ -80,7 +80,6 @@ import pro.depworks.frostmost.ui.compose.FrostPrimaryButton
 import pro.depworks.frostmost.ui.compose.HomeMotionEmphasisColorSpec
 import pro.depworks.frostmost.ui.compose.LocalDarkTheme
 import pro.depworks.frostmost.ui.compose.LocalStatusColors
-import pro.depworks.frostmost.ui.compose.frostCardColors
 import pro.depworks.frostmost.ui.compose.frostPageColors
 import pro.depworks.frostmost.ui.compose.frostRaisedColors
 import pro.depworks.frostmost.ui.compose.frostPrimaryActionColors
@@ -274,11 +273,6 @@ internal fun HomeScreen(
                                     onUpdate = { onAction(MainAction.UpdateGroupSubscription(card.id)) },
                                     onOpenLink = { url -> onAction(MainAction.OpenSubscriptionLink(url)) },
                                 )
-                                HomeBypassAppsRow(
-                                    enabled = uiState.appBypassEnabled,
-                                    onAccent = onAccent,
-                                    onClick = { onNavigate(MainDestination.PerAppProxy) },
-                                )
                                 issue?.let {
                                     HomeIssueStrip(
                                         issue = it,
@@ -296,6 +290,7 @@ internal fun HomeScreen(
                             // stored selection is the only group there is to show.
                             groupId = displayedGroup,
                             onOpenServers = { serversWindowGroup = displayedGroup },
+                            onOpenBypassApps = { onNavigate(MainDestination.PerAppProxy) },
                             // Routing needs a card: with no subscription there is no preset to change.
                             routingAvailable = card != null,
                             preset = uiState.routingPreset,
@@ -413,40 +408,6 @@ private fun HomeTopBar(
             )
         }
         AddButton(onAccent = onAccent, onClick = onAdd)
-    }
-}
-
-/**
- * The entry to the app bypass settings. It opens a screen, so it states its value in words and ends
- * with a chevron: it used to draw a switch, which promised a toggle that a tap did not perform.
- */
-@Composable
-private fun HomeBypassAppsRow(enabled: Boolean, onAccent: Boolean, onClick: () -> Unit) {
-    val label = stringResource(R.string.home_bypass_apps)
-    val state = stringResource(if (enabled) R.string.home_bypass_on else R.string.home_bypass_off)
-    FrostSurface(
-        colors = if (onAccent) topBarOnAccentColors() else frostCardColors(),
-        shape = FrostRadius.tile,
-        onClick = onClick,
-        onClickLabel = stringResource(R.string.home_bypass_settings),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = FrostSpacing.touchTarget)
-                .padding(horizontal = FrostSpacing.m, vertical = FrostSpacing.s),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
-        ) {
-            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-            Text(state, style = MaterialTheme.typography.bodySmall)
-            Icon(
-                painterResource(R.drawable.ic_chevron_right_24dp),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-        }
     }
 }
 
@@ -590,7 +551,7 @@ private fun HomeFixedZoneLayout(
                         .padding(start = FrostSpacing.screenH, end = FrostSpacing.screenH, top = FrostSpacing.xs),
                 ) { connectionArea() }
                 // Filling what the connection area leaves: the list, not the page, scrolls here.
-                val minimum = with(LocalDensity.current) { (FrostSpacing.rowHeight * 2).roundToPx() }
+                val minimum = with(LocalDensity.current) { (FrostSpacing.rowHeight * HOME_CONFIGURATION_ROWS).roundToPx() }
                 Box(Modifier.weight(1f).onSizeChanged {
                     if (it.height < minimum) onInsufficientSpace()
                 }) { configuration() }
