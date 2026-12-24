@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.ui.compose.FrostRadius
@@ -33,7 +34,7 @@ import pro.depworks.frostmost.ui.compose.FrostSurfaceColors
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 
 /** Diameter of the round power control. */
-private val POWER_DIAMETER = 56.dp
+internal val POWER_DIAMETER = 56.dp
 
 /** The glyph inside it. Well inside the circle, so it can never touch or clip the edge. */
 private val POWER_GLYPH = 24.dp
@@ -127,6 +128,14 @@ internal fun FrostPowerControl(
     }
 }
 
+/** The glyph beside the "Configure" label. */
+private val CONFIGURE_GLYPH = 14.dp
+
+/** The width [ConfigureChip] takes with its label. */
+@Composable
+internal fun configureChipWidth(fit: HomeTextFit): Dp = CONFIGURE_GLYPH + FrostSpacing.xs + FrostSpacing.m * 2 +
+    fit.width(stringResource(R.string.home_configure), MaterialTheme.typography.labelSmall)
+
 /**
  * "Configure" affordance inside the hero card, beside the subscription name: quiet, always reachable.
  *
@@ -156,6 +165,8 @@ internal fun ConfigureChip(
     color: Color,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** Without it the glyph stands alone; the accessible name stays. */
+    labelled: Boolean = true,
     /**
      * Draw the chip's plate against the top of its 48dp box instead of centring it in it.
      *
@@ -204,13 +215,15 @@ internal fun ConfigureChip(
                 painterResource(R.drawable.ic_settings_24dp),
                 contentDescription = null,
                 tint = color,
-                modifier = Modifier.size(14.dp),
+                modifier = Modifier.size(if (labelled) CONFIGURE_GLYPH else 24.dp),
             )
-            Text(
-                text,
-                style = MaterialTheme.typography.labelSmall,
-                color = color,
-            )
+            if (labelled) {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = color,
+                )
+            }
         }
     }
 }

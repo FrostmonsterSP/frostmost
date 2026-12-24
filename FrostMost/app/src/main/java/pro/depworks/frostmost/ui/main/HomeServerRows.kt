@@ -8,13 +8,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -27,7 +25,6 @@ import pro.depworks.frostmost.R
 import pro.depworks.frostmost.ui.compose.FrostChip
 import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostSurface
-import pro.depworks.frostmost.ui.compose.FrostSurfaceColors
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.LocalStatusColors
 import pro.depworks.frostmost.ui.compose.StatusColors
@@ -45,7 +42,6 @@ internal fun ServerRow(
     isSelected: Boolean,
     dialogs: HomeDialogs,
     onAction: (MainAction) -> Unit,
-    onAccent: Boolean,
     onOpenMenu: () -> Unit = {},
 ) {
     // Protocol and transport only: the address and port are rarely what a name is chosen by, and
@@ -64,16 +60,7 @@ internal fun ServerRow(
     // (surfaceContainerHigh) is 1.10:1 from the surfaceContainerLow of an idle row in the light
     // theme and 1.19:1 in the dark one, and onSurface on it is 14.47:1 and 11.50:1. That tone
     // separation is why the selection no longer needs a tick, and it never fights a chip.
-    //
-    // On the accent page a row keeps the section's plate instead of adding its own: the accented
-    // page carries exactly one translucent white tone, and painting the overlay per row would build
-    // a lighter box inside a lighter box — the very "hole" this section was fixed for. The selection
-    // is still stated without colour, because the name goes semi-bold below.
-    val colors = when {
-        onAccent -> FrostSurfaceColors(Color.Transparent, ACCENT_ON_PAGE)
-        isSelected -> frostRaisedColors()
-        else -> frostInnerColors()
-    }
+    val colors = if (isSelected) frostRaisedColors() else frostInnerColors()
     Row(
         Modifier
             .fillMaxWidth()
@@ -112,11 +99,7 @@ internal fun ServerRow(
                         Text(
                             detail,
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (onAccent) {
-                                ACCENT_ON_PAGE_MUTED
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -139,7 +122,6 @@ internal fun ServerRow(
             row = row,
             dialogs = dialogs,
             onOpenMenu = onOpenMenu,
-            onAccent = onAccent,
         )
     }
 }
@@ -149,7 +131,6 @@ internal fun ServerRow(
 private fun ServerRowMenu(
     row: ServerRowUiModel,
     dialogs: HomeDialogs,
-    onAccent: Boolean,
     onOpenMenu: () -> Unit = {},
 ) {
     // The window lives in [HomeDialogs], not here: a lazy row can leave the composition while it is open.
@@ -160,7 +141,6 @@ private fun ServerRowMenu(
         Icon(
             painterResource(R.drawable.ic_more_vert_24dp),
             contentDescription = stringResource(R.string.home_server_actions_named, row.remarks),
-            tint = if (onAccent) ACCENT_ON_PAGE_MUTED else LocalContentColor.current,
         )
     }
 }

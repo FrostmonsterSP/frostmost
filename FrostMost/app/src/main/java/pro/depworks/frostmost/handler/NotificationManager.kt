@@ -14,11 +14,9 @@ import androidx.core.app.NotificationCompat
 import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.core.CoreServiceManager
-import pro.depworks.frostmost.dto.ConnectionSpeed
 import pro.depworks.frostmost.dto.entities.ProfileItem
 import pro.depworks.frostmost.extension.delay
 import pro.depworks.frostmost.extension.toSpeedString
-import pro.depworks.frostmost.helper.MessageHelper
 import pro.depworks.frostmost.helper.NotificationHelper
 import pro.depworks.frostmost.ui.main.MainActivity
 import pro.depworks.frostmost.util.LogUtil
@@ -47,34 +45,24 @@ object NotificationManager {
     // loops could poll the core at once.
     private val speedScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val speedLock = Any()
-
-    // The visible home screen asked for the speed. The core counters reset on every read, so the
-    // notification and the home screen must share this one loop.
-    @Volatile
-    private var speedWatched = false
-
-    // The user's "show speed" setting as the running loop read it at its start.
-    @Volatile
-    private var speedInNotification = false
     private var mNotificationManager: NotificationManager? = null
 
     /**
-     * Starts the speed loop when the notification or the visible home screen needs it.
+     * Starts the speed notification.
+     * @param currentConfig The current profile configuration.
      */
     fun startSpeedNotification() {
-        val inNotification = MmkvManager.decodeSettingsBool(AppConfig.PREF_SPEED_ENABLED) == true
+        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SPEED_ENABLED) != true) return
         synchronized(speedLock) {
-            if (!inNotification && !speedWatched) return
             if (speedNotificationJob != null || CoreServiceManager.isRunning() == false) return
             // A core reload after a network handover, or a start from boot or always-on VPN, also
             // calls this while the screen is off; ACTION_SCREEN_ON starts the loop when it is needed.
-            if (!shouldRunSpeedLoop(isScreenInteractive(), inNotification, speedWatched)) {
+            if (!shouldRunSpeedLoop(isScreenInteractive())) {
                 LogUtil.i(AppConfig.TAG, "NotificationManager: speed loop not started, screen is off")
                 return
             }
 
             LogUtil.i(AppConfig.TAG, "NotificationManager: speed loop started")
-            speedInNotification = inNotification
             var lastZeroSpeed = false
 
             speedNotificationJob = speedScope.launch {
@@ -87,24 +75,11 @@ object NotificationManager {
     }
 
     /**
-     * The speed loop polls the core every [QUERY_INTERVAL_MS], so it runs only while the screen is
-     * on and somebody shows the speed. When the screen state is unknown the loop runs, as it did
-     * before this check.
+     * The speed loop polls the core and reposts the notification every [QUERY_INTERVAL_MS],
+     * so it runs only while the screen is on. When the screen state is unknown the loop runs,
+     * as it did before this check.
      */
-    internal fun shouldRunSpeedLoop(interactive: Boolean?, inNotification: Boolean, watched: Boolean): Boolean =
-        interactive != false && (inNotification || watched)
-
-    /** The home screen became visible or hidden: starts the loop for it, or ends one nobody else needs. */
-    fun setSpeedWatched(watched: Boolean) {
-        synchronized(speedLock) {
-            speedWatched = watched
-            if (!watched && !speedInNotification) {
-                speedNotificationJob?.cancel()
-                speedNotificationJob = null
-            }
-        }
-        if (watched) startSpeedNotification()
-    }
+    internal fun shouldRunSpeedLoop(interactive: Boolean?): Boolean = interactive != false
 
     private fun isScreenInteractive(): Boolean? {
         val service = getService() ?: return null
@@ -191,9 +166,6 @@ object NotificationManager {
         synchronized(speedLock) {
             speedNotificationJob?.cancel()
             speedNotificationJob = null
-            speedInNotification = false
-            // The home screen asks again when it hears about the next start.
-            speedWatched = false
         }
         mNotificationManager = null
     }
@@ -210,8 +182,7 @@ object NotificationManager {
         }
         if (stopped != null) {
             LogUtil.i(AppConfig.TAG, "NotificationManager: speed loop stopped")
-            if (speedInNotification) updateNotification("", 0, 0)
-            speedInNotification = false
+            updateNotification("", 0, 0)
         }
     }
 
@@ -287,22 +258,8 @@ object NotificationManager {
     }
 
     /**
-     * The sample for the home screen: all traffic that went through the core. The first read after a
-     * pause covers the whole pause, which is no current speed, so it counts as zero.
-     */
-    internal fun speedSample(uplink: Long, downlink: Long, intervalMillis: Long, startedAt: Long): ConnectionSpeed {
-        val current = intervalMillis in 1..QUERY_INTERVAL_MS * 2
-        return ConnectionSpeed(
-            uplinkBytesPerSecond = if (current) uplink * 1000 / intervalMillis else 0L,
-            downlinkBytesPerSecond = if (current) downlink * 1000 / intervalMillis else 0L,
-            startedAtElapsedMillis = startedAt,
-        )
-    }
-
-    /**
-     * Reads the speed once.
-     * Queries traffic stats, separates proxy and direct, updates the notification when it shows the
-     * speed and sends a sample to the home screen while it is visible.
+     * Updates the speed notification once.
+     * Queries traffic stats, separates proxy and direct, and updates the notification.
      * @param lastZeroSpeed The previous zero speed state.
      * @return The current zero speed state.
      */
@@ -345,18 +302,7 @@ object NotificationManager {
         val proxyTotal = proxyUplink + proxyDownlink
         val directTotal = directUplink + directDownlink
         val zeroSpeed = proxyTotal + directTotal == 0L
-        if (speedWatched) {
-            getService()?.let { service ->
-                val sample = speedSample(
-                    uplink = proxyUplink + directUplink,
-                    downlink = proxyDownlink + directDownlink,
-                    intervalMillis = sinceLastQueryIn,
-                    startedAt = CoreServiceManager.startedAtElapsedMillis,
-                )
-                MessageHelper.sendMsg2UI(service, AppConfig.MSG_SPEED, sample)
-            }
-        }
-        if (speedInNotification && (!zeroSpeed || !lastZeroSpeed)) {
+        if (!zeroSpeed || !lastZeroSpeed) {
             val text = StringBuilder()
             appendSpeedString(
                 text, AppConfig.TAG_PROXY,

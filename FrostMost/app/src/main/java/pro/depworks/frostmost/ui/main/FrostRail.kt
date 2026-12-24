@@ -7,6 +7,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,6 +45,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -65,10 +67,14 @@ import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostSurface
 import pro.depworks.frostmost.ui.compose.FrostSurfaceColors
 import pro.depworks.frostmost.ui.compose.HomeMotionEnterSpec
-import pro.depworks.frostmost.ui.compose.topBarOnAccentColors
 
 private val RailWidth = 80.dp
 private val PanelWidth = 280.dp
+private val BrandGlyph = 32.dp
+private val MenuGlyph = 20.dp
+
+/** The width of [BrandMark]. */
+internal val BRAND_MARK_WIDTH = BrandGlyph + MenuGlyph + FrostSpacing.s * 3
 
 // Share the menu's order and grouping. Commands without a destination belong to screen headers.
 internal val railPrimary: List<MainDestination?> = listOf(null) + menuModalGroups()
@@ -137,8 +143,9 @@ internal fun FrostRailHost(
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
                         .padding(vertical = FrostSpacing.s),
                 ) {
-                    // With a short window or open IME, keep all actions in the same scroll range.
-                    val short = maxHeight < FrostSpacing.touchTarget * 4
+                    // With a short window or open IME, keep all actions of the open menu in the same scroll range.
+                    // The closed rail never scrolls: its items share the height there is.
+                    val short = expanded && maxHeight < FrostSpacing.touchTarget * 4
                     val scroll = rememberScrollState()
                     Column(
                         Modifier.fillMaxSize().then(if (short) Modifier.verticalScroll(scroll) else Modifier),
@@ -159,7 +166,8 @@ internal fun FrostRailHost(
                         }
                         Column(
                             Modifier.fillMaxWidth()
-                                .then(if (short) Modifier else Modifier.weight(1f).verticalScroll(scroll))
+                                .then(if (short) Modifier else Modifier.weight(1f))
+                                .then(if (expanded && !short) Modifier.verticalScroll(scroll) else Modifier)
                                 .padding(horizontal = FrostSpacing.s),
                             verticalArrangement = Arrangement.spacedBy(FrostSpacing.xs),
                         ) {
@@ -176,7 +184,8 @@ internal fun FrostRailHost(
                                     val active = destination == selected
                                     RailItem(
                                         destination, active, expanded, page,
-                                        if (active) Modifier.focusRequester(current) else Modifier,
+                                        (if (expanded) Modifier else Modifier.weight(1f, fill = false))
+                                            .then(if (active) Modifier.focusRequester(current) else Modifier),
                                     ) {
                                         open = false
                                         onNavigate(destination)
@@ -217,14 +226,12 @@ private fun RailItem(
     })
     val scheme = MaterialTheme.colorScheme
     val colors = if (active) FrostSurfaceColors(scheme.primaryContainer, scheme.onPrimaryContainer) else page
-    var focused by remember { mutableStateOf(false) }
-    FrostSurface(
+    RailButton(
         colors = colors,
-        border = if (focused) BorderStroke(FrostSpacing.xxs, colors.content) else null,
-        modifier = modifier.onFocusChanged { focused = it.isFocused }.fillMaxWidth().semantics {
+        modifier = modifier.fillMaxWidth().semantics {
             selected = active
             contentDescription = label
-        }.railActivation(onClick),
+        },
         shape = FrostRadius.tile,
         onClick = onClick,
     ) {
@@ -256,14 +263,12 @@ private fun RailPower(
         stringResource(if (connection.isRunning) R.string.home_power_off else R.string.home_power_on),
     )
     val colors = FrostSurfaceColors(accent, readableHomeText(ACCENT_ON_PAGE, accent))
-    var focused by remember { mutableStateOf(false) }
-    FrostSurface(
+    RailButton(
         colors = colors,
-        border = if (focused) BorderStroke(FrostSpacing.xxs, colors.content) else null,
-        modifier = modifier.padding(horizontal = FrostSpacing.l).onFocusChanged { focused = it.isFocused }.semantics {
+        modifier = modifier.padding(horizontal = FrostSpacing.l).semantics {
             contentDescription = action
             stateDescription = description
-        }.then(if (connection.powerEnabled) Modifier.railActivation(onClick) else Modifier),
+        },
         shape = FrostRadius.pill,
         onClick = onClick,
         enabled = connection.powerEnabled,
@@ -312,16 +317,13 @@ internal fun BrandMark(
         false -> R.string.rail_expand
     })
     val scheme = MaterialTheme.colorScheme
-    val colors = if (onAccent) topBarOnAccentColors()
-        else FrostSurfaceColors(scheme.primaryContainer, scheme.onPrimaryContainer)
-    var focused by remember { mutableStateOf(false) }
-    FrostSurface(
+    val colors = homePlateColors(onAccent, FrostSurfaceColors(scheme.primaryContainer, scheme.onPrimaryContainer))
+    RailButton(
         colors = colors,
-        border = if (focused) BorderStroke(FrostSpacing.xxs, colors.content) else null,
-        modifier = modifier.onFocusChanged { focused = it.isFocused }.height(FrostSpacing.touchTarget).semantics {
+        modifier = modifier.height(FrostSpacing.touchTarget).semantics {
             contentDescription = name
             if (state != null) stateDescription = state
-        }.railActivation(onClick),
+        },
         shape = FrostRadius.tile,
         onClick = onClick,
         onClickLabel = action,
@@ -334,11 +336,37 @@ internal fun BrandMark(
             Icon(
                 painterResource(if (onAccent) R.drawable.ic_brand_mark_on_accent else R.drawable.ic_brand_mark),
                 contentDescription = null,
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(BrandGlyph),
             )
-            Icon(painterResource(R.drawable.ic_menu_24dp), null, Modifier.size(20.dp))
+            Icon(painterResource(R.drawable.ic_menu_24dp), null, Modifier.size(MenuGlyph))
         }
     }
+}
+
+/** A button of the rail or the brand button: a ring marks the focus, and Space activates it like Enter. */
+@Composable
+private fun RailButton(
+    colors: FrostSurfaceColors,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    shape: Shape,
+    onClickLabel: String? = null,
+    enabled: Boolean = true,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    FrostSurface(
+        colors = colors,
+        border = if (focused) BorderStroke(FrostSpacing.xxs, colors.content) else null,
+        modifier = modifier
+            .onFocusChanged { focused = it.isFocused }
+            .then(if (enabled) Modifier.railActivation(onClick) else Modifier),
+        shape = shape,
+        onClick = onClick,
+        onClickLabel = onClickLabel,
+        enabled = enabled,
+        content = content,
+    )
 }
 
 private fun Modifier.railActivation(onClick: () -> Unit): Modifier = onPreviewKeyEvent {

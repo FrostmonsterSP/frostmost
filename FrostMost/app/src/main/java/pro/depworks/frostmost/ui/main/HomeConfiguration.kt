@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,8 +37,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pro.depworks.frostmost.R
@@ -55,14 +57,15 @@ import pro.depworks.frostmost.ui.compose.frostCardColors
 import pro.depworks.frostmost.ui.compose.frostInnerColors
 
 /** The width from which the two rows stand side by side without wrapping, at the normal text size. */
-internal val HOME_PAIRED_ROWS_WIDTH = 640.dp
+private val HOME_PAIRED_ROWS_WIDTH = 640.dp
 
 /**
- * "Rules" and "Apps with bypass", side by side where the width allows it. The page owns the scroll, so
- * the rows are plain eager content.
+ * "Rules" and "Apps with bypass", side by side where the width allows it. The page never scrolls, so
+ * the rows are plain eager content. In a page too low for them they are [compact]: two small buttons in one line.
  */
 @Composable
 internal fun HomeConfigurationList(
+    compact: Boolean,
     groupId: String,
     onOpenBypassApps: () -> Unit,
     routingAvailable: Boolean,
@@ -85,18 +88,77 @@ internal fun HomeConfigurationList(
     // The window of one server outlives the servers window that opened it: ⋯ on a row closes the
     // list and leaves this one open, so it is hosted here, beside the rows on the home screen.
     dialogs.ServerWindow(rows = serverRows.rows, confirmRemove = uiState.confirmRemove)
-    val rules = @Composable { modifier: Modifier ->
-        RulesRow(preset, presetLoaded, routingAvailable, onAction, onAddOwnRules, onAccent, modifier)
+    // Held above the arrangements, so the window of the rules survives a change of arrangement.
+    var choosingRules by rememberSaveable(routingAvailable) { mutableStateOf(false) }
+    if (choosingRules && routingAvailable) {
+        RulesWindow(preset, presetLoaded, onAction, onAddOwnRules, onDismiss = { choosingRules = false })
     }
-    val bypass = @Composable { modifier: Modifier ->
+    val rulesTitle = stringResource(R.string.home_rules)
+    val rulesValue = when {
+        !routingAvailable -> stringResource(R.string.home_rules_no_subscription)
+        !presetLoaded -> stringResource(R.string.home_rules_choose)
+        else -> stringResource(routingPresetLabelRes(preset))
+    }
+    val bypassTitle = stringResource(R.string.home_bypass_apps)
+    val bypassValue = stringResource(if (uiState.appBypassEnabled) R.string.home_bypass_on else R.string.home_bypass_off)
+    val bypassOpen = stringResource(R.string.home_bypass_settings)
+    if (compact) {
+        val bypassShort = stringResource(R.string.home_bypass_short)
+        val fit = rememberHomeTextFit()
+        val style = MaterialTheme.typography.labelMedium
+        val longest = maxOf(fit.width(rulesTitle, style), fit.width(bypassShort, style))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cell = (maxWidth - FrostSpacing.s) / 2
+            val labelled = homeLabelsFit() && longest + ACTION_GLYPH + FrostSpacing.xs + FrostSpacing.m * 2 <= cell
+            val plate = homePlateColors(onAccent)
+            Row(horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s)) {
+                // The values have no room here and are only spoken.
+                RowActionButton(
+                    label = rulesTitle,
+                    iconRes = R.drawable.ic_routing_24dp,
+                    onClick = { choosingRules = true },
+                    stacked = false,
+                    labelled = labelled,
+                    modifier = Modifier.weight(1f).semantics { stateDescription = rulesValue },
+                    colors = if (routingAvailable) plate else plate.copy(content = sectionMuted(onAccent)),
+                    enabled = routingAvailable,
+                )
+                RowActionButton(
+                    label = bypassShort,
+                    iconRes = R.drawable.ic_per_apps_24dp,
+                    onClick = onOpenBypassApps,
+                    stacked = false,
+                    labelled = labelled,
+                    modifier = Modifier.weight(1f).semantics { stateDescription = bypassValue },
+                    colors = plate,
+                    name = bypassTitle,
+                    onClickLabel = bypassOpen,
+                )
+            }
+        }
+        return
+    }
+    val rules = @Composable { modifier: Modifier, width: Dp ->
+        SectionRow(
+            title = rulesTitle,
+            value = rulesValue,
+            onOpen = { choosingRules = true },
+            onAccent = onAccent,
+            modifier = modifier,
+            width = width,
+            enabled = routingAvailable,
+        )
+    }
+    val bypass = @Composable { modifier: Modifier, width: Dp ->
         // It opens a screen, so it states its value in words: a switch would promise a toggle.
-        SectionLinkRow(
-            title = stringResource(R.string.home_bypass_apps),
-            value = stringResource(if (uiState.appBypassEnabled) R.string.home_bypass_on else R.string.home_bypass_off),
-            openLabel = stringResource(R.string.home_bypass_settings),
+        SectionRow(
+            title = bypassTitle,
+            value = bypassValue,
+            openLabel = bypassOpen,
             onOpen = onOpenBypassApps,
             onAccent = onAccent,
             modifier = modifier,
+            width = width,
         )
     }
     val fontScale = LocalDensity.current.fontScale
@@ -107,32 +169,51 @@ internal fun HomeConfigurationList(
                 Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
             ) {
-                rules(Modifier.weight(1f).fillMaxHeight())
-                bypass(Modifier.weight(1f).fillMaxHeight())
+                val half = (this@BoxWithConstraints.maxWidth - FrostSpacing.s) / 2
+                rules(Modifier.weight(1f).fillMaxHeight(), half)
+                bypass(Modifier.weight(1f).fillMaxHeight(), half)
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(homeGap(FrostSpacing.s, FrostSpacing.xs))) {
-                rules(Modifier.fillMaxWidth())
-                bypass(Modifier.fillMaxWidth())
+                rules(Modifier.fillMaxWidth(), this@BoxWithConstraints.maxWidth)
+                bypass(Modifier.fillMaxWidth(), this@BoxWithConstraints.maxWidth)
             }
         }
     }
 }
 
-/** A section that only leads somewhere: the same shape as "Rules", with a short [value]. */
+/** The chevron at the end of a row. */
+private val ROW_CHEVRON = 24.dp
+
+/**
+ * One row of the home screen: a name, its current [value] and a chevron. A row that is not [enabled] is
+ * muted and leads nowhere. The value stands at the end of the line, or under the name when a row of [width]
+ * has no room for both. The width is passed in: rows side by side share a height through intrinsics, which
+ * a row that measures its own width does not support.
+ */
 @Composable
-private fun SectionLinkRow(
+private fun SectionRow(
     title: String,
     value: String,
-    openLabel: String,
     onOpen: () -> Unit,
     onAccent: Boolean,
     modifier: Modifier,
+    width: Dp,
+    openLabel: String? = null,
+    enabled: Boolean = true,
 ) {
+    val muted = sectionMuted(onAccent)
+    val titleStyle = MaterialTheme.typography.titleMedium
+    val valueStyle = MaterialTheme.typography.bodyMedium
+    val fit = rememberHomeTextFit()
+    val chevron = if (enabled) ROW_CHEVRON + FrostSpacing.s else 0.dp
+    val oneLine = fit.width(title, titleStyle) + FrostSpacing.s + fit.width(value, valueStyle) + chevron <=
+        width - FrostSpacing.l * 2
     FrostSurface(
-        colors = sectionPlateColors(onAccent),
+        colors = homePlateColors(onAccent),
         onClick = onOpen,
         onClickLabel = openLabel,
+        enabled = enabled,
         modifier = modifier,
     ) {
         Row(
@@ -143,105 +224,70 @@ private fun SectionLinkRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
         ) {
-            Text(
-                title,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-                color = sectionContent(onAccent),
-            )
-            Text(value, style = MaterialTheme.typography.bodyMedium, color = sectionMuted(onAccent))
-            Icon(painterResource(R.drawable.ic_chevron_right_24dp), contentDescription = null)
+            val name = @Composable { textModifier: Modifier ->
+                Text(title, textModifier, style = titleStyle, color = if (enabled) LocalContentColor.current else muted)
+            }
+            if (oneLine) {
+                name(Modifier.weight(1f))
+                Text(value, style = valueStyle, color = muted)
+            } else {
+                Column(Modifier.weight(1f)) {
+                    name(Modifier)
+                    Text(value, style = valueStyle, color = muted)
+                }
+            }
+            if (enabled) {
+                Icon(
+                    painterResource(R.drawable.ic_chevron_right_24dp),
+                    contentDescription = null,
+                    modifier = Modifier.size(ROW_CHEVRON),
+                )
+            }
         }
     }
 }
 
-/** The plate of a block that sits on the page itself. */
-@Composable
-internal fun sectionPlateColors(onAccent: Boolean): FrostSurfaceColors =
-    if (onAccent) FrostSurfaceColors(Color.White.copy(alpha = HOME_ON_ACCENT_OVERLAY), ACCENT_ON_PAGE)
-    else frostCardColors()
-
 /**
- * The foreground of a section's text: `on-accent` / `on-accent-muted` on the accent page, the
- * scheme's own pair otherwise. Every label inside a section goes through one of these two, so no
- * text can fall back to an `onSurface` picked for a background the section is not drawn on.
+ * The plate of a block or a control that sits on the page itself: one translucent white tone with the
+ * page's own foreground on the accent, [neutral] otherwise. A scheme colour drawn over the accent reads
+ * as a hole in it, and one alpha ([HOME_ON_ACCENT_OVERLAY]) is what the contrast tests measure.
  */
 @Composable
-private fun sectionContent(onAccent: Boolean): Color =
-    if (onAccent) ACCENT_ON_PAGE else MaterialTheme.colorScheme.onSurface
+internal fun homePlateColors(onAccent: Boolean, neutral: FrostSurfaceColors = frostCardColors()): FrostSurfaceColors =
+    if (onAccent) FrostSurfaceColors(Color.White.copy(alpha = HOME_ON_ACCENT_OVERLAY), ACCENT_ON_PAGE) else neutral
 
 /**
- * The second line of a section: the summary, the field placeholder and the action glyphs. On the
- * accent page it is `on-accent-muted`, the only secondary tone measured against both the accent and
- * the section's plate.
+ * The second line of a section. On the accent page it is `on-accent-muted`, the only secondary tone
+ * measured against both the accent and the section's plate.
  */
 @Composable
-internal fun sectionMuted(onAccent: Boolean): Color =
+private fun sectionMuted(onAccent: Boolean): Color =
     if (onAccent) ACCENT_ON_PAGE_MUTED else MaterialTheme.colorScheme.onSurfaceVariant
 
+/** The choice of a routing preset, with the way to add own rules below it. */
 @Composable
-private fun RulesRow(
+private fun RulesWindow(
     preset: RoutingType?,
     presetLoaded: Boolean,
-    available: Boolean,
     onAction: (MainAction) -> Unit,
     onAddOwnRules: () -> Unit,
-    onAccent: Boolean,
-    modifier: Modifier,
+    onDismiss: () -> Unit,
 ) {
-    var choosing by rememberSaveable(available) { mutableStateOf(false) }
-    val title = stringResource(R.string.home_rules)
-    val summary = when {
-        !available -> stringResource(R.string.home_rules_no_subscription)
-        !presetLoaded -> stringResource(R.string.home_rules_choose)
-        else -> stringResource(routingPresetLabelRes(preset))
-    }
-    FrostSurface(
-        colors = sectionPlateColors(onAccent),
-        onClick = { choosing = true },
-        enabled = available,
-        modifier = modifier,
-    ) {
-        Row(
-            Modifier
-                .fillMaxSize()
-                .heightIn(min = homeGap(FrostSpacing.rowHeight, FrostSpacing.touchTarget))
-                .padding(horizontal = FrostSpacing.l, vertical = FrostSpacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
-        ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (available) sectionContent(onAccent) else sectionMuted(onAccent),
-            )
-            Text(
-                summary,
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.End,
-                style = MaterialTheme.typography.bodyMedium,
-                color = sectionMuted(onAccent),
-            )
-            if (available) Icon(painterResource(R.drawable.ic_chevron_right_24dp), contentDescription = null)
-        }
-    }
-    if (choosing && available) {
-        FrostChoiceModal(
-            title = title,
-            options = routingChoices(preset, presetLoaded),
-            optionLabel = { stringResource(routingPresetLabelRes(it.type)) },
-            selected = if (presetLoaded) HomeRuleChoice(preset) else null,
-            optionEnabled = { it.enabled },
-            onSelected = { choice -> choice.type?.let { onAction(MainAction.ApplyRoutingPreset(it)) } },
-            onDismiss = { choosing = false },
-            footer = {
-                FrostTextButton(label = stringResource(R.string.home_rules_add_own), onClick = {
-                    choosing = false
-                    onAddOwnRules()
-                })
-            },
-        )
-    }
+    FrostChoiceModal(
+        title = stringResource(R.string.home_rules),
+        options = routingChoices(preset, presetLoaded),
+        optionLabel = { stringResource(routingPresetLabelRes(it.type)) },
+        selected = if (presetLoaded) HomeRuleChoice(preset) else null,
+        optionEnabled = { it.enabled },
+        onSelected = { choice -> choice.type?.let { onAction(MainAction.ApplyRoutingPreset(it)) } },
+        onDismiss = onDismiss,
+        footer = {
+            FrostTextButton(label = stringResource(R.string.home_rules_add_own), onClick = {
+                onDismiss()
+                onAddOwnRules()
+            })
+        },
+    )
 }
 
 /**
@@ -344,7 +390,6 @@ private fun ServerList(
                     onDismiss()
                     onAction(action)
                 },
-                onAccent = false,
                 onOpenMenu = onDismiss,
             )
         }
@@ -389,9 +434,9 @@ private fun SearchTextField(
                     .semantics { contentDescription = label },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
-                    color = sectionContent(false),
+                    color = LocalContentColor.current,
                 ),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(sectionContent(false)),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(LocalContentColor.current),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     imeAction = androidx.compose.ui.text.input.ImeAction.Search,
                 ),

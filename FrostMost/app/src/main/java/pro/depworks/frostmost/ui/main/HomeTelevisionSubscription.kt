@@ -8,40 +8,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.ui.compose.FrostChoiceModal
 import pro.depworks.frostmost.ui.compose.FrostSecondaryButton
-import pro.depworks.frostmost.ui.compose.LocalDarkTheme
 
+/** The card without a pager: a remote cannot swipe, so a button opens the list of subscriptions instead of the dots. */
 @Composable
 internal fun HomeTelevisionSubscription(
     cards: List<HomeCard>,
     card: HomeCard,
-    connection: HomeConnection,
-    onAccent: Boolean,
     onSwitch: (String) -> Unit,
-    onToggle: () -> Unit,
-    onOpenServers: () -> Unit,
-    messageHidden: Boolean,
-    onConfigure: () -> Unit,
+    hero: HeroCardSlot,
 ) {
     val powerFocus = remember { FocusRequester() }
     LaunchedEffect(powerFocus) { powerFocus.requestFocus() }
 
-    HomeHeroCard(
-        card = card,
-        connection = connection,
-        accent = Color(accentColor(card.accent, LocalDarkTheme.current)),
-        active = true,
-        onAccent = onAccent,
-        onToggle = onToggle,
-        onOpenServers = onOpenServers,
-        messageHidden = messageHidden,
-        onConfigure = onConfigure,
-        televisionFocus = powerFocus,
-    )
+    hero(card, true, powerFocus)
 
     if (cards.size > 1) {
         var choosing by rememberSaveable { mutableStateOf(false) }

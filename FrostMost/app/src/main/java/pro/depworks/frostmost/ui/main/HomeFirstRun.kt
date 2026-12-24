@@ -54,7 +54,6 @@ import pro.depworks.frostmost.util.Utils
 @Composable
 internal fun HomeFirstRun(
     failed: HomeImportState.Failed?,
-    isTelevision: Boolean,
     onAction: (MainAction) -> Unit,
     onOtherWays: () -> Unit,
 ) {
@@ -77,9 +76,9 @@ internal fun HomeFirstRun(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val formWidth = if (isTelevision) Modifier.widthIn(max = 640.dp) else Modifier
             Column(
-                formWidth
+                Modifier
+                    .widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .heightIn(min = minHeight)
                     .padding(horizontal = FrostSpacing.screenH, vertical = FrostSpacing.xl),

@@ -1,16 +1,15 @@
 package pro.depworks.frostmost.ui.main
 
-import android.content.res.Configuration
 import androidx.compose.animation.animateColorAsState
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
@@ -18,18 +17,14 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +34,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,7 +47,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
@@ -63,13 +58,16 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalConfiguration
 import java.text.DateFormat
 import java.util.Date
+import kotlin.math.sqrt
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -77,28 +75,29 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.ui.compose.FrostRadius
-import pro.depworks.frostmost.ui.compose.FrostSecondaryButton
 import pro.depworks.frostmost.ui.compose.FrostSurface
 import pro.depworks.frostmost.ui.compose.FrostSurfaceColors
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostPrimaryButton
+import pro.depworks.frostmost.ui.compose.FrostTextButton
 import pro.depworks.frostmost.ui.compose.HomeMotionEmphasisColorSpec
 import pro.depworks.frostmost.ui.compose.LocalDarkTheme
 import pro.depworks.frostmost.ui.compose.LocalStatusColors
+import pro.depworks.frostmost.ui.compose.frostActionColors
 import pro.depworks.frostmost.ui.compose.frostPageColors
 import pro.depworks.frostmost.ui.compose.frostRaisedColors
-import pro.depworks.frostmost.ui.compose.frostPrimaryActionColors
-import pro.depworks.frostmost.ui.compose.frostSecondaryActionColors
-import pro.depworks.frostmost.ui.compose.topBarOnAccentColors
+import pro.depworks.frostmost.ui.compose.muted
 
 /**
  * Home screen of the fork: which subscription, whether the VPN is on, and how to turn it on.
  * Durable state comes from [MainViewModel]; menus are local.
  *
- * The top bar stays at the top; in an upright window the configuration rows, the card and its actions
- * sit at the bottom edge, within reach of a thumb. The provider's message, the speed and the servers
- * fill the space between them as far as each fits whole. A window on its side centres the blocks
- * instead ([homeLayout]). A page taller than the window scrolls and opens at its end, on the card.
+ * One page for every window: the top bar, the provider's message right below it when it fits whole, then
+ * the configuration rows, the card and its actions in one column. Only the place of that column differs
+ * ([homeBlocksAtBottom]): the bottom edge of a phone held upright, the middle of any other window. In a wide
+ * window too low for the column, everything but the card moves to its side ([homeBesideCard]). A page still too
+ * low turns the rows into two small buttons ([homeRowsCompact]). The page never
+ * scrolls: one that is taller than the window even then is drawn smaller as a whole ([homeShrink]).
  */
 @Composable
 internal fun HomeScreen(
@@ -162,13 +161,10 @@ internal fun HomeScreen(
     // Every rememberSaveable of the screen lives above the early returns below: the downloading and
     // first-run branches skip the rest of the composable, and a slot created on only one side of
     // that branch would be a different slot each time the state flipped.
-    val isTelevision = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
-        Configuration.UI_MODE_TYPE_TELEVISION
     val windowSize = LocalWindowInfo.current.containerSize
     val windowClass = with(LocalDensity.current) { frostWindowClass(windowSize.width.toDp()) }
-    val layout = with(LocalDensity.current) { homeLayout(windowSize.width.toDp(), windowSize.height.toDp()) }
-    val wide = with(LocalDensity.current) { minOf(windowSize.width.toDp(), HOME_COLUMN_WIDTH) - FrostSpacing.screenH * 2 } >=
-        HOME_PAIRED_ROWS_WIDTH * LocalDensity.current.fontScale && layout != HomeLayout.Side
+    val wide = windowSize.width > windowSize.height
+    val atBottom = with(LocalDensity.current) { homeBlocksAtBottom(windowSize.width.toDp(), windowSize.height.toDp()) }
     // Written by the measured page: the card offers the message only while the page has no room for it.
     var messageFits by remember(shownId, card?.announce) { mutableStateOf(true) }
 
@@ -191,7 +187,7 @@ internal fun HomeScreen(
     val dialogs = rememberHomeDialogs(onAction)
     dialogs.Show(qrBitmap = uiState.shareQRCodeBitmap)
 
-    // The configuration column is replaced on resize. Keep its window and draft above both layouts.
+    // Hosted here, not in the rows: the window and its search text outlive the page that opened them.
     val displayedGroup = shownId ?: uiState.selectedGroupId
     var serversWindowGroup by rememberSaveable { mutableStateOf<String?>(null) }
     serversWindowGroup?.let { groupId ->
@@ -235,18 +231,17 @@ internal fun HomeScreen(
                 if (serverCount != null && shouldShowFirstRun(cards, serverCount)) {
                     HomeFirstRun(
                         failed = uiState.importState as? HomeImportState.Failed,
-                        isTelevision = isTelevision,
                         onAction = onAction,
                         onOtherWays = { sheet = HomeSheet.AddWithoutInput },
                     )
                     return@Content
                 }
 
-                val displayedRows by remember(displayedGroup) {
-                    mainViewModel.serverGroupState(displayedGroup)
-                }.collectAsStateWithLifecycle()
                 HomePageLayout(
                     page = page,
+                    atBottom = atBottom,
+                    wide = wide,
+                    contentKey = listOf(shownId, issue),
                     header = {
                         HomeTopBar(
                             connection = connection,
@@ -262,30 +257,43 @@ internal fun HomeScreen(
                         }
                     },
                     onMessageFits = { messageFits = it },
-                    extras = if (card == null) {
-                        emptyList()
-                    } else {
-                        homeExtras(displayedGroup, displayedRows.rows, uiState, mainViewModel, onAccent, wide, onAction)
+                    undo = {
+                        val undoName = uiState.undoTargetId?.let { id -> cards.firstOrNull { it.id == id }?.name }
+                        if (undoName != null) {
+                            HomeUndoBar(
+                                targetName = undoName,
+                                onUndo = { onAction(MainAction.UndoSwitch) },
+                            )
+                        }
+                    },
+                    rows = { compact ->
+                        HomeConfigurationList(
+                            compact = compact,
+                            // The card on screen, so the list always matches it; with no card at all the
+                            // stored selection is the only group there is to show.
+                            groupId = displayedGroup,
+                            onOpenBypassApps = { onNavigate(MainDestination.PerAppProxy) },
+                            // Routing needs a card: with no subscription there is no preset to change.
+                            routingAvailable = card != null,
+                            preset = uiState.routingPreset,
+                            presetLoaded = uiState.routingPresetLoaded,
+                            onAction = onAction,
+                            mainViewModel = mainViewModel,
+                            uiState = uiState,
+                            dialogs = dialogs,
+                            onAddOwnRules = { sheet = HomeSheet.Add },
+                            // The same flag every other block reads, passed rather than derived again:
+                            // with the scheme's opaque surface the rows read as holes in the accent.
+                            onAccent = onAccent,
+                        )
                     },
                     card = {
                         if (card == null) {
                             HomeEmpty(onAdd = { sheet = HomeSheet.Add })
-                        } else if (isTelevision) {
-                            HomeTelevisionSubscription(
+                        } else {
+                            HomeSubscription(
                                 cards = cards,
                                 card = card,
-                                connection = connection,
-                                onAccent = onAccent,
-                                onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, card.id)) },
-                                onToggle = { onAction(MainAction.ToggleService) },
-                                onOpenServers = { serversWindowGroup = displayedGroup },
-                                messageHidden = !messageFits,
-                                onConfigure = { onEditSubscription(card.id) },
-                            )
-                        } else {
-                            HomeSubscriptionPager(
-                                cards = cards,
-                                shownId = card.id,
                                 connection = connection,
                                 onAccent = onAccent,
                                 onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, card.id)) },
@@ -314,37 +322,6 @@ internal fun HomeScreen(
                                     onStartVpn = { onAction(MainAction.ToggleService) },
                                 )
                             }
-                        }
-                    },
-                    configuration = {
-                        HomeConfigurationList(
-                            // The card on screen, so the list always matches it; with no card at all the
-                            // stored selection is the only group there is to show.
-                            groupId = displayedGroup,
-                            onOpenBypassApps = { onNavigate(MainDestination.PerAppProxy) },
-                            // Routing needs a card: with no subscription there is no preset to change.
-                            routingAvailable = card != null,
-                            preset = uiState.routingPreset,
-                            presetLoaded = uiState.routingPresetLoaded,
-                            onAction = onAction,
-                            mainViewModel = mainViewModel,
-                            uiState = uiState,
-                            dialogs = dialogs,
-                            onAddOwnRules = { sheet = HomeSheet.Add },
-                            // The same flag the blocks above the list read, passed rather than derived again:
-                            // the sections are drawn on the accent too, and with the scheme's opaque surface
-                            // they read as holes in the page.
-                            onAccent = onAccent,
-                        )
-                    },
-                    layout = layout,
-                    undo = {
-                        val undoName = uiState.undoTargetId?.let { id -> cards.firstOrNull { it.id == id }?.name }
-                        if (undoName != null) {
-                            HomeUndoBar(
-                                targetName = undoName,
-                                onUndo = { onAction(MainAction.UndoSwitch) },
-                            )
                         }
                     },
                 )
@@ -400,70 +377,82 @@ private fun HomeTopBar(
     val state = stringResource(homeStatusLabelRes(connection.status))
     val foreground = page.content
     val muted = readableHomeText(
-        if (onAccent) ACCENT_ON_PAGE_MUTED else foreground.copy(alpha = SECONDARY_ALPHA),
+        if (onAccent) ACCENT_ON_PAGE_MUTED else page.muted(),
         page.container,
     )
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = FrostSpacing.touchTarget)
-            .padding(start = FrostSpacing.screenH, end = FrostSpacing.screenH, top = FrostSpacing.s, bottom = FrostSpacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(FrostSpacing.m),
-    ) {
-        if (LocalFrostWindowClass.current == FrostWindowClass.Compact) {
-            BrandMark(onAccent = onAccent, onClick = onMore)
-        }
-        Column(
+    val name = stringResource(R.string.app_name)
+    val nameStyle = MaterialTheme.typography.titleLarge
+    val fit = rememberHomeTextFit()
+    val nameWidth = fit.width(name, nameStyle)
+    val addLabel = fit.width(stringResource(R.string.home_add), MaterialTheme.typography.labelMedium)
+    val branded = LocalFrostWindowClass.current == FrostWindowClass.Compact
+    BoxWithConstraints {
+        // What the name may take beside a glyph-only "Add". The label of "Add" gives way first, then the name:
+        // the card states the connection as well.
+        val room = maxWidth - FrostSpacing.screenH * 2 - FrostSpacing.touchTarget - FrostSpacing.m -
+            if (branded) BRAND_MARK_WIDTH + FrostSpacing.m else 0.dp
+        val named = nameWidth <= room
+        val addGrowth = ADD_GLYPH + FrostSpacing.xs + addLabel + FrostSpacing.m * 2 - FrostSpacing.touchTarget
+        val labelled = homeLabelsFit() && nameWidth + addGrowth <= room
+        // The longest state, a failure, may not fit under the name; it is then only spoken here.
+        val stated = fit.width(state, MaterialTheme.typography.bodySmall) <= room - if (labelled) addGrowth else 0.dp
+        Row(
             Modifier
-                .weight(1f)
-                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                .fillMaxWidth()
+                .heightIn(min = FrostSpacing.touchTarget)
+                .padding(start = FrostSpacing.screenH, end = FrostSpacing.screenH, top = FrostSpacing.s, bottom = FrostSpacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.m),
         ) {
-            Text(
-                stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleLarge,
-                color = foreground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                state,
-                style = MaterialTheme.typography.bodySmall,
-                color = muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (branded) {
+                BrandMark(onAccent = onAccent, onClick = onMore)
+            }
+            if (named) {
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .semantics(mergeDescendants = true) {
+                            liveRegion = LiveRegionMode.Polite
+                            if (!stated) stateDescription = state
+                        },
+                ) {
+                    Text(
+                        name,
+                        style = nameStyle,
+                        color = foreground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (stated) {
+                        Text(
+                            state,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            AddButton(onAccent = onAccent, labelled = labelled, onClick = onAdd)
         }
-        AddButton(onAccent = onAccent, onClick = onAdd)
     }
 }
 
-/**
- * Secondary line on a surface: one alpha for every muted label of the screen. It is a property of
- * the foreground the surface pushed down, so it can never be applied to a colour of another block.
- */
-internal const val SECONDARY_ALPHA = 0.72f
+/** The glyph beside the "Add" label. */
+private val ADD_GLYPH = 18.dp
 
 /**
  * "Add" opens the Add sheet: the one action of the top bar.
  *
- * On the accent page it takes the translucent white plate with the page's white foreground.
- *
- * The neutral page keeps that filled pair, and it is the *scheme's*, never a role of its own
- * theme: the plate is opaque on purpose. It was `frostSecondaryActionColors`, a translucent tonal
- * surface that read as a black slab at the top-left of the accent page — see
- * [frostTopBarActionColors].
+ * A filled action on the neutral page, the page's own translucent plate on the accent ([homePlateColors]).
  */
 @Composable
-private fun AddButton(onAccent: Boolean, onClick: () -> Unit) {
-    // Enlarged text leaves no room for both the label and the product name beside it.
-    val labelled = LocalDensity.current.fontScale < LARGE_FONT_SCALE
+private fun AddButton(onAccent: Boolean, labelled: Boolean, onClick: () -> Unit) {
     FrostSurface(
-        colors = if (onAccent) {
-            topBarOnAccentColors()
-        } else {
-            frostPrimaryActionColors(enabled = true)
-        },
+        colors = homePlateColors(onAccent, frostActionColors(enabled = true)),
         modifier = Modifier.defaultMinSize(minHeight = FrostSpacing.touchTarget),
         shape = FrostRadius.tile,
         onClick = onClick,
@@ -479,7 +468,7 @@ private fun AddButton(onAccent: Boolean, onClick: () -> Unit) {
             Icon(
                 painterResource(R.drawable.ic_add_24dp),
                 contentDescription = if (labelled) null else stringResource(R.string.home_add),
-                modifier = Modifier.size(if (labelled) 18.dp else 24.dp),
+                modifier = Modifier.size(if (labelled) ADD_GLYPH else 24.dp),
             )
             if (labelled) {
                 Text(
@@ -514,176 +503,187 @@ private fun HomeEmpty(onAdd: () -> Unit) {
     }
 }
 
-/** How the blocks of the home screen are arranged; see [homeLayout]. */
-internal enum class HomeLayout { Stacked, Side, Centred }
-
-/** A wide window below this height cannot show the centred page whole. */
-private val HOME_LOW_WINDOW = 640.dp
-
 /** The widest one column of blocks grows; a wider card would only stretch its rails. */
 private val HOME_COLUMN_WIDTH = 760.dp
 
 /**
- * An upright window, phone or tablet, is [HomeLayout.Stacked]: one column at the bottom edge. A window
- * on its side centres its blocks: a tablet as one column ([HomeLayout.Centred]), a low window, a phone
- * or a television, with the card on the left and every button and row on its right ([HomeLayout.Side]).
+ * A phone held upright keeps the blocks at the bottom edge, within reach of a thumb. Every other window,
+ * a tablet either way up, a television or a phone on its side, has them in the middle.
  */
-internal fun homeLayout(width: Dp, height: Dp): HomeLayout = when {
-    frostWindowClass(width) == FrostWindowClass.Compact || width <= height -> HomeLayout.Stacked
-    height < HOME_LOW_WINDOW -> HomeLayout.Side
-    else -> HomeLayout.Centred
-}
+internal fun homeBlocksAtBottom(width: Dp, height: Dp): Boolean =
+    frostWindowClass(width) == FrostWindowClass.Compact && height >= width
+
+/** Whether a message of [messageHeight] and the [gap] below it fit whole in the [freeHeight] left by the other blocks. */
+internal fun providerMessageFits(messageHeight: Int, gap: Int, freeHeight: Int): Boolean =
+    messageHeight + gap <= freeHeight
+
+/** The narrowest card and the narrowest blocks that can stand beside each other without breaking a name. */
+private val HOME_BESIDE_WIDTH = 200.dp
+
+/** Whether a page of [width] has room for the card and the other blocks beside each other. */
+internal fun homeHasTwoHalves(width: Dp): Boolean =
+    (width - FrostSpacing.screenH * 2 - FrostSpacing.cardGap) / 2 >= HOME_BESIDE_WIDTH
 
 /**
- * The top bar at the top, the optional blocks as far as they fit ([message] first, reported through
- * [onMessageFits]), then the configuration rows, the card and its actions.
- * The blocks sit at the bottom edge of an upright window and in the middle of one on its side.
+ * Whether the top bar, the rows and the actions stand beside the card instead of around it: only in a [wide]
+ * window, and only when the one column ([columnHeight]) would have to scroll in a page of [pageHeight].
+ */
+internal fun homeBesideCard(wide: Boolean, columnHeight: Int, pageHeight: Int): Boolean =
+    wide && columnHeight > pageHeight
+
+/**
+ * Whether the rows give way to two small buttons: the page, [neededHeight] tall with its full rows and already
+ * arranged by [homeBesideCard], would have to scroll in a page of [pageHeight].
+ */
+internal fun homeRowsCompact(neededHeight: Int, pageHeight: Int): Boolean = neededHeight > pageHeight
+
+/** Every step shrinks by at least this much, so the steps reach the end. */
+private const val HOME_SHRINK_STEP = 0.99f
+
+/**
+ * The next scale to try for a page of [neededHeight], now drawn at [current], in a page of [pageHeight]; unchanged
+ * when it fits. A step goes half of the way: a smaller page wraps fewer lines, so the whole way would shrink too much.
+ */
+internal fun homeShrink(current: Float, neededHeight: Int, pageHeight: Int): Float =
+    if (neededHeight <= pageHeight || pageHeight <= 0) current else current * HOME_SHRINK_STEP * sqrt(pageHeight.toFloat() / neededHeight)
+
+/**
+ * The one page of the home screen: [header] over the whole width, [message] right below it, then [rows],
+ * [card] and [actions] in one column, at the bottom edge or in the middle of the rest ([atBottom]). When
+ * [homeBesideCard] says so, the card takes the left half and everything else, in the same order, the right.
+ *
+ * The message is shown whole or not at all, because a cut one would hide the part that matters, and never
+ * pushes a mandatory block out of the window. [onMessageFits] tells the card when to offer it behind
+ * its "i" instead; a plate that is not placed is neither drawn nor reachable by TalkBack.
+ *
+ * [rows] is told to be compact when [homeRowsCompact] says so. There is no scroll: a page still
+ * taller than the window lowers its density until it fits, starting over when the window or [contentKey], what
+ * the blocks are about, changes. One layout measures everything, because the places depend on every height at once, and moving a block to the side keeps its
+ * state. [undo] floats below the top bar.
  */
 @Composable
 private fun HomePageLayout(
     page: FrostSurfaceColors,
-    layout: HomeLayout,
+    atBottom: Boolean,
+    wide: Boolean,
+    contentKey: Any?,
     header: @Composable () -> Unit,
     message: @Composable () -> Unit,
     onMessageFits: (Boolean) -> Unit,
-    extras: List<@Composable () -> Unit>,
+    undo: @Composable () -> Unit,
+    rows: @Composable (compact: Boolean) -> Unit,
     card: @Composable () -> Unit,
     actions: @Composable () -> Unit,
-    configuration: @Composable () -> Unit,
-    undo: @Composable () -> Unit,
 ) {
-    val insets = if (layout != HomeLayout.Stacked) {
-        Modifier.windowInsetsPadding(WindowInsets.safeDrawing).imePadding()
-    } else {
-        // The bottom stays open: the page scrolls behind the navigation bar and pads its own end.
+    BoxWithConstraints(
         Modifier
+            .fillMaxSize()
+            .background(page.container)
+            // The page pads its own end, so a card beside the blocks can be centred between the system bars.
             .windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-            )
-            .imePadding()
-    }
-    BoxWithConstraints(Modifier.fillMaxSize().background(page.container).then(insets)) {
-        val tightness = homeTightness(maxHeight, LocalDensity.current.fontScale)
+            ),
+    ) {
+        val halves = wide && homeHasTwoHalves(maxWidth)
+        val fontScale = LocalDensity.current.fontScale
+        val tightness = homeTightness(maxHeight, fontScale)
         var headerHeight by remember { mutableIntStateOf(0) }
-        val bar = @Composable { Box(Modifier.onSizeChanged { headerHeight = it.height }) { header() } }
-        val undoPlace = Modifier.align(Alignment.TopCenter).offset { IntOffset(0, headerHeight) }
-        CompositionLocalProvider(LocalHomeTightness provides tightness) {
+        // A block can be measured once per pass, so the height of the column is kept from the last pass that
+        // had one. It is not measured again beside the card: the page cannot flip back and forth.
+        var columnHeight by remember(constraints.maxWidth, fontScale) { mutableIntStateOf(0) }
+        // The height of the full rows, kept for the same reason: compact rows are judged by what they replaced.
+        var fullRowsHeight by remember(constraints.maxWidth, fontScale) { mutableIntStateOf(0) }
+        var compactRows by remember(constraints.maxWidth, fontScale) { mutableStateOf(false) }
+        val pageHeight = constraints.maxHeight
+        val density = LocalDensity.current
+        var shrink by remember(constraints, density, contentKey) { mutableFloatStateOf(1f) }
+        CompositionLocalProvider(
+            LocalHomeTightness provides tightness,
+            LocalDensity provides Density(density.density * shrink, density.fontScale),
+        ) {
+            val blockGap = homeBlockGap()
             val end = homeGap(FrostSpacing.l, FrostSpacing.s)
-            when (layout) {
-                HomeLayout.Stacked, HomeLayout.Centred -> {
-                    val upright = layout == HomeLayout.Stacked
-                    HomePage(
-                        header = bar,
-                        extras = listOf(message) + extras,
-                        onMessageFits = onMessageFits,
-                        place = if (upright) HomePlace.Bottom else HomePlace.BelowHeader,
-                        fromEnd = true,
-                    ) {
-                        HomeBlocks(
-                            (if (upright) Modifier.navigationBarsPadding() else Modifier).padding(bottom = end),
-                        ) {
-                            configuration()
-                            card()
-                            actions()
-                        }
+            val block = @Composable { content: @Composable () -> Unit ->
+                Column(verticalArrangement = Arrangement.spacedBy(blockGap)) { content() }
+            }
+            Layout(
+                contents = listOf(
+                    { Box(Modifier.onSizeChanged { headerHeight = it.height }) { header() } },
+                    message,
+                    { block { rows(compactRows) } },
+                    { block(card) },
+                    { block(actions) },
+                    { Spacer(Modifier.navigationBarsPadding().padding(bottom = end)) },
+                ),
+                modifier = Modifier.fillMaxSize(),
+            ) { slots, constraints ->
+                val (headers, messages, rowBlocks, cardBlocks, actionBlocks) = slots
+                val viewport = constraints.maxHeight
+                val width = constraints.maxWidth
+                val gap = blockGap.roundToPx()
+                val margin = FrostSpacing.screenH.roundToPx()
+                val beside = homeBesideCard(halves, columnHeight, viewport)
+                val blockWidth = if (beside) (width - margin * 2 - gap) / 2
+                    else minOf(width, HOME_COLUMN_WIDTH.roundToPx()) - margin * 2
+                val column = Constraints.fixedWidth(blockWidth.coerceAtLeast(0))
+                // The top bar brings the page margins itself.
+                val bar = headers.first().measure(
+                    Constraints.fixedWidth(if (beside) column.maxWidth + margin * 2 else width),
+                )
+                val bottom = slots.last().first().measure(Constraints()).height
+                val hero = cardBlocks.first().measure(column)
+                val rest = listOf(rowBlocks.first().measure(column), actionBlocks.first().measure(column))
+                val group = (if (beside) rest else listOf(rest[0], hero, rest[1])).filter { it.height > 0 }
+                val groupHeight = group.sumOf { it.height } + gap * (group.size - 1).coerceAtLeast(0)
+                // No message, no plate.
+                val plate = messages.firstOrNull()?.measure(column)
+                val needed = bar.height + groupHeight + bottom
+                // The card stands between the system bars and needs no gap of its own.
+                val heroSpace = if (beside) hero.height + bottom - end.roundToPx() else 0
+                if (!compactRows) fullRowsHeight = rest[0].height
+                val neededInFull = needed - rest[0].height + fullRowsHeight
+                // The next pass has the new arrangement; this one would only flash a cut page. A shrunk page has
+                // used up the other arrangements, and its smaller heights must not bring them back.
+                if (shrink == 1f) {
+                    if (!beside) {
+                        columnHeight = neededInFull
+                        if (homeBesideCard(halves, neededInFull, viewport)) return@Layout layout(width, viewport) {}
                     }
-                    Box(undoPlace.widthIn(max = HOME_COLUMN_WIDTH)) { undo() }
+                    val compact = homeRowsCompact(neededInFull, viewport)
+                    if (compact != compactRows) {
+                        compactRows = compact
+                        return@Layout layout(width, viewport) {}
+                    }
                 }
-                // The top bar goes to the right as well: under it the card would not fit a phone's height.
-                HomeLayout.Side -> Row(Modifier.fillMaxSize()) {
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .verticalScroll(rememberScrollState(), reverseScrolling = true)
-                            .padding(start = FrostSpacing.screenH, top = FrostSpacing.s, bottom = end),
-                        verticalArrangement = Arrangement.Center,
-                    ) { HomeBlocks { card() } }
-                    Box(Modifier.weight(1f).fillMaxHeight()) {
-                        HomePage(
-                            header = bar,
-                            extras = listOf(message) + extras,
-                            onMessageFits = onMessageFits,
-                            // Level with the card, which has no top bar above it.
-                            place = HomePlace.WholeWindow,
-                            fromEnd = false,
-                        ) {
-                            HomeBlocks(Modifier.padding(bottom = end)) {
-                                configuration()
-                                actions()
-                            }
-                        }
-                        Box(undoPlace) { undo() }
+                val fitting = homeShrink(shrink, maxOf(needed, heroSpace), viewport)
+                if (fitting != shrink) {
+                    shrink = fitting
+                    return@Layout layout(width, viewport) {}
+                }
+                val free = (viewport - needed).coerceAtLeast(0)
+                val fits = plate == null || providerMessageFits(plate.height, gap, free)
+                onMessageFits(fits)
+                val shown = plate?.takeIf { fits }
+                val taken = shown?.let { it.height + gap } ?: 0
+                layout(width, viewport) {
+                    val left = if (beside) margin + column.maxWidth + gap else (width - column.maxWidth) / 2
+                    if (beside) hero.place(margin, (viewport - heroSpace) / 2)
+                    bar.place(if (beside) left - margin else 0, 0)
+                    shown?.place(left, bar.height)
+                    var y = bar.height + if (atBottom) free else taken + (free - taken) / 2
+                    group.forEach {
+                        it.place(left, y)
+                        y += it.height + gap
                     }
                 }
             }
         }
-    }
-}
-
-/** The blocks of one column, one gap apart in every layout. */
-@Composable
-private fun HomeBlocks(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(homeBlockGap())) { content() }
-}
-
-/** Where the blocks stand: at the bottom edge, or in the middle of the page or of the whole window. */
-private enum class HomePlace { Bottom, BelowHeader, WholeWindow }
-
-/**
- * [header] over the whole width, then the [extras] that fit whole and [blocks] as one group. The
- * extras never move or shrink a mandatory block out of the window: they take only what the header
- * and [blocks] leave. The first one is the provider's message: [onMessageFits] tells the card when
- * to offer it behind its "i" instead. An extra that is not placed is neither drawn nor reachable by
- * TalkBack or focus.
- *
- * A page taller than the window scrolls; with [fromEnd] it opens at its end, where the card is. One
- * layout measures everything, because the places depend on every height at once.
- */
-@Composable
-private fun HomePage(
-    header: @Composable () -> Unit,
-    extras: List<@Composable () -> Unit>,
-    onMessageFits: (Boolean) -> Unit,
-    place: HomePlace,
-    fromEnd: Boolean,
-    blocks: @Composable () -> Unit,
-) {
-    val blockGap = homeBlockGap()
-    Layout(
-        contents = listOf(header, blocks) + extras,
-        // Counted from the end, position 0 is the end: it holds while the content is still loading.
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState(), reverseScrolling = fromEnd),
-    ) { slots, constraints ->
-        // The scroll passes the viewport as the minimum height.
-        val viewport = constraints.minHeight
-        val width = constraints.maxWidth
-        val column = Constraints.fixedWidth(
-            (minOf(width, HOME_COLUMN_WIDTH.roundToPx()) - FrostSpacing.screenH.roundToPx() * 2).coerceAtLeast(0),
-        )
-        val bar = slots[0].first().measure(constraints.copy(minHeight = 0))
-        val group = slots[1].first().measure(column)
-        val plates = slots.drop(2).map { it.firstOrNull()?.measure(column) }
-        val gap = blockGap.roundToPx()
-        val free = (viewport - bar.height - group.height).coerceAtLeast(0)
-        val shown = shownExtras(plates.map { it?.height }, gap, free)
-        onMessageFits(plates.first() == null || shown.first())
-        val placed = plates.filterIndexed { index, _ -> shown[index] }.filterNotNull()
-        val above = placed.sumOf { it.height + gap }
-        layout(width, maxOf(viewport, bar.height + group.height)) {
-            val left = (width - column.maxWidth) / 2
-            var top = when (place) {
-                HomePlace.Bottom -> bar.height + free - above
-                HomePlace.BelowHeader -> bar.height + (free - above) / 2
-                HomePlace.WholeWindow -> ((viewport - group.height - above) / 2).coerceAtLeast(bar.height)
-            }
-            bar.place(0, 0)
-            placed.forEach {
-                it.place(left, top)
-                top += it.height + gap
-            }
-            group.place(left, top)
+        val undoPlace = if (homeBesideCard(halves, columnHeight, pageHeight)) {
+            Modifier.align(Alignment.TopEnd).fillMaxWidth(0.5f)
+        } else {
+            Modifier.align(Alignment.TopCenter).widthIn(max = HOME_COLUMN_WIDTH)
         }
+        Box(undoPlace.offset { IntOffset(0, headerHeight) }) { undo() }
     }
 }
 
@@ -691,7 +691,7 @@ private fun HomePage(
 @Composable
 private fun ProviderMessage(message: String, onAccent: Boolean) {
     FrostSurface(
-        colors = sectionPlateColors(onAccent),
+        colors = homePlateColors(onAccent),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -731,81 +731,90 @@ private fun HomeActionRow(
     if (actions.isEmpty()) return
     val hot = visibleHighlight(card, issue)
     val warning = LocalStatusColors.current.warning
-    // Enlarged labels no longer fit side by side, so the glyphs stand alone and carry the names.
-    val labelled = LocalDensity.current.fontScale < LARGE_FONT_SCALE
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
-    ) {
-        actions.forEach { action ->
-            val (labelRes, iconRes, onClick) = when (action) {
-                HomeAction.UPDATE -> Triple(
-                    if (updating) R.string.home_action_updating else R.string.home_action_update,
-                    R.drawable.ic_refresh_24dp,
-                    onUpdate,
-                )
-                HomeAction.CABINET -> Triple(
-                    R.string.home_action_cabinet,
-                    R.drawable.ic_account_24dp,
-                    {
-                        card.info?.webPageUrl?.let(onOpenLink)
-                        Unit
-                    },
-                )
-                HomeAction.SUPPORT -> Triple(
-                    R.string.home_action_support,
-                    if (pro.depworks.frostmost.handler.SubscriptionInfoParser.isTelegramLink(card.info?.supportUrl)) {
-                        R.drawable.ic_telegram_24dp
-                    } else {
-                        R.drawable.ic_feedback_24dp
-                    },
-                    {
-                        card.info?.supportUrl?.let(onOpenLink)
-                        Unit
+    // Three labels do not fit one line beside their glyphs on a 360 dp phone.
+    val stacked = actions.size > 2
+    val fit = rememberHomeTextFit()
+    // The longest label the row can show, "Updating" included: the row must not change while it updates.
+    val longest = (actions.map { actionLabelRes(it, updating = false) } + actionLabelRes(HomeAction.UPDATE, updating = true))
+        .maxOf { fit.width(stringResource(it), MaterialTheme.typography.labelMedium) }
+    BoxWithConstraints {
+        val cell = (maxWidth - FrostSpacing.s * (actions.size - 1)) / actions.size
+        val beside = if (stacked) FrostSpacing.xs * 2 else ACTION_GLYPH + FrostSpacing.xs + FrostSpacing.m * 2
+        // All of them or none: one glyph among labelled buttons reads as a different kind of button.
+        val labelled = homeLabelsFit() && longest + beside <= cell
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
+        ) {
+            actions.forEach { action ->
+                val (iconRes, onClick) = when (action) {
+                    HomeAction.UPDATE -> R.drawable.ic_refresh_24dp to onUpdate
+                    HomeAction.CABINET -> Pair(
+                        R.drawable.ic_account_24dp,
+                        {
+                            card.info?.webPageUrl?.let(onOpenLink)
+                            Unit
+                        },
+                    )
+                    HomeAction.SUPPORT -> Pair(
+                        if (pro.depworks.frostmost.handler.SubscriptionInfoParser.isTelegramLink(card.info?.supportUrl)) {
+                            R.drawable.ic_telegram_24dp
+                        } else {
+                            R.drawable.ic_feedback_24dp
+                        },
+                        {
+                            card.info?.supportUrl?.let(onOpenLink)
+                            Unit
+                        },
+                    )
+                }
+                val label = stringResource(actionLabelRes(action, updating))
+                RowActionButton(
+                    label = label,
+                    iconRes = iconRes,
+                    onClick = onClick,
+                    modifier = Modifier.weight(1f),
+                    stacked = stacked,
+                    labelled = labelled,
+                    colors = when {
+                        // The action that resolves the issue wears the colour of the strip that explains
+                        // it. It is the same button as its neighbours: it used to be a 32 dp chip, so the
+                        // one action that mattered was the smallest target of the row.
+                        action == hot -> FrostSurfaceColors(warning.chip, warning.onChip)
+                        else -> homePlateColors(onAccent, frostRaisedColors())
                     },
                 )
             }
-            val label = stringResource(labelRes)
-            RowActionButton(
-                label = label,
-                iconRes = iconRes,
-                onClick = onClick,
-                modifier = Modifier.weight(1f),
-                // Three labels do not fit one line beside their glyphs on a 360 dp phone.
-                stacked = actions.size > 2,
-                labelled = labelled,
-                colors = when {
-                    // The action that resolves the issue wears the colour of the strip that explains
-                    // it. It is the same button as its neighbours: it used to be a 32 dp chip, so the
-                    // one action that mattered was the smallest target of the row.
-                    action == hot -> FrostSurfaceColors(warning.chip, warning.onChip)
-                    // The translucent white plate every other block below the card uses, with
-                    // the page's own white foreground. It was a solid white plate with
-                    // `colorScheme.primary` as its glyph, and in the dark theme that primary is
-                    // a pale blue: 1.70:1 on white, i.e. the label was nearly invisible while
-                    // the plate itself glared out of the accent field.
-                    onAccent -> FrostSurfaceColors(
-                        Color.White.copy(alpha = HOME_ON_ACCENT_OVERLAY),
-                        ACCENT_ON_PAGE,
-                    )
-                    else -> frostSecondaryActionColors(enabled = true)
-                },
-            )
         }
     }
 }
 
+@StringRes
+private fun actionLabelRes(action: HomeAction, updating: Boolean): Int = when (action) {
+    HomeAction.UPDATE -> if (updating) R.string.home_action_updating else R.string.home_action_update
+    HomeAction.CABINET -> R.string.home_action_cabinet
+    HomeAction.SUPPORT -> R.string.home_action_support
+}
+
+/** The glyph beside or above the label of an action. */
+internal val ACTION_GLYPH = 18.dp
+
 /** The text size from which side-by-side labels of this screen are ellipsized on a 360 dp wide phone. */
-internal const val LARGE_FONT_SCALE = 1.3f
+private const val LARGE_FONT_SCALE = 1.3f
+
+/** Enlarged labels do not fit beside their neighbours: the glyphs then stand alone and carry the names. */
+@Composable
+internal fun homeLabelsFit(): Boolean = LocalDensity.current.fontScale < LARGE_FONT_SCALE
 
 /**
  * One secondary action of the row; [stacked] puts the glyph above the label, and without [labelled]
  * the glyph is alone and speaks the label. It is the same tile as [FrostSecondaryButton], drawn with an
  * explicit pair so the action row can sit on the accent without leaving a scheme colour on a
- * background it was not measured against. The row is the only caller.
+ * background it was not measured against. The compact rows of the page are the same tile. A shortened
+ * [label] speaks its full [name].
  */
 @Composable
-private fun RowActionButton(
+internal fun RowActionButton(
     label: String,
     @DrawableRes iconRes: Int,
     onClick: () -> Unit,
@@ -813,18 +822,23 @@ private fun RowActionButton(
     labelled: Boolean,
     modifier: Modifier = Modifier,
     colors: FrostSurfaceColors,
+    name: String = label,
+    onClickLabel: String = name,
+    enabled: Boolean = true,
 ) {
     FrostSurface(
         colors = colors,
+        enabled = enabled,
         modifier = modifier.defaultMinSize(minHeight = FrostSpacing.touchTarget),
         shape = FrostRadius.tile,
         onClick = onClick,
-        onClickLabel = label,
+        onClickLabel = onClickLabel,
     ) {
         val glyphAndLabel = @Composable {
-            Icon(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(ACTION_GLYPH))
             Text(
                 label,
+                modifier = if (name == label) Modifier else Modifier.semantics { contentDescription = name },
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -834,7 +848,7 @@ private fun RowActionButton(
             Box(
                 Modifier.fillMaxWidth().defaultMinSize(minHeight = FrostSpacing.touchTarget),
                 contentAlignment = Alignment.Center,
-            ) { Icon(painterResource(iconRes), contentDescription = label, modifier = Modifier.size(24.dp)) }
+            ) { Icon(painterResource(iconRes), contentDescription = name, modifier = Modifier.size(24.dp)) }
         } else if (stacked) {
             Column(
                 Modifier
@@ -853,28 +867,6 @@ private fun RowActionButton(
                 horizontalArrangement = Arrangement.spacedBy(FrostSpacing.xs, Alignment.CenterHorizontally),
             ) { glyphAndLabel() }
         }
-    }
-}
-
-/**
- * A text-only action on a strip. The colour is the strip's own foreground, not a scheme tone: the
- * strip is what knows which background the text was measured against.
- */
-@Composable
-private fun StripTextButton(
-    label: String,
-    color: Color,
-    onClick: () -> Unit,
-) {
-    Box(
-        Modifier
-            .defaultMinSize(minHeight = FrostSpacing.touchTarget)
-            .clip(FrostRadius.tile)
-            .clickable(onClick = onClick, role = Role.Button, onClickLabel = label)
-            .padding(horizontal = FrostSpacing.m),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1)
     }
 }
 
@@ -914,8 +906,7 @@ private fun HomeIssueStrip(
     val warning = LocalStatusColors.current.warning
     val colors = when {
         issue !is HomeIssue.UpdateFailed -> FrostSurfaceColors(warning.chip, warning.onChip)
-        onAccent -> FrostSurfaceColors(Color.White.copy(alpha = HOME_ON_ACCENT_OVERLAY), ACCENT_ON_PAGE)
-        else -> frostRaisedColors()
+        else -> homePlateColors(onAccent, frostRaisedColors())
     }
     FrostSurface(colors = colors, shape = FrostRadius.tile) {
         Row(
@@ -935,7 +926,7 @@ private fun HomeIssueStrip(
             action?.let { (label, onClick) ->
                 // The strip's own pair decides the button's colour, so it never falls back to a
                 // scheme tone picked for a surface this strip is not.
-                StripTextButton(
+                FrostTextButton(
                     label = label,
                     color = LocalContentColor.current,
                     onClick = onClick,
@@ -980,7 +971,7 @@ private fun HomeUndoBar(
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyMedium,
             )
-            StripTextButton(
+            FrostTextButton(
                 label = stringResource(R.string.home_undo),
                 color = MaterialTheme.colorScheme.inverseOnSurface,
                 onClick = onUndo,

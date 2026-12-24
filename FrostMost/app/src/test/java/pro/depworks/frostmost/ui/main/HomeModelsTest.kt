@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import pro.depworks.frostmost.ui.compose.FROST_MUTED_ALPHA
 import kotlin.math.pow
 
 class HomeModelsTest {
@@ -468,7 +469,7 @@ class HomeModelsTest {
         // 0.72 is measured against neutral surfaces; on the accents it falls to 3.92:1 (teal, dark),
         // which is why the accent pair needs its own larger value. Pinned so a "unify the two"
         // cleanup cannot pass silently.
-        assertTrue(ACCENT_ON_PAGE_MUTED.alpha > pro.depworks.frostmost.ui.compose.FROST_MUTED_ALPHA)
+        assertTrue(ACCENT_ON_PAGE_MUTED.alpha > FROST_MUTED_ALPHA)
     }
 
     @Test fun everyTextOnTheAccentedPageStaysReadable() {
@@ -532,14 +533,14 @@ class HomeModelsTest {
     }
 
     @Test fun neutralSecondaryAlphaIsNotReusedOnTheAccentPage() {
-        // SECONDARY_ALPHA (0.72) is measured against the neutral page: on the dark teal accent it
+        // FROST_MUTED_ALPHA (0.72) is measured against the neutral page: on the dark teal accent it
         // reaches only 3.92:1. The accented top bar therefore takes ACCENT_ON_PAGE_MUTED, and this
         // test fails if someone "simplifies" the two back into one alpha.
         val worstWithNeutralAlpha = (HOME_ACCENTS + HOME_ACCENTS_DARK)
-            .minOf { accent -> contrast(accent, whiteOn(SECONDARY_ALPHA, accent)) }
+            .minOf { accent -> contrast(accent, whiteOn(FROST_MUTED_ALPHA, accent)) }
         assertTrue(
             worstWithNeutralAlpha < 4.5,
-            "SECONDARY_ALPHA unexpectedly holds on every accent ($worstWithNeutralAlpha)",
+            "FROST_MUTED_ALPHA unexpectedly holds on every accent ($worstWithNeutralAlpha)",
         )
         (HOME_ACCENTS + HOME_ACCENTS_DARK).forEach { accent ->
             val ratio = contrast(accent, whiteOn(ACCENT_ON_PAGE_MUTED.alpha, accent))

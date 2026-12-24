@@ -68,10 +68,8 @@ fmost://… (UrlSchemeActivity) ▶  Подтверждение   │    ├─ 
 ┌──────────────────────────────────────────┐
 │ [◆]  FrostMost                [+ Добавить]│  HomeTopBar; ◆ — знак бренда → окно «Меню»
 │      Отключено                            │  под названием — статус VPN
-│ Сообщение провайдера                     │  ─┐ каждый блок — только если
-│ ↓ 11,8 MB/s   ↑ 793 KB/s        12:05    │   │ помещается целиком; скорость —
-│ Сменить сервер          [Проверить пинг] │   │ только при включённом VPN
-│ [NL-3 · 55 мс]  [PL-2 · 61 мс]           │  ─┘
+│ Сообщение провайдера                     │  всегда под шапкой, если помещается целиком
+│                                          │  свободное место
 │ Правила                     Россия     › │  ─┐ выбор в FrostChoiceModal
 │ Приложения с обходом        Выключено  › │  ─┘ → PerAppProxyActivity
 ├──────────────────────────────────────────┤ ─┐
@@ -102,11 +100,13 @@ fmost://… (UrlSchemeActivity) ▶  Подтверждение   │    ├─ 
 
 | Вариант | Когда | Раскладка |
 |---|---|---|
-| `Stacked` | вертикальное окно (телефон, планшет) или ширина до 600 dp | верхняя панель вверху, остальное прижато к низу колонкой до 760 dp; содержимое выше окна прокручивается целиком и открывается на карте |
-| `Side` | горизонтальное окно ниже 640 dp: альбомный телефон, Android TV | по центру высоты: слева карта с точками, справа под верхней панелью дополнительные блоки, правила, приложения с обходом и действия |
-| `Centred` | горизонтальное окно от 640 dp высотой: планшет | верхняя панель по всей ширине, остальное одной колонкой до 760 dp в середине; правила и приложения рядом, если хватает ширины, скорость с графиком и серверы — тоже |
+| Вертикальный телефон | ширина до 600 dp и не больше высоты | верхняя панель и сообщение вверху, остальное колонкой у нижнего края |
+| Любое другое окно | планшет, Android TV | верхняя панель и сообщение вверху, остальное колонкой до 760 dp в середине; правила и приложения рядом, если хватает ширины |
+| Горизонтальное окно, где колонка не помещается | альбомный телефон, крупный шрифт на ТВ | слева карта с точками, справа верхняя панель, сообщение, правила, приложения и действия |
+| Содержимое всё равно выше окна | очень низкое окно, крупный шрифт | «Правила» и «Обход» становятся двумя маленькими кнопками, затем уменьшается вся страница; прокрутки нет |
 | Поиск серверов | окно «Серверы» | Поле вверху окна, совпадения над клавиатурой; на главном экране списка серверов нет |
 | `LARGE_FONT_SCALE` и крупнее | крупный шрифт | у действий карты и «Добавить» остаются только значки |
+| Надпись не помещается целиком (`HomeTextFit`) | узкое или низкое окно | второстепенное исчезает или переходит на другую строку, слова не обрезаются |
 
 От 600 dp рядом с разделом отображается FrostRail с раскрытием поверх страницы.
 Внутри MainActivity стек разделов и редакторов сохраняет FrostNavigator. Выбор правила использует ruleId.
@@ -311,7 +311,7 @@ TLS         … TLS (none/tls/reality)  … SNI  … Отпечаток  … ALP
 | Уведомления подписки | заканчивается трафик, истекает срок |
 | Ссылки `fmost://` (`UrlSchemeActivity`) | `install-config`, `install-sub`, `add`, `crypt`, `routing`, `split`; также «Поделиться» текстом в приложение |
 | Tasker (`TaskerActivity`, `TaskerReceiver`) | внешнее управление; удаляется по Legacy-плану |
-| Android TV | баннер в лаунчере, главный экран в раскладке `Side` (§2.3) |
+| Android TV | баннер в лаунчере, главный экран с колонкой в середине (§2.3) |
 
 ---
 
@@ -340,21 +340,21 @@ TLS         … TLS (none/tls/reality)  … SNI  … Отпечаток  … ALP
 | Сборка экрана и выбор состояния | [HomeScreen.kt:98](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeScreen.kt#L98) | хост разделов, классы ширины |
 | Раскладка зон | HomeFixedZoneLayout, FrostWindowClass, FrostRailHost | — |
 | Верхняя панель, знак, «Добавить» | HomeTopBar, BrandMark в FrostRail.kt, AddButton | — |
-| Пейджер и карта подписки | [HomeSubscriptionPager :169](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSubscriptionPager.kt#L169), [HomeHeroCard :272](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSubscriptionPager.kt#L272) | строка сообщения провайдера |
-| Полосы трафика и срока | [SubscriptionFigures :439](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSubscriptionPager.kt#L439) | — |
+| Пейджер и карта подписки | [HomeSubscriptionPager :226](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSubscriptionPager.kt#L226), [HomeHeroCard :324](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSubscriptionPager.kt#L324) | строка сообщения провайдера |
+| Полосы трафика и срока | [SubscriptionFigures :551](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSubscriptionPager.kt#L551) | — |
 | Кнопка включения, «Настроить» | [FrostPowerControl, HeroPowerControl.kt:81](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HeroPowerControl.kt#L81), [ConfigureChip :151](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HeroPowerControl.kt#L151) | компактный вид для мини-кнопки |
-| Статус и сервер | [StatusPanel :555](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSubscriptionPager.kt#L555), [ServerAndPing :636](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSubscriptionPager.kt#L636) | — |
+| Статус и сервер | [StatusPanel :669](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSubscriptionPager.kt#L669), [ServerAndPing :771](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSubscriptionPager.kt#L771) | — |
 | Ряд действий | [HomeActionRow, HomeScreen.kt:693](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeScreen.kt#L693) | — |
-| «Приложения с обходом» | SectionLinkRow в HomeConfiguration.kt | — |
+| «Приложения с обходом» | SectionRow в HomeConfiguration.kt | — |
 | Полоса проблемы | [HomeIssueStrip :855](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeScreen.kt#L855) | «Другой сервер» прокручивает к списку |
-| Сообщение провайдера | ProviderMessage в HomeSubscriptionPager.kt | — |
+| Сообщение провайдера | ProviderMessage в HomeScreen.kt | — |
 | Полоса отмены | [HomeUndoBar :964](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeScreen.kt#L964) | — |
 | Список конфигурации | [HomeConfigurationList, HomeConfiguration.kt:77](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeConfiguration.kt#L77) | без раскрытий |
-| Секция «Правила» | RulesRow в HomeConfiguration.kt | — |
+| Секция «Правила» | RulesRow и SectionRow в HomeConfiguration.kt | — |
 | Окно «Серверы» | StatusPanel (вход) и ServersWindow | — |
 | Заголовок секции | heading в HomeConfigurationList | — |
 | Строки серверов | ServerRow в HomeServerRows.kt | — |
-| ТВ-вариант карты | [HomeTelevisionSubscription.kt:31](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeTelevisionSubscription.kt#L31) | меню подписок → окно |
+| ТВ-вариант карты | [HomeTelevisionSubscription.kt:18](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeTelevisionSubscription.kt#L18) | меню подписок → окно |
 | Первый запуск, загрузка, подтверждение ссылки | [HomeFirstRun.kt:55](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeFirstRun.kt#L55), [HomeDownloading :160](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeFirstRun.kt#L160), [HomeLinkConfirm :177](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeFirstRun.kt#L177) | «Другие способы» → окно «Добавить» |
 | Нижние окна | [HomeSheetHost, HomeSheets.kt:75](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSheets.kt#L75), [AddSheetContent :203](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSheets.kt#L203), [MoreSheetContent :276](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSheets.kt#L276), [WaysSheetContent :306](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSheets.kt#L306) | `FrostModal`; `Ways` удаляется |
 | Пункты меню и импорта | [MainDestination.kt](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/MainDestination.kt), [HOME_MORE_ITEMS, HomeModels.kt:42](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeModels.kt#L42), [ImportMenuAction, MainImportMenu.kt:13](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/MainImportMenu.kt#L13), [MainMoreMenuAction :29](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/MainImportMenu.kt#L29), [ServerMenuAction :42](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/MainImportMenu.kt#L42) | группы окон |

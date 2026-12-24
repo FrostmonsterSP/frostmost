@@ -1,5 +1,6 @@
 package pro.depworks.frostmost.ui.main
 
+import android.content.res.Configuration
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -12,6 +13,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -46,6 +48,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -158,6 +161,49 @@ private fun SwipeDots(count: Int, selected: Int, onAccent: Boolean) {
     }
 }
 
+/** Draws the card of one subscription: whether it is the shown one, and its focus target if it has one. */
+internal typealias HeroCardSlot = @Composable (card: HomeCard, active: Boolean, focus: FocusRequester?) -> Unit
+
+/**
+ * The connection block of the home screen: the card and the way to change subscription. The card is the
+ * same everywhere; only that way differs, because a remote cannot swipe the pager.
+ */
+@Composable
+internal fun HomeSubscription(
+    cards: List<HomeCard>,
+    card: HomeCard,
+    connection: HomeConnection,
+    onAccent: Boolean,
+    onSwitch: (String) -> Unit,
+    onToggle: () -> Unit,
+    onOpenServers: () -> Unit,
+    messageHidden: Boolean,
+    onConfigure: (String) -> Unit,
+) {
+    val hero: HeroCardSlot = { shown, active, focus ->
+        HomeHeroCard(
+            card = shown,
+            // Only the shown card reports the connection: a neighbour is a preview of another
+            // subscription, and its own state is not what this screen is showing.
+            connection = if (active) connection else connection.disconnected(serverName = null),
+            accent = Color(accentColor(shown.accent, LocalDarkTheme.current)),
+            active = active,
+            onToggle = { if (active) onToggle() },
+            onOpenServers = onOpenServers,
+            messageHidden = messageHidden,
+            onConfigure = { onConfigure(shown.id) },
+            focus = focus,
+        )
+    }
+    val isTelevision = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
+        Configuration.UI_MODE_TYPE_TELEVISION
+    if (isTelevision) {
+        HomeTelevisionSubscription(cards, card, onSwitch, hero)
+    } else {
+        HomeSubscriptionPager(cards, card.id, onAccent, onSwitch, hero)
+    }
+}
+
 /**
  * The subscription cards, swiped sideways, with the dot row under the current one.
  *
@@ -178,16 +224,12 @@ private fun SwipeDots(count: Int, selected: Int, onAccent: Boolean) {
  * swipe dots under the current card remain the only affordance that more subscriptions exist.
  */
 @Composable
-internal fun HomeSubscriptionPager(
+private fun HomeSubscriptionPager(
     cards: List<HomeCard>,
     shownId: String,
-    connection: HomeConnection,
     onAccent: Boolean,
     onSwitch: (String) -> Unit,
-    onToggle: () -> Unit,
-    onOpenServers: () -> Unit,
-    messageHidden: Boolean,
-    onConfigure: (String) -> Unit,
+    hero: HeroCardSlot,
 ) {
     val initial = cards.indexOfFirst { it.id == shownId }.coerceAtLeast(0)
     val pagerState = rememberPagerState(initialPage = initial) { cards.size }
@@ -245,20 +287,7 @@ internal fun HomeSubscriptionPager(
         LaunchedEffect(active) {
             if (active && input.inputMode == InputMode.Keyboard) cardFocus.requestFocus()
         }
-        HomeHeroCard(
-            televisionFocus = cardFocus.takeIf { active },
-            card = card,
-            // Only the shown card reports the connection: a neighbour is a preview of another
-            // subscription, and its own state is not what this screen is showing.
-            connection = if (active) connection else connection.disconnected(serverName = null),
-            accent = Color(accentColor(card.accent, LocalDarkTheme.current)),
-            active = active,
-            onAccent = onAccent,
-            onToggle = { if (active) onToggle() },
-            onOpenServers = onOpenServers,
-            messageHidden = messageHidden,
-            onConfigure = { onConfigure(card.id) },
-        )
+        hero(card, active, cardFocus.takeIf { active })
     }
     if (!single) {
         SwipeDots(count = cards.size, selected = pagerState.currentPage, onAccent = onAccent)
@@ -293,18 +322,17 @@ internal fun HomeSubscriptionPager(
  *   switched would make the card it landed on look like it had already started something.
  */
 @Composable
-internal fun HomeHeroCard(
+private fun HomeHeroCard(
     card: HomeCard,
     connection: HomeConnection,
     accent: Color,
     active: Boolean,
-    onAccent: Boolean,
     onToggle: () -> Unit,
     onOpenServers: () -> Unit,
     /** The page has no room for the provider's message, so the card offers it behind an "i". */
     messageHidden: Boolean,
     onConfigure: () -> Unit,
-    televisionFocus: FocusRequester? = null,
+    focus: FocusRequester?,
 ) {
     // The accent palette is fixed so white always reads on it; the check keeps that true if a
     // future palette entry is added carelessly.
@@ -356,7 +384,7 @@ internal fun HomeHeroCard(
     val plate = Modifier
         .fillMaxWidth()
         .graphicsLayer { scaleX = scale; scaleY = scale }
-    val focusTarget = if (televisionFocus != null) plate.focusRequester(televisionFocus) else plate
+    val focusTarget = if (focus != null) plate.focusRequester(focus) else plate
     FrostSurface(
         colors = FrostSurfaceColors(surface, onCard),
         // The card draws no ripple, so this ring is the only focus mark for a keyboard or a D-pad. It is
@@ -392,54 +420,67 @@ internal fun HomeHeroCard(
                 .padding(homeGap(FrostSpacing.cardPadding, FrostSpacing.l)),
             verticalArrangement = Arrangement.spacedBy(homeGap(FrostSpacing.m, FrostSpacing.s)),
         ) {
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        card.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = onCard,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (card.isManual) {
+            BoxWithConstraints {
+                // The name is what tells the cards apart, so it is never cut while something else can give
+                // way: first the label of "Configure", then the size of the name.
+                val fit = rememberHomeTextFit()
+                val large = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                val free = maxWidth - if (card.announce.isNullOrBlank()) 0.dp else FrostSpacing.touchTarget
+                val labelled = fit.whole(card.name, large, free - configureChipWidth(fit), NAME_LINES)
+                val nameStyle = if (labelled || fit.whole(card.name, large, free - FrostSpacing.touchTarget, NAME_LINES)) {
+                    large
+                } else {
+                    MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                }
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
                         Text(
-                            stringResource(R.string.home_manual_group),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = muted,
+                            card.name,
+                            style = nameStyle,
+                            color = onCard,
+                            maxLines = NAME_LINES,
+                            overflow = TextOverflow.Ellipsis,
                         )
+                        if (card.isManual) {
+                            Text(
+                                stringResource(R.string.home_manual_group),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = muted,
+                            )
+                        }
                     }
+                    // Laid out whenever there is a message, shown or not: the name must not re-wrap, and the
+                    // card must not change height, when the page finds or loses room for the message.
+                    card.announce?.takeIf { it.isNotBlank() }?.let { message ->
+                        MessageButton(card.id, message, visible = active && messageHidden, color = onCard)
+                    }
+                    // Outside the `if (active)`: the chip is laid out on every card so the name gets the
+                    // same width and the header the same height on all of them — mounting it only on the
+                    // shown card made its name wrap one line earlier, and the whole plate changed size
+                    // as the pager moved. On a preview it is drawn but invisible (`alpha(0f)`) and
+                    // disabled, so it is neither a click nor a focus stop.
+                    // Inside the plate, because it belongs to this card and looked like a loose
+                    // fragment while it sat beside it. A child with its own click handler consumes
+                    // the press before the parent toggleable sees it, so "configure" still cannot
+                    // turn the VPN on; clearAndSetSemantics keeps it a separate TalkBack node with
+                    // its own name instead of being merged into the card's single reading.
+                    ConfigureChip(
+                        name = card.name,
+                        onConfigure = onConfigure,
+                        color = onCard,
+                        modifier = Modifier
+                            .outOfLineHeight()
+                            .padding(top = if (labelled) FrostSpacing.xs else 0.dp)
+                            .alpha(if (active) 1f else 0f),
+                        enabled = active,
+                        labelled = labelled,
+                        // The chip's 48dp box is as tall as the whole two-line title, and its content
+                        // sits in the middle of it — which put "Настроить" across the title's *second*
+                        // line. Aligning it to the first line is what keeps the two apart, and it does
+                        // so without shrinking the touch target.
+                        alignToFirstLine = true,
+                    )
                 }
-                // Laid out whenever there is a message, shown or not: the name must not re-wrap, and the
-                // card must not change height, when the page finds or loses room for the message.
-                card.announce?.takeIf { it.isNotBlank() }?.let { message ->
-                    MessageButton(card.id, message, visible = active && messageHidden, color = onCard)
-                }
-                // Outside the `if (active)`: the chip is laid out on every card so the name gets the
-                // same width and the header the same height on all of them — mounting it only on the
-                // shown card made its name wrap one line earlier, and the whole plate changed size
-                // as the pager moved. On a preview it is drawn but invisible (`alpha(0f)`) and
-                // disabled, so it is neither a click nor a focus stop.
-                // Inside the plate, because it belongs to this card and looked like a loose
-                // fragment while it sat beside it. A child with its own click handler consumes
-                // the press before the parent toggleable sees it, so "configure" still cannot
-                // turn the VPN on; clearAndSetSemantics keeps it a separate TalkBack node with
-                // its own name instead of being merged into the card's single reading.
-                ConfigureChip(
-                    name = card.name,
-                    onConfigure = onConfigure,
-                    color = onCard,
-                    modifier = Modifier
-                        .outOfLineHeight()
-                        .padding(top = FrostSpacing.xs)
-                        .alpha(if (active) 1f else 0f),
-                    enabled = active,
-                    // The chip's 48dp box is as tall as the whole two-line title, and its content
-                    // sits in the middle of it — which put "Настроить" across the title's *second*
-                    // line. Aligning it to the first line is what keeps the two apart, and it does
-                    // so without shrinking the touch target.
-                    alignToFirstLine = true,
-                )
             }
 
             // --- the number: traffic used of total ---
@@ -467,6 +508,9 @@ internal fun HomeHeroCard(
         }
     }
 }
+
+/** The lines a subscription name may take in the card. */
+private const val NAME_LINES = 2
 
 /**
  * Keeps the full touch target but lends no height to the row: the target is taller than the name
@@ -672,73 +716,86 @@ private fun StatusPanel(
         colors = FrostSurfaceColors(panelColor, onAccent),
         shape = FrostRadius.inner,
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(
-                    start = FrostSpacing.m,
-                    end = FrostSpacing.m,
-                    top = homeGap(FrostSpacing.m, FrostSpacing.s) + openInset,
-                    bottom = homeGap(FrostSpacing.m, FrostSpacing.s) + openInset,
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.m),
-        ) {
-            FrostPowerControl(
-                isRunning = isRunning,
-                enabled = enabled,
-                busy = status == HomeStatus.CONNECTING || status == HomeStatus.SWITCHING,
-                pressed = pressed,
-                active = active,
-            )
-            val servers = if (active) {
+        BoxWithConstraints {
+            // Every state is measured, not the current one: the circle must not change size with the state.
+            val statusStyle = MaterialTheme.typography.labelLarge
+            val fit = rememberHomeTextFit()
+            val longestWord = HomeStatus.entries.flatMap { stringResource(homeStatusLabelRes(it)).split(' ') }
+                .maxOf { fit.width(it, statusStyle) }
+            val narrow = maxWidth - FrostSpacing.m * 3 - POWER_DIAMETER - FrostSpacing.s * 2 < longestWord
+            Row(
                 Modifier
-                    .clip(FrostRadius.chip)
-                    .clickable(
-                        onClickLabel = stringResource(R.string.home_servers_show),
-                        role = Role.Button,
-                        onClick = onOpenServers,
-                    )
-            } else {
-                Modifier
-            }
-            Column(
-                Modifier
-                    .weight(1f, fill = false)
-                    .then(servers)
-                    .heightIn(min = FrostSpacing.touchTarget),
-                verticalArrangement = Arrangement.spacedBy(FrostSpacing.xs, Alignment.CenterVertically),
+                    .fillMaxWidth()
+                    .padding(
+                        start = FrostSpacing.m,
+                        end = FrostSpacing.m,
+                        top = homeGap(FrostSpacing.m, FrostSpacing.s) + openInset,
+                        bottom = homeGap(FrostSpacing.m, FrostSpacing.s) + openInset,
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (narrow) FrostSpacing.s else FrostSpacing.m),
             ) {
-                Text(
-                    stringResource(homeStatusLabelRes(status)),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = readableHomeText(chipContent, chipBackground),
-                    modifier = Modifier
+                FrostPowerControl(
+                    isRunning = isRunning,
+                    enabled = enabled,
+                    busy = status == HomeStatus.CONNECTING || status == HomeStatus.SWITCHING,
+                    pressed = pressed,
+                    active = active,
+                    compact = narrow,
+                )
+                val servers = if (active) {
+                    Modifier
                         .clip(FrostRadius.chip)
-                        .background(chipContainer)
-                        .padding(horizontal = FrostSpacing.s, vertical = FrostSpacing.xxs),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                ServerAndPing(
-                    // With no server chosen the line is still the way to the list.
-                    serverName = serverName?.takeIf { it.isNotBlank() }
-                        ?: if (active) stringResource(R.string.home_server_choose) else null,
-                    delayMillis = delayMillis,
-                    muted = muted,
-                    opens = active,
-                )
+                        .clickable(
+                            onClickLabel = stringResource(R.string.home_servers_show),
+                            role = Role.Button,
+                            onClick = onOpenServers,
+                        )
+                } else {
+                    Modifier
+                }
+                Column(
+                    Modifier
+                        .weight(1f, fill = false)
+                        .then(servers)
+                        .heightIn(min = FrostSpacing.touchTarget),
+                    verticalArrangement = Arrangement.spacedBy(FrostSpacing.xs, Alignment.CenterVertically),
+                ) {
+                    Text(
+                        stringResource(homeStatusLabelRes(status)),
+                        style = if (narrow) MaterialTheme.typography.labelSmall else statusStyle,
+                        color = readableHomeText(chipContent, chipBackground),
+                        modifier = Modifier
+                            .clip(FrostRadius.chip)
+                            .background(chipContainer)
+                            .padding(horizontal = FrostSpacing.s, vertical = FrostSpacing.xxs),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    ServerAndPing(
+                        // With no server chosen the line is still the way to the list.
+                        serverName = serverName?.takeIf { it.isNotBlank() }
+                            ?: if (active) stringResource(R.string.home_server_choose) else null,
+                        delayMillis = delayMillis,
+                        muted = muted,
+                        opens = active,
+                    )
+                }
             }
         }
     }
 }
+
+/** The chevron after the server name. */
+private val SERVER_CHEVRON = 16.dp
 
 /**
  * The server the switch acts on, and its ping: the name as the user typed it, then the delay alone.
  *
  * No verb and no state word: the chip above already says whether the VPN is up, so "connected" beside
  * a server name would be the same fact twice, and a "ping" label would crowd a line that only has room
- * for the number. A server with no measurement yet shows its name alone rather than a placeholder.
+ * for the number. A server with no measurement yet shows its name alone rather than a placeholder. The
+ * number also gives way when the name would be cut beside it; a longer name takes a second line.
  */
 @Composable
 private fun ServerAndPing(
@@ -748,33 +805,34 @@ private fun ServerAndPing(
     opens: Boolean,
 ) {
     if (serverName == null) return
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(FrostSpacing.xs),
-    ) {
-        Text(
-            serverName,
-            style = MaterialTheme.typography.bodySmall,
-            color = muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        if (delayMillis != null && delayMillis > 0L) {
+    val style = MaterialTheme.typography.bodySmall
+    val fit = rememberHomeTextFit()
+    val ping = delayMillis?.takeIf { it > 0L }?.let { stringResource(R.string.server_test_delay_value, it) }
+    BoxWithConstraints {
+        val nameRoom = maxWidth - if (opens) SERVER_CHEVRON + FrostSpacing.xs else 0.dp
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.xs),
+        ) {
             Text(
-                stringResource(R.string.server_test_delay_value, delayMillis),
-                style = MaterialTheme.typography.bodySmall,
+                serverName,
+                style = style,
                 color = muted,
-                maxLines = 1,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
-        }
-        if (opens) {
-            Icon(
-                painterResource(R.drawable.ic_chevron_right_24dp),
-                contentDescription = null,
-                tint = muted,
-                modifier = Modifier.size(16.dp),
-            )
+            if (ping != null && fit.width(serverName, style) + FrostSpacing.xs + fit.width(ping, style) <= nameRoom) {
+                Text(ping, style = style, color = muted, maxLines = 1)
+            }
+            if (opens) {
+                Icon(
+                    painterResource(R.drawable.ic_chevron_right_24dp),
+                    contentDescription = null,
+                    tint = muted,
+                    modifier = Modifier.size(SERVER_CHEVRON),
+                )
+            }
         }
     }
 }

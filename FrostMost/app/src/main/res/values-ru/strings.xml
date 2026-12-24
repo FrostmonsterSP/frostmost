@@ -588,6 +588,7 @@
     <string name="home_add">Добавить</string>
     <string name="home_menu">Меню</string>
     <string name="home_bypass_apps">Приложения с обходом</string>
+    <string name="home_bypass_short">Обход</string>
     <string name="home_bypass_on">Включено</string>
     <string name="home_bypass_off">Выключено</string>
     <string name="home_bypass_settings">Открыть настройки обхода приложений</string>
@@ -652,9 +653,7 @@
     <string name="home_server_actions_named">Действия для «%1$s»</string>
     <string name="home_servers_empty">В этой подписке нет серверов</string>
     <string name="home_server_ping_unknown">—</string>
-    <string name="home_check">Проверить пинг</string>
-    <string name="home_change_server">Сменить сервер</string>
-    <string name="home_speed_description">Загрузка %1$s, отдача %2$s, время подключения %3$s</string>
+    <string name="home_check">Проверить</string>
     <string name="home_restart_off">VPN выключен, перезапускать нечего</string>
     <string name="home_check_stop">Остановить</string>
     <string name="home_switching_to">Переключаюсь на «%1$s»</string>
