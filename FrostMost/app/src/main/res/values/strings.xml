@@ -191,8 +191,6 @@
     <string name="subscription_updater_job_tips">The task will run in the background, and progress information will be displayed in the notification.</string>
     <string name="title_pref_auto_test_after_update_subscription">Auto test after updating subscription</string>
     <string name="summary_pref_auto_test_after_update_subscription">Automated testing takes a long time. If enabled, the task will run in the background; otherwise, it will run on the current page.</string>
-    <string name="title_pref_auto_remove_invalid_after_test">Auto delete invalid config after testing</string>
-    <string name="summary_pref_auto_remove_invalid_after_test">Test results may not be accurate; deleted config cannot be recovered.</string>
     <string name="title_pref_auto_sort_after_test">Auto sort after testing</string>
     <string name="summary_pref_auto_sort_after_test">Test results may not be accurate;</string>
     <string name="title_pref_subscription_traffic_notification">Traffic running out</string>
@@ -625,6 +623,7 @@
     <string name="home_action_support">Support</string>
     <string name="home_issue_update_failed_on">Not updated, showing servers from %1$s</string>
     <string name="home_issue_update_failed">Not updated, showing the previous servers</string>
+    <string name="home_issue_start">VPN didn’t start. Try again or pick another server</string>
     <string name="home_issue_server">Server not responding, try another one</string>
     <string name="home_issue_server_action">Another server</string>
     <string name="home_issue_expired">The subscription has expired, the VPN may not work. Renew it in your account</string>
@@ -656,6 +655,7 @@
     <string name="home_servers_empty">No servers in this subscription</string>
     <string name="home_server_ping_unknown">—</string>
     <string name="home_check">Check</string>
+    <string name="home_restart_off">VPN is off, there is nothing to restart</string>
     <string name="home_check_stop">Stop</string>
     <string name="home_switching_to">Switching to “%1$s”</string>
     <string name="home_undo">Undo</string>

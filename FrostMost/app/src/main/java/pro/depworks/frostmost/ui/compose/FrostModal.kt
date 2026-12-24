@@ -136,7 +136,8 @@ fun FrostModalScope.FrostModalGroup(
 
 /**
  * One command of a modal: a whole tile, one semantic node named by its label. A [danger] item takes
- * the error colour; the caller still confirms what it destroys.
+ * the error colour; the caller still confirms what it destroys. [note] is a second line read together
+ * with the label, for instance why the item is not [enabled].
  */
 @Composable
 fun FrostModalScope.FrostModalItem(
@@ -146,6 +147,7 @@ fun FrostModalScope.FrostModalItem(
     iconRes: Int? = null,
     danger: Boolean = false,
     enabled: Boolean = true,
+    note: String? = null,
 ) {
     val inner = frostInnerColors()
     val colors = if (danger) inner.copy(content = MaterialTheme.colorScheme.error) else inner
@@ -171,14 +173,18 @@ fun FrostModalScope.FrostModalItem(
             if (iconRes != null) {
                 Icon(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(22.dp))
             }
-            Text(
-                label,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                color = if (enabled) colors.content else colors.muted(),
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (enabled) colors.content else colors.muted(),
+                )
+                if (note != null) {
+                    Text(note, style = MaterialTheme.typography.bodySmall, color = colors.muted())
+                }
+            }
         }
     }
 }

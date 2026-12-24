@@ -32,6 +32,9 @@ internal enum class HomeAction { UPDATE, CABINET, SUPPORT }
 sealed interface HomeIssue {
     /** Update of group [groupId] failed; shown only on that group's card. [lastUpdated] is -1 when unknown. */
     data class UpdateFailed(val groupId: String, val lastUpdated: Long) : HomeIssue
+    /** The VPN did not start; nothing is known about the server. */
+    data object StartFailed : HomeIssue
+    /** The connection is up, but the check through the server failed. */
     data object ServerUnreachable : HomeIssue
     data object Expired : HomeIssue
     data object TrafficExhausted : HomeIssue
@@ -84,7 +87,7 @@ internal fun resolveHomeIssue(card: HomeCard, transient: HomeIssue?): HomeIssue?
     }
 }
 
-/** Cabinet, else support, else nothing for account issues; unreachable server and VPN permission have their own strip action. */
+/** Cabinet, else support, else nothing for account issues; connection issues have their own strip action. */
 internal fun highlightedAction(card: HomeCard, issue: HomeIssue?): HomeAction? = when (issue) {
     is HomeIssue.UpdateFailed -> HomeAction.UPDATE
     HomeIssue.Expired, HomeIssue.TrafficExhausted -> when {
@@ -92,7 +95,7 @@ internal fun highlightedAction(card: HomeCard, issue: HomeIssue?): HomeAction? =
         card.info?.supportUrl != null -> HomeAction.SUPPORT
         else -> null
     }
-    HomeIssue.ServerUnreachable, HomeIssue.VpnPermissionDenied, null -> null
+    HomeIssue.StartFailed, HomeIssue.ServerUnreachable, HomeIssue.VpnPermissionDenied, null -> null
 }
 
 /** Highlight only an action the row actually shows: [highlightedAction] names UPDATE even for a manual card. */
@@ -103,8 +106,8 @@ internal fun visibleHighlight(card: HomeCard, issue: HomeIssue?): HomeAction? =
 internal enum class HomeStatus { DISCONNECTED, CONNECTING, SWITCHING, CONNECTED, FAILED }
 
 /**
- * An open undo window wins, then a start or restart in flight, then an unreachable server (a failed
- * start, or a failed delay test while the VPN stays on), then the running state.
+ * An open undo window wins, then a start or restart in flight, then the running state, then a failed
+ * start. An unreachable server does not change the status: the VPN stays on, and the strip tells the rest.
  */
 internal fun homeStatus(
     isRunning: Boolean,
@@ -114,8 +117,8 @@ internal fun homeStatus(
 ): HomeStatus = when {
     undoPending -> HomeStatus.SWITCHING
     isConnecting -> HomeStatus.CONNECTING
-    issue == HomeIssue.ServerUnreachable -> HomeStatus.FAILED
     isRunning -> HomeStatus.CONNECTED
+    issue == HomeIssue.StartFailed -> HomeStatus.FAILED
     else -> HomeStatus.DISCONNECTED
 }
 
@@ -369,8 +372,7 @@ internal fun canStartFromOff(isRunning: Boolean, connecting: Boolean, powerEnabl
 
 /**
  * Whether the card's single toggle node reports itself as on: a VPN that is running, or one being
- * started or switched. `HomeStatus.CONNECTED` alone would drop the on-state during a switch, and
- * `HomeStatus.FAILED` can sit on top of a VPN that is still up (an unreachable server).
+ * started or switched. `HomeStatus.CONNECTED` alone would drop the on-state during a switch.
  */
 internal fun heroSwitchOn(isRunning: Boolean, switching: Boolean): Boolean = isRunning || switching
 
@@ -395,7 +397,7 @@ internal data class HomeConnection(
     val powerEnabled: Boolean,
     /**
      * A start is in flight. [status] already reads CONNECTING for it, but the status also reflects
-     * an undo window and an unreachable server, so the refusal of a repeat start reads this field
+     * an undo window, so the refusal of a repeat start reads this field
      * instead of inferring it.
      */
     val isConnecting: Boolean,

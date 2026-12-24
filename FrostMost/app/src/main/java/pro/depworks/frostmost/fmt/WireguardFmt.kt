@@ -39,6 +39,17 @@ object WireguardFmt : FmtBase() {
         return config
     }
 
+    /** True for a `.conf` text: it opens with `[Interface]`, comments aside, and has a `[Peer]`. */
+    fun isConfFile(text: String): Boolean {
+        val lines = confLines(text)
+        return lines.firstOrNull().equals("[Interface]", ignoreCase = true) &&
+            lines.any { it.equals("[Peer]", ignoreCase = true) }
+    }
+
+    /** Meaningful lines of a `.conf`; a file saved on Windows may start with a byte order mark. */
+    private fun confLines(text: String): List<String> =
+        text.removePrefix("\uFEFF").lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+
     /**
      * Parses a Wireguard configuration file string into a ProfileItem object.
      *
@@ -53,13 +64,7 @@ object WireguardFmt : FmtBase() {
 
         var currentSection: String? = null
 
-        str.lines().forEach { line ->
-            val trimmedLine = line.trim()
-
-            if (trimmedLine.isEmpty() || trimmedLine.startsWith("#")) {
-                return@forEach
-            }
-
+        confLines(str).forEach { trimmedLine ->
             when {
                 trimmedLine.startsWith("[Interface]", ignoreCase = true) -> currentSection = "Interface"
                 trimmedLine.startsWith("[Peer]", ignoreCase = true) -> currentSection = "Peer"
@@ -87,14 +92,9 @@ object WireguardFmt : FmtBase() {
         config.publicKey = peerParams["publickey"].orEmpty()
         config.preSharedKey = peerParams["presharedkey"]?.nullIfBlank()
         val endpoint = peerParams["endpoint"].orEmpty()
-        val endpointParts = endpoint.split(":", limit = 2)
-        if (endpointParts.size == 2) {
-            config.server = endpointParts[0]
-            config.serverPort = endpointParts[1]
-        } else {
-            config.server = endpoint
-            config.serverPort = ""
-        }
+        // The port follows the last colon: an IPv6 host is "[2001:db8::1]:51820".
+        config.server = endpoint.substringBeforeLast(":").removeSurrounding("[", "]")
+        config.serverPort = endpoint.substringAfterLast(":", "")
         config.reserved = peerParams["reserved"] ?: "0,0,0"
         config.finalMask = (peerParams["finalmask"] ?: peerParams["fm"] ?: interfaceParams["finalmask"] ?: interfaceParams["fm"])?.nullIfBlank()
 

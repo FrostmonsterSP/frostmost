@@ -191,7 +191,7 @@ internal fun HomeScreen(
     serversWindowGroup?.let { groupId ->
         if (groupId == displayedGroup) {
             ServersWindow(
-                groupId, mainViewModel, uiState.selectedGuid, uiState.isTesting, dialogs, onAction,
+                groupId, mainViewModel, uiState.selectedGuid, uiState.isTesting, uiState.isRunning, dialogs, onAction,
                 onDismiss = { serversWindowGroup = null },
             )
         } else if (uiState.groups.isNotEmpty()) {
@@ -278,7 +278,7 @@ internal fun HomeScreen(
                                         issue = it,
                                         onAccent = onAccent,
                                         onOtherServer = { serversWindowGroup = displayedGroup },
-                                        onAllowVpn = { onAction(MainAction.ToggleService) },
+                                        onStartVpn = { onAction(MainAction.ToggleService) },
                                     )
                                 }
                             }
@@ -761,20 +761,22 @@ private fun HomeIssueStrip(
     issue: HomeIssue,
     onAccent: Boolean,
     onOtherServer: () -> Unit,
-    onAllowVpn: () -> Unit,
+    onStartVpn: () -> Unit,
 ) {
     val text = when (issue) {
         is HomeIssue.UpdateFailed -> updateFailedDate(issue)
             ?.let { stringResource(R.string.home_issue_update_failed_on, formatHomeDate(it)) }
             ?: stringResource(R.string.home_issue_update_failed)
+        HomeIssue.StartFailed -> stringResource(R.string.home_issue_start)
         HomeIssue.ServerUnreachable -> stringResource(R.string.home_issue_server)
         HomeIssue.Expired -> stringResource(R.string.home_issue_expired)
         HomeIssue.TrafficExhausted -> stringResource(R.string.home_issue_traffic)
         HomeIssue.VpnPermissionDenied -> stringResource(R.string.home_issue_permission)
     }
     val action: Pair<String, () -> Unit>? = when (issue) {
+        HomeIssue.StartFailed -> stringResource(R.string.home_import_retry) to onStartVpn
         HomeIssue.ServerUnreachable -> stringResource(R.string.home_issue_server_action) to onOtherServer
-        HomeIssue.VpnPermissionDenied -> stringResource(R.string.home_issue_permission_action) to onAllowVpn
+        HomeIssue.VpnPermissionDenied -> stringResource(R.string.home_issue_permission_action) to onStartVpn
         else -> null
     }
     // A failed update is calm; every other issue takes the warning chip, which brings its own

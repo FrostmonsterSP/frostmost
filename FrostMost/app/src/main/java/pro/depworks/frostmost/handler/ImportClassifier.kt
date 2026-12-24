@@ -4,6 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import pro.depworks.frostmost.AppConfig
+import pro.depworks.frostmost.fmt.WireguardFmt
 import pro.depworks.frostmost.util.Utils
 import java.net.URI
 import java.nio.ByteBuffer
@@ -65,6 +66,8 @@ object ImportClassifier {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return ImportKind.Invalid
 
+        // Before JSON: "[Interface]" starts with a bracket too.
+        if (WireguardFmt.isConfFile(trimmed)) return ImportKind.Config
         if (trimmed.startsWith("{") || trimmed.startsWith("[")) return classifyJson(trimmed)
 
         classifyLines(trimmed)?.let { return it }

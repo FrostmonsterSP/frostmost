@@ -6,7 +6,9 @@ import pro.depworks.frostmost.dto.SubscriptionUpdateResult
 import pro.depworks.frostmost.dto.entities.SubscriptionItem
 import pro.depworks.frostmost.util.JsonUtil
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class SubscriptionImportTest {
@@ -19,10 +21,20 @@ class SubscriptionImportTest {
 
     @Test
     fun titleReplacesOnlyAutomaticName() {
-        assertEquals("Наш VPN", resolveImportedRemarks("import sub", "Наш VPN"))
-        assertEquals("Моё имя", resolveImportedRemarks("Моё имя", "Наш VPN"))
+        assertEquals("Наш VPN", resolveImportedRemarks("import sub", " Наш VPN "))
         assertEquals("import sub", resolveImportedRemarks("import sub", " "))
-        assertEquals("import sub", resolveImportedRemarks("import sub", null))
+        assertEquals("home", resolveImportedRemarks("home", null))
+    }
+
+    @Test
+    fun linkNameIsAutomaticOnlyUntilTheFirstUpdate() {
+        fun item(remarks: String, lastUpdated: Long = -1) =
+            SubscriptionItem(remarks = remarks, url = "https://x.example/s#my%20home", lastUpdated = lastUpdated)
+        assertTrue(hasAutomaticName(item("my home")))
+        assertFalse(hasAutomaticName(item("my home", lastUpdated = 1)))
+        assertFalse(hasAutomaticName(item("Моё имя")))
+        assertTrue(hasAutomaticName(item("import sub", lastUpdated = 1)))
+        assertFalse(hasAutomaticName(SubscriptionItem(remarks = "Моё имя", url = "https://x.example/s")))
     }
 
     @Test

@@ -96,6 +96,7 @@ class HomeModelsTest {
         assertEquals(HomeAction.UPDATE, highlightedAction(card(), HomeIssue.UpdateFailed("g", 1L)))
         assertNull(highlightedAction(card(web = "w"), HomeIssue.ServerUnreachable))
         assertNull(highlightedAction(card(web = "w"), HomeIssue.VpnPermissionDenied))
+        assertNull(highlightedAction(card(web = "w"), HomeIssue.StartFailed))
         assertNull(highlightedAction(card(), null))
     }
 
@@ -236,9 +237,9 @@ class HomeModelsTest {
         assertEquals(HomeStatus.CONNECTING, homeStatus(true, true, false, null))
         assertEquals(HomeStatus.SWITCHING, homeStatus(true, true, true, null))
         assertEquals(HomeStatus.SWITCHING, homeStatus(true, false, true, null))
-        assertEquals(HomeStatus.FAILED, homeStatus(false, false, false, HomeIssue.ServerUnreachable))
-        // Spec «Ошибки»: an unreachable server reads «Не удалось подключиться» also while the VPN stays on.
-        assertEquals(HomeStatus.FAILED, homeStatus(true, false, false, HomeIssue.ServerUnreachable))
+        assertEquals(HomeStatus.FAILED, homeStatus(false, false, false, HomeIssue.StartFailed))
+        // A failed check says nothing about the VPN itself: it stays on and reads so.
+        assertEquals(HomeStatus.CONNECTED, homeStatus(true, false, false, HomeIssue.ServerUnreachable))
         assertEquals(HomeStatus.CONNECTING, homeStatus(true, true, false, HomeIssue.ServerUnreachable))
         assertEquals(HomeStatus.SWITCHING, homeStatus(true, false, true, HomeIssue.ServerUnreachable))
         assertEquals(HomeStatus.CONNECTED, homeStatus(true, false, false, HomeIssue.UpdateFailed("g", 1L)))

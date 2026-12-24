@@ -94,3 +94,7 @@ internal val MainMoreMenuAction.isDanger: Boolean
 
 internal val ServerMenuAction.isDanger: Boolean
     get() = this == ServerMenuAction.Delete
+
+/** Restarting needs a running service; a stopped one is started only by the power control. */
+internal fun isServersActionEnabled(action: MainMoreMenuAction, isRunning: Boolean): Boolean =
+    action != MainMoreMenuAction.RestartService || isRunning

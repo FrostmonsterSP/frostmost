@@ -265,6 +265,7 @@ internal fun ServersWindow(
     mainViewModel: MainViewModel,
     selectedGuid: String?,
     isTesting: Boolean,
+    isRunning: Boolean,
     dialogs: HomeDialogs,
     onAction: (MainAction) -> Unit,
     onDismiss: () -> Unit,
@@ -290,9 +291,12 @@ internal fun ServersWindow(
             serversModalGroups(isTesting).forEach { commands ->
                 FrostModalGroup(stringResource(commands.titleRes)) {
                     commands.items.forEach { action ->
+                        val enabled = isServersActionEnabled(action, isRunning)
                         FrostModalItem(
                             stringResource(action.labelRes),
                             danger = action.isDanger,
+                            enabled = enabled,
+                            note = if (enabled) null else stringResource(R.string.home_restart_off),
                             onClick = {
                                 onDismiss()
                                 dialogs.onMenu(action, groupId)

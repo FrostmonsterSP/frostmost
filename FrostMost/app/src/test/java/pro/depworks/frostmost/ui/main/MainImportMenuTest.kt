@@ -96,6 +96,15 @@ class MainImportMenuTest {
     }
 
     @Test
+    fun onlyRestartNeedsARunningService() {
+        assertTrue(MainMoreMenuAction.entries.all { isServersActionEnabled(it, isRunning = true) })
+        assertEquals(
+            listOf(MainMoreMenuAction.RestartService),
+            MainMoreMenuAction.entries.filterNot { isServersActionEnabled(it, isRunning = false) },
+        )
+    }
+
+    @Test
     fun serversModalCleanupIsTheOnlyDangerGroup() {
         for (testing in listOf(false, true)) {
             assertEquals(

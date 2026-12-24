@@ -143,7 +143,7 @@ class CoreVpnService : VpnService(), ServiceControl {
         if (prepare != null) {
             LogUtil.e(AppConfig.TAG, "StartCore-VPN: Permission not granted")
             // The UI cannot tell this from other start failures through this message, so it shows
-            // ServerUnreachable; without it a restart would leave the UI connecting forever.
+            // StartFailed; without it a restart would leave the UI connecting forever.
             MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_START_FAILURE, "")
             return false
         }

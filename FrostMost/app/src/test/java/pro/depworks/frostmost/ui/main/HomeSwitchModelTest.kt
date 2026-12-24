@@ -245,7 +245,7 @@ class HomeSwitchModelTest {
     fun manualPickDropsStaleConnectionIssueWhileDisconnected() = runTest {
         val m = model(Ports())
         m.onStartFailure()
-        assertEquals(HomeIssue.ServerUnreachable, m.state.value.homeIssue)
+        assertEquals(HomeIssue.StartFailed, m.state.value.homeIssue)
         m.onManualSelect()
         assertNull(m.state.value.homeIssue)
     }
@@ -257,6 +257,17 @@ class HomeSwitchModelTest {
         val m = model(Ports())
         m.beginConnecting()
         m.onStartFailure(); m.onStopSuccess()
+        assertEquals(HomeIssue.StartFailed, m.state.value.homeIssue)
+    }
+
+    @Test
+    fun runningServiceClearsAStartFailureButNotAFailedCheck() = runTest {
+        val m = model(Ports())
+        m.onStartFailure()
+        m.onRunning(true)
+        assertNull(m.state.value.homeIssue)
+        m.onDelayResult(-1)
+        m.onRunning(true)
         assertEquals(HomeIssue.ServerUnreachable, m.state.value.homeIssue)
     }
 

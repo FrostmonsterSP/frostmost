@@ -247,13 +247,12 @@ fun SubSettingScreen(
 
         var updateSubscription by rememberMmkvBool(AppConfig.PREF_UPDATE_SUBSCRIPTION, false)
         var autoTestAfterUpdateSubscription by rememberMmkvBool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false)
-        var autoRemoveInvalidAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)
         var autoSortAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)
         var trafficNotificationEnabled by rememberMmkvBool(AppConfig.PREF_SUBSCRIPTION_TRAFFIC_NOTIFICATION, false)
         var expiryNotificationEnabled by rememberMmkvBool(AppConfig.PREF_SUBSCRIPTION_EXPIRY_NOTIFICATION, false)
 
         FrostModal(title = stringResource(R.string.title_sub_update), onDismiss = { showUpdateDialog = false }) {
-            // The window scrolls by itself: six rows with explanations are taller than a phone.
+            // The window scrolls by itself: five rows with explanations are taller than a phone.
             Column {
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_sub_update),
@@ -266,14 +265,6 @@ fun SubSettingScreen(
                     summary = stringResource(R.string.summary_pref_auto_test_after_update_subscription),
                     checked = autoTestAfterUpdateSubscription,
                     onCheckedChange = { autoTestAfterUpdateSubscription = it },
-                    horizontalInset = 0.dp
-                )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_pref_auto_remove_invalid_after_test),
-                    summary = stringResource(R.string.summary_pref_auto_remove_invalid_after_test),
-                    checked = autoRemoveInvalidAfterTest,
-                    enabled = autoTestAfterUpdateSubscription,
-                    onCheckedChange = { autoRemoveInvalidAfterTest = it },
                     horizontalInset = 0.dp
                 )
                 SettingsSwitchItem(

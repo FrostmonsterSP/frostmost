@@ -154,6 +154,8 @@ internal class HomeSwitchModel(
     fun onRunning(running: Boolean) {
         isRunning = running
         if (!running && !_state.value.isConnecting) cancelSwitch()
+        // Another entry (tile, widget) may have started it since the failure.
+        if (running) _state.update { it.copy(homeIssue = it.homeIssue.takeUnless { issue -> issue == HomeIssue.StartFailed }) }
     }
 
     fun onStartSuccess() {
@@ -166,7 +168,7 @@ internal class HomeSwitchModel(
         restartStopPending = false
         isRunning = false
         cancelSwitch()
-        _state.value = Snapshot(isConnecting = false, homeIssue = HomeIssue.ServerUnreachable)
+        _state.value = Snapshot(isConnecting = false, homeIssue = HomeIssue.StartFailed)
     }
 
     fun onStopSuccess() {

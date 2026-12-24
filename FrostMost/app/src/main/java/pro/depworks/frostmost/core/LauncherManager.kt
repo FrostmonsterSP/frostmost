@@ -64,10 +64,10 @@ object LauncherManager {
         MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_RESTART, "")
     }
 
-    /** Restarts the active daemon, or delegates to the caller's permission-aware start flow. */
-    fun restartServiceOrStart(context: Context, startIfStopped: () -> Unit) {
+    /** Restarts the active daemon; [onStopped] runs instead when no daemon answered. Never starts one. */
+    fun restartServiceIfRunning(context: Context, onStopped: () -> Unit) {
         MessageHelper.sendMsg2ServiceForResult(context, AppConfig.MSG_STATE_RESTART, "") { handled ->
-            if (!handled) startIfStopped()
+            if (!handled) onStopped()
         }
     }
 

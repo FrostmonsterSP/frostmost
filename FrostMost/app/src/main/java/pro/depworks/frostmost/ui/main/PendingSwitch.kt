@@ -51,7 +51,7 @@ internal fun isServerUnreachable(delayMillis: Long): Boolean = delayMillis <= 0
 
 /** Issues that describe the current connection attempt and go stale when the connection or server changes. */
 internal fun HomeIssue?.isConnectionIssue(): Boolean =
-    this == HomeIssue.ServerUnreachable || this == HomeIssue.VpnPermissionDenied
+    this == HomeIssue.StartFailed || this == HomeIssue.ServerUnreachable || this == HomeIssue.VpnPermissionDenied
 
 /**
  * A failed update raises [HomeIssue.UpdateFailed] for [groupId]. A successful one clears only a failed

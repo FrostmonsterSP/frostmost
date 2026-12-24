@@ -374,7 +374,7 @@ object ProfileConfigManager {
                 LogUtil.e(AppConfig.TAG, "Failed to parse custom config server as single config", e)
             }
             return 0
-        } else if (server.startsWith("[Interface]") && server.contains("[Peer]")) {
+        } else if (WireguardFmt.isConfFile(server)) {
             try {
                 val config = WireguardFmt.parseWireguardConfFile(server)
                 config.subscriptionId = subid
@@ -499,10 +499,14 @@ object ProfileConfigManager {
 
             val count = parseConfigViaSub(configText, it.guid, false)
             if (count > 0) {
+                // Decided before lastUpdated changes: only the first update may rename by the link.
+                val automaticName = hasAutomaticName(it.subscription)
                 it.subscription.lastUpdated = System.currentTimeMillis()
                 // Replaced on every successful update so the box disappears if the panel stops sending the headers.
                 it.subscription.usageInfo = usageInfo
-                it.subscription.remarks = resolveImportedRemarks(it.subscription.remarks, usageInfo?.title)
+                if (automaticName) {
+                    it.subscription.remarks = resolveImportedRemarks(it.subscription.remarks, usageInfo?.title)
+                }
                 MmkvManager.encodeSubscription(it.guid, it.subscription)
                 SubscriptionUsageAlerts.report(
                     context = FrostMostApplication.application,
@@ -609,7 +613,7 @@ object ProfileConfigManager {
         if (existing != null) return decideImport(existing.guid, null)
 
         val subItem = SubscriptionItem()
-        subItem.remarks = runCatching { URI(Utils.fixIllegalUrl(url)).fragment }.getOrNull() ?: IMPORTED_SUB_REMARKS
+        subItem.remarks = subscriptionLinkName(url) ?: IMPORTED_SUB_REMARKS
         subItem.url = url
         val guid = MmkvManager.encodeSubscription("", subItem)
         var result: SubscriptionImportResult = SubscriptionImportResult.DownloadFailed
@@ -624,20 +628,6 @@ object ProfileConfigManager {
             }
         }
         return result
-    }
-
-    /**
-     * Removes invalid server configurations for a subscription.
-     *
-     * @param subId The subscription ID.
-     */
-    fun removeInvalidServer(subId: String) {
-        val serverList = MmkvManager.decodeServerList(subId)
-        val invalidServers = serverList.filter {
-            val aff = MmkvManager.decodeServerAffiliationInfo(it)
-            aff != null && aff.testDelayMillis < 0L
-        }
-        MmkvManager.removeServers(invalidServers, subId)
     }
 
     /**
@@ -693,9 +683,8 @@ object ProfileConfigManager {
                 return 0
             }
         }
-        val uri = URI(Utils.fixIllegalUrl(url))
         val subItem = SubscriptionItem()
-        subItem.remarks = uri.fragment ?: IMPORTED_SUB_REMARKS
+        subItem.remarks = subscriptionLinkName(url) ?: IMPORTED_SUB_REMARKS
         subItem.url = url
         MmkvManager.encodeSubscription("", subItem)
         return 1
@@ -726,11 +715,21 @@ object ProfileConfigManager {
 /** Automatic name of an imported subscription; replaced by the provider's title when it sends one. */
 private const val IMPORTED_SUB_REMARKS = "import sub"
 
-/** Keeps a name the user chose; only the automatic one is replaced by the provider's [title]. */
-internal fun resolveImportedRemarks(current: String, title: String?): String {
-    val clean = title?.trim().orEmpty()
-    return if (clean.isNotEmpty() && current == IMPORTED_SUB_REMARKS) clean else current
-}
+/** The `#name` of a subscription link, or null when it has none. */
+private fun subscriptionLinkName(url: String): String? =
+    runCatching { URI(Utils.fixIllegalUrl(url)).fragment }.getOrNull()?.trim()?.ifEmpty { null }
+
+/**
+ * Whether the name was given by the import, not by the user: the placeholder, or the `#name` of the
+ * link while the subscription has never been updated.
+ */
+internal fun hasAutomaticName(item: SubscriptionItem): Boolean =
+    item.remarks == IMPORTED_SUB_REMARKS ||
+        (item.lastUpdated < 0 && item.remarks == subscriptionLinkName(item.url))
+
+/** The provider's [title] for a subscription with an automatic name; [current] when it sent none. */
+internal fun resolveImportedRemarks(current: String, title: String?): String =
+    title?.trim()?.ifEmpty { null } ?: current
 
 /** Maps the existing record and the update outcome to an import result. */
 internal fun decideImport(
