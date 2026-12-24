@@ -286,12 +286,29 @@ them, and do not write a new clickable-plus-background combination by hand.
 - A status label never sits directly on a saturated accent: it travels in a chip with its own
   background (measured 1.08–1.29:1 otherwise, at every hue).
 - The brand and menu glyph share one button. It opens the compact menu or expands the wide rail.
-  Rules opens a choice modal. Servers stays visible and has no expansion chevron.
-- From `LARGE_FONT_SCALE` the three card actions take a line each and "Add" keeps only its glyph.
+  Rules opens a choice modal. There is no Servers row: the server name inside the card opens the servers
+  window, and the rest of the card, the power glyph included, toggles the VPN.
+- From `LARGE_FONT_SCALE` the card actions and "Add" keep only their glyphs; the names stay as
+  `contentDescription`.
+- `homeLayout` picks the arrangement. In a low wide window (landscape phone, television) the card stands
+  alone on the left, and the top bar goes to the right column with everything else: under a top bar the
+  card does not fit. A tablet gets one column up to 760 dp.
+- The "VPN did not start" strip is switched off in `HomeScreen` for now (the old line is commented
+  out). The status chip still reports the failure.
 - The navigation stack, the search text and the shown group must survive rotation; keys are domain ids
   (group id, server GUID), never list positions.
-- The configuration area has one vertical scroll owner. `LazyColumn` cannot be measured inside
-  `verticalScroll`, so the short-window path renders eager content instead.
+- An upright window keeps the rows, the card and its actions at the bottom edge; a window on its side always
+  centres them. The page is the one vertical scroll owner and counts from its end (`reverseScrolling`), so an
+  overflowing page opens on the card. Its blocks are eager content: `LazyColumn` cannot be measured inside
+  `verticalScroll`.
+- The message, the speed and "Change server" are optional: `shownExtras` shows each whole or not at all, in
+  that order. Their heights must not depend on live numbers, or the set of blocks flickers. Gaps shrink
+  through `homeGap`; a new block on this page must use it.
+- The core's outbound counters reset on every read. `NotificationManager`'s speed loop is their only reader;
+  the home screen asks for samples with `MSG_SPEED_WATCH` while it is visible.
+- The provider's message is shown above the other blocks whole or not at all; when it does not fit, the card
+  shows an "i". The space of that "i" is reserved on every card with a message, so the card's height
+  never depends on whether the message fits.
 
 ## Group order and the card's rails (learned the hard way)
 
