@@ -290,23 +290,23 @@ them, and do not write a new clickable-plus-background combination by hand.
   window, and the rest of the card, the power glyph included, toggles the VPN.
 - From `LARGE_FONT_SCALE` the card actions and "Add" keep only their glyphs; the names stay as
   `contentDescription`.
-- `homeLayout` picks the arrangement. In a low wide window (landscape phone, television) the card stands
-  alone on the left, and the top bar goes to the right column with everything else: under a top bar the
-  card does not fit. A tablet gets one column up to 760 dp.
+- Every window has the same page: the top bar over the full width, the provider's message under it, and one
+  column up to 760 dp with the rows, the card and its actions. `homeBlocksAtBottom` picks only the place of that
+  column. When that column is too tall for a wide window (`homeBesideCard`), the card keeps the left half
+  and everything else, the top bar included, moves to the right. The measured height decides, not the device:
+  do not add an arrangement for one kind of device.
+- No label of this page is cut. A block measures its text with `HomeTextFit` and drops or moves its least important
+  part; a new label must do the same. Only a subscription or server name too long for two lines may end in an ellipsis.
 - The "VPN did not start" strip is switched off in `HomeScreen` for now (the old line is commented
   out). The status chip still reports the failure.
 - The navigation stack, the search text and the shown group must survive rotation; keys are domain ids
   (group id, server GUID), never list positions.
-- An upright window keeps the rows, the card and its actions at the bottom edge; a window on its side always
-  centres them. The page is the one vertical scroll owner and counts from its end (`reverseScrolling`), so an
-  overflowing page opens on the card. Its blocks are eager content: `LazyColumn` cannot be measured inside
-  `verticalScroll`.
-- The message, the speed and "Change server" are optional: `shownExtras` shows each whole or not at all, in
-  that order. Their heights must not depend on live numbers, or the set of blocks flickers. Gaps shrink
-  through `homeGap`; a new block on this page must use it.
-- The core's outbound counters reset on every read. `NotificationManager`'s speed loop is their only reader;
-  the home screen asks for samples with `MSG_SPEED_WATCH` while it is visible.
-- The provider's message is shown above the other blocks whole or not at all; when it does not fit, the card
+- A phone held upright keeps the rows, the card and its actions at the bottom edge; every other window
+  centres them. The page never scrolls, in any window. What gives way, in order: the
+  blocks move beside the card (`homeBesideCard`), the two rows become small buttons (`homeRowsCompact`), the whole
+  page is drawn smaller (`homeShrink`). A new block must fit through these steps; do not add a scroll.
+- Gaps shrink in a low window through `homeGap`; a new block on this page must use it.
+- The provider's message is shown right below the top bar, whole or not at all; when it does not fit, the card
   shows an "i". The space of that "i" is reserved on every card with a message, so the card's height
   never depends on whether the message fits.
 
