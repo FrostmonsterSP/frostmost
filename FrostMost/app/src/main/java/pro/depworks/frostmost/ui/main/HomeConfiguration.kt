@@ -120,8 +120,8 @@ internal fun HomeConfigurationList(
         // The parent scrolls the page and gives this column unbounded height.
         Column(Modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(FrostSpacing.s)) {
             rules()
-            servers()
             bypassApps()
+            servers()
         }
     } else {
         LazyColumn(
@@ -130,8 +130,8 @@ internal fun HomeConfigurationList(
             verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
         ) {
             item(key = "routing") { rules() }
-            item(key = "servers") { servers() }
             item(key = "bypassApps") { bypassApps() }
+            item(key = "servers") { servers() }
         }
     }
 }
