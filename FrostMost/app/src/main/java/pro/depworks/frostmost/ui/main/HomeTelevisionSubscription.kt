@@ -23,6 +23,8 @@ internal fun HomeTelevisionSubscription(
     onAccent: Boolean,
     onSwitch: (String) -> Unit,
     onToggle: () -> Unit,
+    onOpenServers: () -> Unit,
+    messageHidden: Boolean,
     onConfigure: () -> Unit,
 ) {
     val powerFocus = remember { FocusRequester() }
@@ -35,6 +37,8 @@ internal fun HomeTelevisionSubscription(
         active = true,
         onAccent = onAccent,
         onToggle = onToggle,
+        onOpenServers = onOpenServers,
+        messageHidden = messageHidden,
         onConfigure = onConfigure,
         televisionFocus = powerFocus,
     )

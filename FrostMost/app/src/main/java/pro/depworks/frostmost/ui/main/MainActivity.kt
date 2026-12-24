@@ -109,6 +109,12 @@ class MainActivity : HelperBaseComponentActivity() {
     override fun onStart() {
         super.onStart()
         mainViewModel.onAction(MainAction.RefreshAppUpdate)
+        mainViewModel.onAction(MainAction.WatchSpeed(visible = true))
+    }
+
+    override fun onStop() {
+        mainViewModel.onAction(MainAction.WatchSpeed(visible = false))
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {

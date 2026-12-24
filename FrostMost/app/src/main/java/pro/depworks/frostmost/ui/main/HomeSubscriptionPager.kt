@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -44,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -128,7 +130,7 @@ private fun SwipeDots(count: Int, selected: Int, onAccent: Boolean) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(top = FrostSpacing.s)
+            .padding(vertical = homeGap(FrostSpacing.xs, 0.dp))
             .clearAndSetSemantics { contentDescription = label },
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -183,6 +185,8 @@ internal fun HomeSubscriptionPager(
     onAccent: Boolean,
     onSwitch: (String) -> Unit,
     onToggle: () -> Unit,
+    onOpenServers: () -> Unit,
+    messageHidden: Boolean,
     onConfigure: (String) -> Unit,
 ) {
     val initial = cards.indexOfFirst { it.id == shownId }.coerceAtLeast(0)
@@ -251,6 +255,8 @@ internal fun HomeSubscriptionPager(
             active = active,
             onAccent = onAccent,
             onToggle = { if (active) onToggle() },
+            onOpenServers = onOpenServers,
+            messageHidden = messageHidden,
             onConfigure = { onConfigure(card.id) },
         )
     }
@@ -271,9 +277,11 @@ internal fun HomeSubscriptionPager(
  *
  * Interaction rules, which are the fragile part:
  * - the plate is a single toggle node: one name, one on/off state, one action. The circle and the
- *   state panel inside it are merged into that node and carry no action of their own, so touch,
- *   TalkBack, Enter and D-pad centre all reach the same target once;
- * - "Configure" is the one descendant that keeps its own node, because it does something else. That
+ *   empty part of the state panel carry no action of their own, so touch, TalkBack, Enter and D-pad
+ *   centre all reach the same target once;
+ * - the state and the server name in the middle of the panel are a button of their own: they open the
+ *   servers window ([StatusPanel]). So does the "i" of a hidden provider message ([MessageButton]);
+ * - "Configure" keeps its own node too, because it does something else. That
  *   holds on the shown card; the chip is still laid out on a preview, so the name keeps the same
  *   width and the header the same height everywhere, but there it is invisible and disabled, with
  *   neither a click nor a focus stop. The
@@ -292,6 +300,9 @@ internal fun HomeHeroCard(
     active: Boolean,
     onAccent: Boolean,
     onToggle: () -> Unit,
+    onOpenServers: () -> Unit,
+    /** The page has no room for the provider's message, so the card offers it behind an "i". */
+    messageHidden: Boolean,
     onConfigure: () -> Unit,
     televisionFocus: FocusRequester? = null,
 ) {
@@ -378,8 +389,8 @@ internal fun HomeHeroCard(
             // The configure chip opts out of the merge below with its own semantics node.
             Modifier
                 .semantics(mergeDescendants = true) {}
-                .padding(FrostSpacing.cardPadding),
-            verticalArrangement = Arrangement.spacedBy(FrostSpacing.m),
+                .padding(homeGap(FrostSpacing.cardPadding, FrostSpacing.l)),
+            verticalArrangement = Arrangement.spacedBy(homeGap(FrostSpacing.m, FrostSpacing.s)),
         ) {
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
@@ -399,6 +410,11 @@ internal fun HomeHeroCard(
                         )
                     }
                 }
+                // Laid out whenever there is a message, shown or not: the name must not re-wrap, and the
+                // card must not change height, when the page finds or loses room for the message.
+                card.announce?.takeIf { it.isNotBlank() }?.let { message ->
+                    MessageButton(card.id, message, visible = active && messageHidden, color = onCard)
+                }
                 // Outside the `if (active)`: the chip is laid out on every card so the name gets the
                 // same width and the header the same height on all of them — mounting it only on the
                 // shown card made its name wrap one line earlier, and the whole plate changed size
@@ -414,6 +430,7 @@ internal fun HomeHeroCard(
                     onConfigure = onConfigure,
                     color = onCard,
                     modifier = Modifier
+                        .outOfLineHeight()
                         .padding(top = FrostSpacing.xs)
                         .alpha(if (active) 1f else 0f),
                     enabled = active,
@@ -445,52 +462,55 @@ internal fun HomeHeroCard(
                 // The panel is what opens: the air it gains at the top and bottom is the whole
                 // visible growth of the plate, so the card reads as unfolding around its switch.
                 openInset = panelInset,
+                onOpenServers = onOpenServers,
             )
-            card.announce?.takeIf { it.isNotBlank() }?.let { message ->
-                ProviderMessage(card.id, message, surface, active)
-            }
         }
     }
 }
 
-/** Darken the actual hero tone, including its lighter connected state. */
-internal fun providerMessageColors(surface: Color) = FrostSurfaceColors(
-    Color.Black.copy(alpha = HOME_ON_ACCENT_OVERLAY).compositeOver(surface),
-    ACCENT_ON_PAGE,
-)
+/**
+ * Keeps the full touch target but lends no height to the row: the target is taller than the name
+ * beside it, and the difference stood as an empty strip above the traffic figure.
+ */
+private fun Modifier.outOfLineHeight(): Modifier = layout { measurable, constraints ->
+    val target = measurable.measure(constraints)
+    layout(target.width, 0) { target.place(0, 0) }
+}
 
+/** The "i" of a provider message the page has no room for; it opens the whole text. */
 @Composable
-private fun ProviderMessage(cardId: String, message: String, surface: Color, active: Boolean) {
-    var open by rememberSaveable(cardId, active) { mutableStateOf(false) }
+private fun MessageButton(cardId: String, message: String, visible: Boolean, color: Color) {
+    var open by rememberSaveable(cardId) { mutableStateOf(false) }
     val title = stringResource(R.string.home_announce_title)
-    val name = stringResource(R.string.home_announce_name, message)
-    FrostSurface(
-        colors = providerMessageColors(surface),
-        modifier = Modifier.fillMaxWidth(),
-        shape = FrostRadius.chip,
-        onClick = if (active) ({ open = true }) else null,
-        onClickLabel = stringResource(R.string.home_announce_open),
+    Box(
+        Modifier
+            .outOfLineHeight()
+            .size(FrostSpacing.touchTarget)
+            .alpha(if (visible) 1f else 0f)
+            .then(
+                if (visible) {
+                    Modifier
+                        .clip(CircleShape)
+                        .clickable(
+                            onClickLabel = stringResource(R.string.home_announce_open),
+                            role = Role.Button,
+                            onClick = { open = true },
+                        )
+                } else {
+                    Modifier.clearAndSetSemantics {}
+                },
+            ),
+        // On the first line of the name, level with "Configure" beside it.
+        contentAlignment = Alignment.TopCenter,
     ) {
-        Row(
-            Modifier.fillMaxWidth()
-                .heightIn(min = FrostSpacing.touchTarget)
-                .padding(horizontal = FrostSpacing.m)
-                .clearAndSetSemantics { if (active) contentDescription = name },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
-        ) {
-            Icon(painterResource(R.drawable.ic_about_24dp), contentDescription = null)
-            Text(
-                text = message,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Icon(painterResource(R.drawable.ic_chevron_right_24dp), contentDescription = null)
-        }
+        Icon(
+            painterResource(R.drawable.ic_about_24dp),
+            contentDescription = title,
+            tint = color,
+            modifier = Modifier.padding(top = FrostSpacing.s).size(24.dp),
+        )
     }
-    if (active && open) {
+    if (open) {
         FrostModal(title = title, onDismiss = { open = false }) {
             SelectionContainer {
                 Text(message, style = MaterialTheme.typography.bodyLarge)
@@ -601,7 +621,9 @@ private fun SubscriptionFigureBar(
 
 /**
  * The power control and the connection state, on a tonal panel so the reading part of the card
- * stays grouped. Nothing here is a target: the card is.
+ * stays grouped. The middle, the state and the server name, is a button that opens the servers window;
+ * it is as wide as its text, so the circle and the empty rest of the panel still belong to the card's
+ * toggle. A preview has no such button: only the shown card has a server to choose.
  *
  * The status label travels in a chip that brings its own background. A saturated status colour
  * drawn straight on an accent was measured at 1.08–1.29:1 at every hue, which is why the scheme
@@ -629,6 +651,7 @@ private fun StatusPanel(
     pressed: Boolean,
     active: Boolean,
     openInset: Dp,
+    onOpenServers: () -> Unit,
 ) {
     val roles = LocalStatusColors.current
     val (chipTarget, chipContent) = when (status) {
@@ -655,8 +678,8 @@ private fun StatusPanel(
                 .padding(
                     start = FrostSpacing.m,
                     end = FrostSpacing.m,
-                    top = FrostSpacing.m + openInset,
-                    bottom = FrostSpacing.m + openInset,
+                    top = homeGap(FrostSpacing.m, FrostSpacing.s) + openInset,
+                    bottom = homeGap(FrostSpacing.m, FrostSpacing.s) + openInset,
                 ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(FrostSpacing.m),
@@ -668,7 +691,24 @@ private fun StatusPanel(
                 pressed = pressed,
                 active = active,
             )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FrostSpacing.xs)) {
+            val servers = if (active) {
+                Modifier
+                    .clip(FrostRadius.chip)
+                    .clickable(
+                        onClickLabel = stringResource(R.string.home_servers_show),
+                        role = Role.Button,
+                        onClick = onOpenServers,
+                    )
+            } else {
+                Modifier
+            }
+            Column(
+                Modifier
+                    .weight(1f, fill = false)
+                    .then(servers)
+                    .heightIn(min = FrostSpacing.touchTarget),
+                verticalArrangement = Arrangement.spacedBy(FrostSpacing.xs, Alignment.CenterVertically),
+            ) {
                 Text(
                     stringResource(homeStatusLabelRes(status)),
                     style = MaterialTheme.typography.labelLarge,
@@ -681,9 +721,12 @@ private fun StatusPanel(
                     overflow = TextOverflow.Ellipsis,
                 )
                 ServerAndPing(
-                    serverName = serverName,
+                    // With no server chosen the line is still the way to the list.
+                    serverName = serverName?.takeIf { it.isNotBlank() }
+                        ?: if (active) stringResource(R.string.home_server_choose) else null,
                     delayMillis = delayMillis,
                     muted = muted,
+                    opens = active,
                 )
             }
         }
@@ -702,8 +745,9 @@ private fun ServerAndPing(
     serverName: String?,
     delayMillis: Long?,
     muted: Color,
+    opens: Boolean,
 ) {
-    if (serverName.isNullOrBlank()) return
+    if (serverName == null) return
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(FrostSpacing.xs),
@@ -722,6 +766,14 @@ private fun ServerAndPing(
                 style = MaterialTheme.typography.bodySmall,
                 color = muted,
                 maxLines = 1,
+            )
+        }
+        if (opens) {
+            Icon(
+                painterResource(R.drawable.ic_chevron_right_24dp),
+                contentDescription = null,
+                tint = muted,
+                modifier = Modifier.size(16.dp),
             )
         }
     }

@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.system.OsConstants
 import androidx.core.content.ContextCompat
 import pro.depworks.frostmost.AppConfig
@@ -61,6 +62,11 @@ object CoreServiceManager {
 
     /** Tun descriptor the core was started with, null in the proxy only and root run modes. */
     private var currentVpnInterface: ParcelFileDescriptor? = null
+
+    /** `elapsedRealtime` of the last core start; a reload after a network handover keeps it. */
+    @Volatile
+    var startedAtElapsedMillis = 0L
+        private set
 
     var serviceControl: SoftReference<ServiceControl>? = null
         set(value) {
@@ -214,6 +220,7 @@ object CoreServiceManager {
         }
 
         if (!isReload) {
+            startedAtElapsedMillis = SystemClock.elapsedRealtime()
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "")
         }
         NotificationManager.startSpeedNotification()
@@ -545,6 +552,10 @@ object CoreServiceManager {
                         }
                     }
                 }
+
+                AppConfig.MSG_SPEED_WATCH -> NotificationManager.setSpeedWatched(true)
+
+                AppConfig.MSG_SPEED_UNWATCH -> NotificationManager.setSpeedWatched(false)
 
                 AppConfig.MSG_MEASURE_DELAY -> {
                     if (isOrderedBroadcast) resultCode = Activity.RESULT_OK

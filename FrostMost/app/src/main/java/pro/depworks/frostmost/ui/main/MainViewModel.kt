@@ -92,6 +92,11 @@ class MainViewModel(
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
+    /** Apart from [uiState]: a sample every few seconds must not recompose the whole screen. */
+    private val _speed = MutableStateFlow<HomeSpeed?>(null)
+    internal val speed: StateFlow<HomeSpeed?> = _speed.asStateFlow()
+    private var speedWatched = false
+
     // ---------- Groups & cache ----------
     private val cacheMutex = Mutex()
     private val groupDataCache = mutableMapOf<String, List<ServersCache>>()
@@ -157,6 +162,7 @@ class MainViewModel(
             MainServiceEvent.StateRunning -> {
                 switchModel.onRunning(true)
                 updateRunningState(true, clearTestingText = false)
+                requestSpeed()
             }
 
             MainServiceEvent.StateNotRunning -> {
@@ -168,6 +174,7 @@ class MainViewModel(
                 toastSuccess(R.string.toast_services_success)
                 switchModel.onStartSuccess()
                 updateRunningState(true)
+                requestSpeed()
                 testCurrentServerRealPing()
             }
 
@@ -184,6 +191,9 @@ class MainViewModel(
             MainServiceEvent.StateStopSuccess -> {
                 switchModel.onStopSuccess()
                 updateRunningState(false)
+            }
+            is MainServiceEvent.Speed -> {
+                if (uiState.value.isRunning) _speed.update { it.withSample(event.sample) }
             }
             is MainServiceEvent.MeasureDelayResult -> {
                 if (!uiState.value.isRunning || !testRequests.completeCurrent(event.requestId)) return
@@ -343,6 +353,7 @@ class MainViewModel(
             MainAction.VpnPermissionDenied -> switchModel.onPermissionDenied()
             MainAction.ClearHomeIssue -> switchModel.clearIssue()
             MainAction.RefreshAppUpdate -> refreshAppUpdate()
+            is MainAction.WatchSpeed -> watchSpeed(action.visible)
             is MainAction.DismissAppUpdate -> dismissAppUpdate(action.version)
             MainAction.StartAppUpdate -> _uiState.update { it.copy(appUpdate = null) }
             is MainAction.RemoveServer -> removeServerAndRefresh(action.guid)
@@ -1358,8 +1369,20 @@ class MainViewModel(
         _uiState.update { it.copy(locateTarget = null) }
     }
 
+    // ---------- Speed ----------
+    private fun watchSpeed(visible: Boolean) {
+        speedWatched = visible
+        if (visible) requestSpeed() else dataSource.sendMsg2Service(AppConfig.MSG_SPEED_UNWATCH, "")
+    }
+
+    /** Sent again after every start: a service that was not running yet did not hear the first request. */
+    private fun requestSpeed() {
+        if (speedWatched) dataSource.sendMsg2Service(AppConfig.MSG_SPEED_WATCH, "")
+    }
+
     // ---------- Running state ----------
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true) {
+        if (!running) _speed.value = null
         if (!running || clearTestingText) testRequests.invalidateCurrent()
         _uiState.update { state ->
             state.copy(

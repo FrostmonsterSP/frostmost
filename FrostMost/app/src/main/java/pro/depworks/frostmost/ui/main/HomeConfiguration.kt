@@ -1,15 +1,15 @@
 package pro.depworks.frostmost.ui.main
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -53,13 +54,16 @@ import pro.depworks.frostmost.ui.compose.FrostTextButton
 import pro.depworks.frostmost.ui.compose.frostCardColors
 import pro.depworks.frostmost.ui.compose.frostInnerColors
 
-/** The rows of [HomeConfigurationList]: the fixed layout must leave room for all of them. */
-internal const val HOME_CONFIGURATION_ROWS = 3
+/** The width from which the two rows stand side by side without wrapping, at the normal text size. */
+internal val HOME_PAIRED_ROWS_WIDTH = 640.dp
 
+/**
+ * "Rules" and "Apps with bypass", side by side where the width allows it. The page owns the scroll, so
+ * the rows are plain eager content.
+ */
 @Composable
 internal fun HomeConfigurationList(
     groupId: String,
-    onOpenServers: () -> Unit,
     onOpenBypassApps: () -> Unit,
     routingAvailable: Boolean,
     preset: RoutingType?,
@@ -69,13 +73,6 @@ internal fun HomeConfigurationList(
     uiState: MainUiState,
     dialogs: HomeDialogs,
     onAddOwnRules: () -> Unit,
-    /**
-     * Whether this list owns the vertical scroll of the page ([HomeZonePolicy.Fixed]) or the page
-     * itself scrolls ([HomeZonePolicy.ScrollAll]). Only the owner may claim the viewport: a lazy
-     * list measured with an infinite maximum height throws, which is exactly what happens when the
-     * page scrolls and the list still asks for `fillMaxSize` inside it.
-     */
-    zonePolicy: HomeZonePolicy,
     /**
      * The screen's one "the page is painted with the subscription accent" flag, passed down rather
      * than derived again: a connected VPN fills the page with the accent, and the sections would
@@ -88,71 +85,61 @@ internal fun HomeConfigurationList(
     // The window of one server outlives the servers window that opened it: ⋯ on a row closes the
     // list and leaves this one open, so it is hosted here, beside the rows on the home screen.
     dialogs.ServerWindow(rows = serverRows.rows, confirmRemove = uiState.confirmRemove)
-    val bottomBar = if (zonePolicy == HomeZonePolicy.Columns) {
-        0.dp // The two-column layout consumes the safe drawing insets around both columns.
-    } else {
-        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val rules = @Composable { modifier: Modifier ->
+        RulesRow(preset, presetLoaded, routingAvailable, onAction, onAddOwnRules, onAccent, modifier)
     }
-    val rules: @Composable () -> Unit = {
-        RulesRow(preset, presetLoaded, routingAvailable, onAction, onAddOwnRules, onAccent)
-    }
-    // "Servers" opens a window that holds the list, its search and its commands ([ServersWindow]).
-    val servers: @Composable () -> Unit = {
-        SectionLinkRow(title = stringResource(R.string.home_servers), onOpen = onOpenServers, onAccent = onAccent)
-    }
-    // It opens a screen, so it states its value in words: a switch would promise a toggle.
-    val bypassApps: @Composable () -> Unit = {
+    val bypass = @Composable { modifier: Modifier ->
+        // It opens a screen, so it states its value in words: a switch would promise a toggle.
         SectionLinkRow(
             title = stringResource(R.string.home_bypass_apps),
             value = stringResource(if (uiState.appBypassEnabled) R.string.home_bypass_on else R.string.home_bypass_off),
             openLabel = stringResource(R.string.home_bypass_settings),
             onOpen = onOpenBypassApps,
             onAccent = onAccent,
+            modifier = modifier,
         )
     }
-    val padding = PaddingValues(
-        start = FrostSpacing.screenH,
-        end = FrostSpacing.screenH,
-        top = FrostSpacing.cardGap,
-        bottom = bottomBar + FrostSpacing.l,
-    )
-    if (zonePolicy == HomeZonePolicy.ScrollAll) {
-        // The parent scrolls the page and gives this column unbounded height.
-        Column(Modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(FrostSpacing.s)) {
-            rules()
-            bypassApps()
-            servers()
-        }
-    } else {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = padding,
-            verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
-        ) {
-            item(key = "routing") { rules() }
-            item(key = "bypassApps") { bypassApps() }
-            item(key = "servers") { servers() }
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= HOME_PAIRED_ROWS_WIDTH * fontScale) {
+            Row(
+                // Both plates take the height of the taller one.
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
+            ) {
+                rules(Modifier.weight(1f).fillMaxHeight())
+                bypass(Modifier.weight(1f).fillMaxHeight())
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(homeGap(FrostSpacing.s, FrostSpacing.xs))) {
+                rules(Modifier.fillMaxWidth())
+                bypass(Modifier.fillMaxWidth())
+            }
         }
     }
 }
 
-/** A section that only leads somewhere: the same shape as "Rules", with an optional short [value]. */
+/** A section that only leads somewhere: the same shape as "Rules", with a short [value]. */
 @Composable
 private fun SectionLinkRow(
     title: String,
+    value: String,
+    openLabel: String,
     onOpen: () -> Unit,
     onAccent: Boolean,
-    value: String? = null,
-    openLabel: String? = null,
+    modifier: Modifier,
 ) {
     FrostSurface(
         colors = sectionPlateColors(onAccent),
         onClick = onOpen,
         onClickLabel = openLabel,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = FrostSpacing.rowHeight).padding(horizontal = FrostSpacing.l),
+            Modifier
+                .fillMaxSize()
+                .heightIn(min = homeGap(FrostSpacing.rowHeight, FrostSpacing.touchTarget))
+                .padding(horizontal = FrostSpacing.l, vertical = FrostSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
         ) {
@@ -162,16 +149,15 @@ private fun SectionLinkRow(
                 style = MaterialTheme.typography.titleMedium,
                 color = sectionContent(onAccent),
             )
-            if (value != null) {
-                Text(value, style = MaterialTheme.typography.bodyMedium, color = sectionMuted(onAccent))
-            }
+            Text(value, style = MaterialTheme.typography.bodyMedium, color = sectionMuted(onAccent))
             Icon(painterResource(R.drawable.ic_chevron_right_24dp), contentDescription = null)
         }
     }
 }
 
+/** The plate of a block that sits on the page itself. */
 @Composable
-private fun sectionPlateColors(onAccent: Boolean): FrostSurfaceColors =
+internal fun sectionPlateColors(onAccent: Boolean): FrostSurfaceColors =
     if (onAccent) FrostSurfaceColors(Color.White.copy(alpha = HOME_ON_ACCENT_OVERLAY), ACCENT_ON_PAGE)
     else frostCardColors()
 
@@ -190,7 +176,7 @@ private fun sectionContent(onAccent: Boolean): Color =
  * the section's plate.
  */
 @Composable
-private fun sectionMuted(onAccent: Boolean): Color =
+internal fun sectionMuted(onAccent: Boolean): Color =
     if (onAccent) ACCENT_ON_PAGE_MUTED else MaterialTheme.colorScheme.onSurfaceVariant
 
 @Composable
@@ -201,6 +187,7 @@ private fun RulesRow(
     onAction: (MainAction) -> Unit,
     onAddOwnRules: () -> Unit,
     onAccent: Boolean,
+    modifier: Modifier,
 ) {
     var choosing by rememberSaveable(available) { mutableStateOf(false) }
     val title = stringResource(R.string.home_rules)
@@ -213,10 +200,13 @@ private fun RulesRow(
         colors = sectionPlateColors(onAccent),
         onClick = { choosing = true },
         enabled = available,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = FrostSpacing.rowHeight).padding(horizontal = FrostSpacing.l),
+            Modifier
+                .fillMaxSize()
+                .heightIn(min = homeGap(FrostSpacing.rowHeight, FrostSpacing.touchTarget))
+                .padding(horizontal = FrostSpacing.l, vertical = FrostSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
         ) {

@@ -356,18 +356,6 @@ class HomeModelsTest {
         return 0xFF000000L or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
     }
 
-    @Test fun providerMessageKeepsItsOwnContrastingPlateOnEveryHeroTone() {
-        (HOME_ACCENTS + HOME_ACCENTS_DARK).forEach { accent ->
-            for (connected in listOf(false, true)) {
-                val hero = homeCardHighlight(Color(accent), connected).container
-                val plate = providerMessageColors(hero)
-                assertTrue(plate.container != hero)
-                assertEquals(0xFFFFFFFFL, argbOf(plate.content))
-                assertTrue(contrastWithWhite(argbOf(plate.container)) >= 4.5)
-            }
-        }
-    }
-
     /**
      * The card lights up as a whole block: same hue, one step brighter, still fully opaque.
      *

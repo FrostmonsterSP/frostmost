@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import pro.depworks.frostmost.FrostMostApplication
 import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.dto.AppUpdateOffer
+import pro.depworks.frostmost.dto.ConnectionSpeed
 import pro.depworks.frostmost.dto.ConnectionTestResult
 import pro.depworks.frostmost.dto.RealPingResult
 import pro.depworks.frostmost.dto.SubscriptionImportResult
@@ -64,6 +65,9 @@ class MainRepository(
                 )
 
                 AppConfig.MSG_STATE_STOP_SUCCESS -> MainServiceEvent.StateStopSuccess
+                AppConfig.MSG_SPEED -> safeIntent
+                    .serializable<ConnectionSpeed>("content")
+                    ?.let { MainServiceEvent.Speed(it) }
                 AppConfig.MSG_MEASURE_DELAY_RESULT -> safeIntent
                     .serializable<ConnectionTestResult>("content")
                     ?.let { MainServiceEvent.MeasureDelayResult(it, requestId) }
