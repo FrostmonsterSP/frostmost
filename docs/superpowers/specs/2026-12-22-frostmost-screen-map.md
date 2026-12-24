@@ -85,11 +85,11 @@ fmost://… (UrlSchemeActivity) ▶  Подтверждение   │    ├─ 
 │ └──────────────────────────────────────┘ │  │
 │               • ○ ○                      │  │  точки — только при >1 подписке
 │ [⟳ Обновить] [🏠 Кабинет] [? Поддержка]  │  │  HomeActionRow, «Кабинет»/«Поддержка» — если URL есть
-│ Приложения с обходом        Выключено  › │  │  → PerAppProxyActivity
 │ ⚠ Сервер не отвечает…   [Другой сервер]  │  │  HomeIssueStrip, если есть проблема
 ├──────────────────────────────────────────┤ ─┘
 │ Правила                     Россия     › │  ─┐ выбор в FrostChoiceModal
 │ Серверы                                › │   │ окно: поиск, серверы, команды
+│ Приложения с обходом        Выключено  › │   │ → PerAppProxyActivity
 └──────────────────────────────────────────┘ ─┘
   [Переключаюсь на «…»            Отменить]    HomeUndoBar, поверх низа после смены подписки
 ```
@@ -102,7 +102,7 @@ fmost://… (UrlSchemeActivity) ▶  Подтверждение   │    ├─ 
 | Политика | Когда | Раскладка |
 |---|---|---|
 | `Fixed` | обычное окно | как в §2.2: верх неподвижен, ниже прокручивается список |
-| `ScrollAll` | одна колонка, высота ниже 480 dp или для списка осталось менее 128 dp | прокручивается вся страница, список рисуется без `LazyColumn` |
+| `ScrollAll` | одна колонка, высота ниже 480 dp или для списка осталось менее 192 dp | прокручивается вся страница, список рисуется без `LazyColumn` |
 | `Columns` | ширина от 840 dp | общая верхняя панель, под ней две колонки: слева карта и действия (`HomeTelevisionSubscription`, подписки — меню для пульта), справа правила и серверы |
 | Поиск серверов | Окно строки «Серверы» | Поле вверху окна, совпадения над клавиатурой; на главном экране списка серверов нет |
 | `LARGE_FONT_SCALE` и крупнее | крупный шрифт | три действия карты — по строке на каждое; у «Добавить» остаётся только значок |
@@ -349,7 +349,7 @@ TLS         … TLS (none/tls/reality)  … SNI  … Отпечаток  … ALP
 | Кнопка включения, «Настроить» | [FrostPowerControl, HeroPowerControl.kt:81](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HeroPowerControl.kt#L81), [ConfigureChip :151](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HeroPowerControl.kt#L151) | компактный вид для мини-кнопки |
 | Статус и сервер | [StatusPanel :555](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSubscriptionPager.kt#L555), [ServerAndPing :636](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSubscriptionPager.kt#L636) | — |
 | Ряд действий | [HomeActionRow, HomeScreen.kt:693](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeScreen.kt#L693) | — |
-| «Приложения с обходом» | [HomeBypassAppsRow :460](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeScreen.kt#L460) | — |
+| «Приложения с обходом» | SectionLinkRow в HomeConfiguration.kt | — |
 | Полоса проблемы | [HomeIssueStrip :855](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeScreen.kt#L855) | «Другой сервер» прокручивает к списку |
 | Сообщение провайдера | ProviderMessage в HomeSubscriptionPager.kt | — |
 | Полоса отмены | [HomeUndoBar :964](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeScreen.kt#L964) | — |
