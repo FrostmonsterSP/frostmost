@@ -681,12 +681,6 @@ object SettingsManager {
         }
     }
 
-    /**
-     * Name of the internal default subscription, which the app never translates: it is a storage
-     * fallback for servers without a group rather than a subscription the user added.
-     */
-    private const val DEFAULT_SUBSCRIPTION_REMARKS = "Default"
-
     /** Serialized form of [SubscriptionUsageAlertState]: three flags, comma separated. */
     private const val ALERT_STATE_SEPARATOR = ","
     private const val ALERT_STATE_FLAG_SET = "1"

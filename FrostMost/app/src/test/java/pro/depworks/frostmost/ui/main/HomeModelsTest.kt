@@ -331,9 +331,9 @@ class HomeModelsTest {
         assertEquals("", resolveHomeGroup(emptyList(), "x", "x"))
     }
 
-    @Test fun moreKeepsEverythingExceptPromotion() {
+    @Test fun menuKeepsEveryDestination() {
         assertEquals(
-            MainDestination.entries.toSet() - MainDestination.Promotion,
+            MainDestination.entries.toSet(),
             menuModalGroups().flatMap { it.items }.mapNotNull { it.destination }.toSet(),
         )
     }

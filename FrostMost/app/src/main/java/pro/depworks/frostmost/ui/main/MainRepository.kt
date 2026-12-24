@@ -7,7 +7,6 @@ import android.content.IntentFilter
 import androidx.core.content.ContextCompat
 import pro.depworks.frostmost.FrostMostApplication
 import pro.depworks.frostmost.AppConfig
-import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.ConnectionTestResult
 import pro.depworks.frostmost.dto.RealPingResult
 import pro.depworks.frostmost.dto.SubscriptionImportResult
@@ -132,30 +131,13 @@ class MainRepository(
     override fun getConfirmRemove(): Boolean =
         SettingsManager.confirmsRemoval()
 
-    override fun getDoubleColumnDisplay(): Boolean =
-        MmkvManager.decodeSettingsBool(AppConfig.PREF_DOUBLE_COLUMN_DISPLAY, false)
-
-    override fun isGroupAllDisplayEnabled(): Boolean =
-        MmkvManager.decodeSettingsBool(AppConfig.PREF_GROUP_ALL_DISPLAY)
-
     override fun getString(resId: Int): String = localizedContext.getString(resId)
 
     override fun getString(resId: Int, vararg formatArgs: Any): String =
         localizedContext.getString(resId, *formatArgs)
 
-    override fun getSubscriptions(): List<SubscriptionCache> {
-        val result = mutableListOf<SubscriptionCache>()
-        if (isGroupAllDisplayEnabled()) {
-            result += SubscriptionCache(
-                guid = "",
-                subscription = SubscriptionItem().apply {
-                    remarks = localizedContext.getString(R.string.filter_config_all)
-                }
-            )
-        }
-        result += MmkvManager.decodeSubscriptions()
-        return result
-    }
+    override fun getSubscriptions(): List<SubscriptionCache> =
+        MmkvManager.decodeSubscriptions()
 
     override fun getSubscriptionItem(id: String): SubscriptionItem? =
         MmkvManager.decodeSubscription(id)

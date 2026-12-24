@@ -36,6 +36,7 @@ import pro.depworks.frostmost.extension.toast
 import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
+import pro.depworks.frostmost.handler.subscriptionDisplayName
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FormDropdownField
 import pro.depworks.frostmost.ui.compose.FormTextField
@@ -187,7 +188,11 @@ internal class ServerGroupSection(environment: SectionEnvironment) : SectionCont
         val subs = MmkvManager.decodeSubscriptions()
         subscriptions[""] = getString(R.string.filter_config_all)
         subs.forEach { sub ->
-            subscriptions[sub.guid] = sub.subscription.remarks.ifBlank { getString(R.string.title_sub_setting) }
+            subscriptions[sub.guid] = subscriptionDisplayName(
+                sub.guid,
+                sub.subscription.remarks,
+                getString(R.string.subscription_default_name),
+            ).ifBlank { getString(R.string.title_sub_setting) }
         }
     }
 

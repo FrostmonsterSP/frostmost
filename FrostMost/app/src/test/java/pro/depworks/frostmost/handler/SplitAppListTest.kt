@@ -93,4 +93,33 @@ class SplitAppListTest {
             SplitAppList.classifyPeriodic("org.telegram.messenger\ncom.example.app\norg.telegram.messenger\n"),
         )
     }
+
+    @Test
+    fun writtenListReadsBackAsTheSameSelection() {
+        val packages = setOf("org.telegram.messenger", "com.example.app")
+
+        val written = SplitAppList.write(packages)
+
+        assertEquals("com.example.app\norg.telegram.messenger", written)
+        assertEquals(packages, SplitAppList.parse(written))
+        assertEquals(packages, SplitAppList.readClipboard(written)?.entries?.toSet())
+        assertEquals("", SplitAppList.write(emptySet()))
+    }
+
+    /** Version 1.0.1 exported its bypass mode as the first line, then one package name per line. */
+    @Test
+    fun clipboardReadsTheExportOfThePrecedingRelease() {
+        listOf("true", "false").forEach { mode ->
+            val read = SplitAppList.readClipboard("$mode\ncom.example.app\norg.telegram.messenger")
+
+            assertEquals(listOf("com.example.app", "org.telegram.messenger"), read?.entries)
+            assertEquals(0, read?.skipped)
+        }
+        assertEquals(listOf("com.example.app"), SplitAppList.readClipboard("true\r\ncom.example.app")?.entries)
+    }
+
+    @Test
+    fun clipboardWithoutAPackageNameIsNotAList() {
+        listOf("", "true", "null", "hello world").forEach { assertNull(SplitAppList.readClipboard(it)) }
+    }
 }

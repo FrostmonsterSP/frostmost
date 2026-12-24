@@ -28,7 +28,6 @@ internal fun addModalGroups(): List<HomeModalGroup<ImportMenuAction>> = listOf(
 
 /**
  * The commands of "Menu". Importing lives in "Add" alone; [Add] closes this window and opens that one.
- * Promotion is not offered here, as before (it leaves through the Legacy plan).
  */
 internal enum class HomeMenuItem(val destination: MainDestination?) {
     UpdateAll(null),

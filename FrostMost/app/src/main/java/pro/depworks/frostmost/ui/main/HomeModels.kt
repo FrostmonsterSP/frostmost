@@ -41,8 +41,7 @@ sealed interface HomeIssue {
     data object VpnPermissionDenied : HomeIssue
 }
 
-/** Destinations reachable from the system menu; Promotion is removed in the fork. */
-/** Group ids the pseudo group "All" uses; it never becomes a card. */
+/** Selection older versions stored for their "All" group; it never becomes a card. */
 private const val ALL_GROUP_ID = ""
 
 internal fun buildHomeCards(
@@ -124,13 +123,13 @@ internal fun homeStatus(
 
 /**
  * Card the home screen shows: the selected group when it is a card, else the first card (the selected
- * group can be the pseudo group "All" or one that was just removed), else null for an empty list.
+ * group can be one that was just removed), else null for an empty list.
  */
 internal fun displayedCardId(cards: List<HomeCard>, selectedGroupId: String): String? =
     cards.firstOrNull { it.id == selectedGroupId }?.id ?: cards.firstOrNull()?.id
 
 /**
- * Real group the home screen selects. The pseudo group "All" ("") or a removed group resolves to the
+ * Real group the home screen selects. An older version's "All" ("") or a removed group resolves to the
  * group holding the selected server, else the first real group; "" only when there is none.
  */
 internal fun resolveHomeGroup(groupIds: List<String>, current: String, selectedServerGroup: String?): String {

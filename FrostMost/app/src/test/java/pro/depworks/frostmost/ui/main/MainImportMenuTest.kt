@@ -73,10 +73,6 @@ class MainImportMenuTest {
     )
 
     @Test
-    fun menuModalLeavesPromotionOut() =
-        assertTrue(HomeMenuItem.entries.none { it.destination == MainDestination.Promotion })
-
-    @Test
     fun serversModalCoversEveryListActionOnceWhenIdle() = assertEquals(
         (MainMoreMenuAction.entries - MainMoreMenuAction.StopTesting).sorted(),
         serversModalGroups(isTesting = false).flatMap { it.items }.sorted(),

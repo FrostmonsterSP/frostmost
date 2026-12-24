@@ -45,6 +45,7 @@ import pro.depworks.frostmost.dto.entities.SubscriptionCache
 import pro.depworks.frostmost.extension.toast
 import pro.depworks.frostmost.handler.MmkvManager.rememberMmkvBool
 import pro.depworks.frostmost.handler.SettingsManager
+import pro.depworks.frostmost.handler.subscriptionDisplayName
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostActionModal
 import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
@@ -127,6 +128,7 @@ fun SubSettingScreen(
     var showUpdateDialog by remember { mutableStateOf(false) }
     var removeTarget by remember { mutableStateOf<SubscriptionDeleteTarget?>(null) }
     val confirmRemove = SettingsManager.confirmsRemoval()
+    val defaultGroupName = stringResource(R.string.subscription_default_name)
 
     var shareTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     val qrCodeBitmap by viewModel.qrCode.collectAsStateWithLifecycle()
@@ -181,15 +183,21 @@ fun SubSettingScreen(
                         scope = this,
                         isDragging = isDragging
                     ) {
+                        val name = subscriptionDisplayName(
+                            subCache.guid,
+                            subCache.subscription.remarks,
+                            defaultGroupName,
+                        )
                         SubscriptionRow(
                             item = subCache,
+                            remarks = name,
                             onShare = { shareTarget = Pair(subCache.guid, subCache.subscription.url) },
                             onEdit = { onEditSub(subCache.guid) },
                             onRemove = {
                                 if (confirmRemove) {
                                     removeTarget = SubscriptionDeleteTarget(
                                         subCache.guid,
-                                        subCache.subscription.remarks,
+                                        name,
                                     )
                                 } else {
                                     onRemoveSub(subCache.guid)
@@ -220,6 +228,7 @@ fun SubSettingScreen(
                 }
             },
             onDismiss = { shareTarget = null },
+            note = stringResource(R.string.share_subscription_warning),
         )
     }
 
@@ -322,12 +331,12 @@ fun SubSettingScreen(
 @Composable
 private fun SubscriptionRow(
     item: SubscriptionCache,
+    remarks: String,
     onShare: () -> Unit,
     onEdit: () -> Unit,
     onRemove: () -> Unit,
     onEnabledChange: (Boolean) -> Unit,
 ) {
-    val remarks = item.subscription.remarks
     val url = item.subscription.url
     val host = remember(url) { url.toUri().host.orEmpty() }
     val updated = Utils.formatTimestamp(item.subscription.lastUpdated)

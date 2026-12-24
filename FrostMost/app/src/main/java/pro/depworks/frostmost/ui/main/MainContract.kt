@@ -26,7 +26,6 @@ data class MainUiState(
     val status: MainStatus = MainStatus.Disconnected,
     val locateTarget: LocateTarget? = null,
     val confirmRemove: Boolean = true,
-    val doubleColumnDisplay: Boolean = false,
     val appBypassEnabled: Boolean = false,
     val shareQRCodeBitmap: android.graphics.Bitmap? = null,
     /** Group id of a switch made while connected that can still be undone; null when none. */

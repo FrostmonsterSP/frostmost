@@ -35,6 +35,8 @@ import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsChangeManager
 import pro.depworks.frostmost.handler.SettingsManager
+import pro.depworks.frostmost.handler.subscriptionDisplayName
+import pro.depworks.frostmost.handler.subscriptionStoredName
 import pro.depworks.frostmost.handler.SubscriptionUpdater
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FormDropdownField
@@ -69,6 +71,11 @@ internal class SubEditSection(environment: SectionEnvironment) : SectionControll
             )
         )
         subItem = MmkvManager.decodeSubscription(editSubId) ?: SubscriptionItem()
+        subItem.remarks = subscriptionDisplayName(
+            editSubId,
+            subItem.remarks,
+            getString(R.string.subscription_default_name),
+        )
     }
 
     @Composable
@@ -100,6 +107,11 @@ internal class SubEditSection(environment: SectionEnvironment) : SectionControll
             return false
         }
 
+        subItem.remarks = subscriptionStoredName(
+            editSubId,
+            subItem.remarks,
+            getString(R.string.subscription_default_name),
+        )
         MmkvManager.encodeSubscription(editSubId, subItem)
         SubscriptionUpdater.syncOne(subId = editSubId)
         SettingsChangeManager.makeSetupGroupTab()

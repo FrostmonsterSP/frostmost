@@ -35,6 +35,19 @@ object SplitAppList {
         return if (entries.isEmpty()) null else SplitAppListEntries(entries.toList(), skipped)
     }
 
+    /** Writes [packages] in the format [parse] and [read] accept: one name per line. */
+    fun write(packages: Set<String>): String = packages.sorted().joinToString("\n")
+
+    /**
+     * Reads a list from the clipboard. Exports of version 1.0.1 and older start with a line `true` or
+     * `false`, their bypass mode; that line is dropped, as pasting a list never changes the mode.
+     */
+    fun readClipboard(content: String): SplitAppListEntries? {
+        val lines = content.lines().dropWhile(String::isBlank)
+        val hasModeLine = lines.firstOrNull()?.trim() in setOf("true", "false")
+        return read((if (hasModeLine) lines.drop(1) else lines).joinToString("\n"))
+    }
+
     /** What the periodic task does with a downloaded list. */
     sealed interface PeriodicFetch {
         /** No response or an HTTP failure: worth another try. */

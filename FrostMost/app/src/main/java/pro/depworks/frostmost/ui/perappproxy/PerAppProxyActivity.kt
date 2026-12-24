@@ -54,6 +54,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.AppInfo
+import pro.depworks.frostmost.extension.toastError
 import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FormTextField
@@ -80,9 +81,13 @@ import pro.depworks.frostmost.util.Utils
 private enum class PerAppMenuAction(@StringRes val labelRes: Int) {
     SelectAll(R.string.menu_item_select_all),
     InvertSelection(R.string.menu_item_invert_selection),
-    SelectProxyApps(R.string.menu_item_select_proxy_app),
     ImportSelection(R.string.menu_item_import_proxy_app),
     ExportSelection(R.string.menu_item_export_proxy_app)
+}
+
+private enum class PerAppImportAction(@StringRes val labelRes: Int) {
+    Add(R.string.per_app_import_add),
+    Replace(R.string.per_app_import_replace)
 }
 
 class PerAppProxyActivity : SectionActivity() {
@@ -106,6 +111,7 @@ internal class PerAppProxySection(environment: SectionEnvironment) : SectionCont
         val bypassApps by viewModel.bypassApps.collectAsStateWithLifecycle()
         val subscriptionUrl by viewModel.subscriptionUrl.collectAsStateWithLifecycle()
         val subscriptionError by viewModel.subscriptionError.collectAsStateWithLifecycle()
+        val pendingImport by viewModel.pendingImport.collectAsStateWithLifecycle()
         val context = LocalContext.current
 
         PerAppProxyScreen(
@@ -125,17 +131,31 @@ internal class PerAppProxySection(environment: SectionEnvironment) : SectionCont
             onSearch = { viewModel.filterApps(it) },
             onSelectAll = { viewModel.selectAll() },
             onInvertSelection = { viewModel.invertSelection() },
-            onSelectProxyAuto = { viewModel.selectProxyAppAuto(context) },
             onImportProxyApp = {
-                val content = Utils.getClipboard(context.applicationContext)
-                viewModel.importProxyApp(content, context)
+                viewModel.importSelection(Utils.getClipboard(context.applicationContext))
             },
             onExportProxyApp = {
-                val export = viewModel.exportProxyApp()
-                Utils.setClipboard(context.applicationContext, export)
-                context.toastSuccess(R.string.toast_success)
+                val export = viewModel.exportSelection()
+                if (export.isEmpty()) {
+                    context.toastError(R.string.toast_none_data)
+                } else {
+                    Utils.setClipboard(context.applicationContext, export)
+                    context.toastSuccess(R.string.toast_success)
+                }
             }
         )
+
+        pendingImport?.let { packages ->
+            FrostActionModal(
+                title = stringResource(R.string.menu_item_import_proxy_app),
+                actions = PerAppImportAction.entries,
+                labelRes = { it.labelRes },
+                // Closing comes before the action, so the action gets the list before it is dropped.
+                onSelected = { viewModel.applyImport(packages, replace = it == PerAppImportAction.Replace) },
+                onDismiss = viewModel::dismissImport,
+                note = stringResource(R.string.per_app_import_note, packages.size),
+            )
+        }
     }
 }
 
@@ -157,7 +177,6 @@ fun PerAppProxyScreen(
     onSearch: (String) -> Unit,
     onSelectAll: () -> Unit,
     onInvertSelection: () -> Unit,
-    onSelectProxyAuto: () -> Unit,
     onImportProxyApp: () -> Unit,
     onExportProxyApp: () -> Unit
 ) {
@@ -217,7 +236,6 @@ fun PerAppProxyScreen(
                                     when (action) {
                                         PerAppMenuAction.SelectAll -> onSelectAll()
                                         PerAppMenuAction.InvertSelection -> onInvertSelection()
-                                        PerAppMenuAction.SelectProxyApps -> onSelectProxyAuto()
                                         PerAppMenuAction.ImportSelection -> onImportProxyApp()
                                         PerAppMenuAction.ExportSelection -> onExportProxyApp()
                                     }

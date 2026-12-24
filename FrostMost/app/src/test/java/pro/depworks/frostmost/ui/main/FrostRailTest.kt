@@ -20,7 +20,7 @@ class FrostRailTest {
     }
 
     @Test
-    fun expandedRailAddsServiceDestinationsWithoutHeaderCommandsOrPromotion() {
+    fun expandedRailAddsServiceDestinationsWithoutHeaderCommands() {
         assertEquals(
             listOf(
                 MainDestination.BackupRestore,
@@ -31,7 +31,7 @@ class FrostRailTest {
             railService,
         )
         assertEquals(
-            MainDestination.entries.filterNot { it == MainDestination.Promotion }.toSet(),
+            MainDestination.entries.toSet(),
             (railPrimary + railService).filterNotNull().toSet(),
         )
     }

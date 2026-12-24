@@ -3,11 +3,11 @@ package pro.depworks.frostmost.ui.perappproxy
 import android.app.Application
 import android.content.Context
 import pro.depworks.frostmost.AppConfig
+import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.AppInfo
 import pro.depworks.frostmost.dto.UrlContentRequest
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsChangeManager
-import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.handler.SplitAppList
 import pro.depworks.frostmost.handler.SubscriptionUpdater
 import pro.depworks.frostmost.ui.AppSelection
@@ -15,7 +15,6 @@ import pro.depworks.frostmost.ui.base.BaseViewModel
 import pro.depworks.frostmost.util.AppManagerUtil
 import pro.depworks.frostmost.util.HttpUtil
 import pro.depworks.frostmost.util.LogUtil
-import pro.depworks.frostmost.util.Utils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +52,10 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
 
     private val _subscriptionError = MutableStateFlow(false)
     val subscriptionError: StateFlow<Boolean> = _subscriptionError.asStateFlow()
+
+    /** Package names read from the clipboard that wait for "add" or "replace"; null when none. */
+    private val _pendingImport = MutableStateFlow<Set<String>?>(null)
+    val pendingImport: StateFlow<Set<String>?> = _pendingImport.asStateFlow()
 
     // Cached full list for filtering
     private var appsAll: List<AppInfo>? = null
@@ -211,100 +214,31 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
         enablePerAppProxyAndRestart()
     }
 
-    fun selectProxyAppAuto(context: Context) {
-        val applicationContext = context.applicationContext
+    /**
+     * Reads a pasted list and offers it through [pendingImport]. The selection changes only after the
+     * user chooses to add to it or to replace it; text without a package name changes nothing.
+     */
+    fun importSelection(content: String) {
         launchLoading {
-            val url = AppConfig.ANDROID_PACKAGE_NAME_LIST_URL
-            var content = withContext(Dispatchers.IO) {
-                HttpUtil.getUrlContent(
-                    UrlContentRequest(
-                        url = url,
-                        timeout = 5000
-                    )
-                )
+            val packages = withContext(Dispatchers.Default) {
+                SplitAppList.readClipboard(content)?.entries?.toSet()
             }
-            if (content.isNullOrEmpty()) {
-                val proxyUsername = SettingsManager.getSocksUsername()
-                val proxyPassword = SettingsManager.getSocksPassword()
-                val httpPort = SettingsManager.getHttpPort()
-                content = withContext(Dispatchers.IO) {
-                    HttpUtil.getUrlContent(
-                        UrlContentRequest(
-                            url = url,
-                            timeout = 5000,
-                            httpPort = httpPort,
-                            proxyUsername = proxyUsername,
-                            proxyPassword = proxyPassword
-                        )
-                    )
-                } ?: ""
-            }
-            val success = applyProxyAppList(
-                content = content,
-                context = applicationContext,
-                forceGoogleApps = true
-            )
-            if (success) {
-                enablePerAppProxyAndRestart()
-            }
+            if (packages == null) toastError(R.string.per_app_import_failed)
+            _pendingImport.value = packages
         }
     }
 
-    fun importProxyApp(content: String?, context: Context) {
-        if (content.isNullOrEmpty()) return
-
-        val applicationContext = context.applicationContext
-        launchLoading {
-            val success = applyProxyAppList(
-                content = content,
-                context = applicationContext,
-                forceGoogleApps = false
-            )
-            if (success) {
-                enablePerAppProxyAndRestart()
-            }
-        }
+    fun applyImport(packages: Set<String>, replace: Boolean) {
+        _pendingImport.value = null
+        replaceBlacklist(if (replace) packages else _blacklist.value + packages)
+        enablePerAppProxyAndRestart()
     }
 
-    fun exportProxyApp(): String {
-        return buildString {
-            append(_bypassApps.value)
-            _blacklist.value.forEach { packageName ->
-                append(System.lineSeparator())
-                append(packageName)
-            }
-        }
+    fun dismissImport() {
+        _pendingImport.value = null
     }
 
-    private suspend fun applyProxyAppList(content: String, context: Context, forceGoogleApps: Boolean): Boolean {
-        val installedApps = appsAll ?: return false
-
-        try {
-            val proxyAppList = if (content.isEmpty()) {
-                withContext(Dispatchers.IO) {
-                    Utils.readTextFromAssets(context, "proxy_package_name")
-                }
-            } else content
-            if (proxyAppList.isNullOrEmpty()) return false
-
-            val bypassApps = _bypassApps.value
-            val newBlacklist = withContext(Dispatchers.Default) {
-                AppSelection.fromProxyList(
-                    packageNames = installedApps.map { it.packageName },
-                    proxyAppList = proxyAppList,
-                    bypassApps = bypassApps,
-                    forceGoogleApps = forceGoogleApps
-                )
-            }
-            replaceBlacklist(newBlacklist)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Error selecting proxy app", e)
-            return false
-        }
-        return true
-    }
+    fun exportSelection(): String = SplitAppList.write(_blacklist.value)
 
     private fun enablePerAppProxyAndRestart() {
         setPerAppProxyEnabled(true)

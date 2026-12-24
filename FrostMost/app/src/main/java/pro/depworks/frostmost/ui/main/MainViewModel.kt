@@ -23,6 +23,7 @@ import pro.depworks.frostmost.extension.moveItem
 import pro.depworks.frostmost.handler.ImportClassifier
 import pro.depworks.frostmost.handler.ImportKind
 import pro.depworks.frostmost.handler.SplitAppList
+import pro.depworks.frostmost.handler.subscriptionDisplayName
 import pro.depworks.frostmost.handler.SubscriptionInfoParser
 import pro.depworks.frostmost.ui.base.BaseViewModel
 import pro.depworks.frostmost.util.LogUtil
@@ -86,8 +87,7 @@ class MainViewModel(
         MainUiState(
             selectedGroupId = dataSource.getSelectedSubscriptionId(),
             selectedGuid = dataSource.getSelectServer(),
-            confirmRemove = dataSource.getConfirmRemove(),
-            doubleColumnDisplay = dataSource.getDoubleColumnDisplay()
+            confirmRemove = dataSource.getConfirmRemove()
         )
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -410,7 +410,6 @@ class MainViewModel(
         _uiState.update {
             it.copy(
                 confirmRemove = dataSource.getConfirmRemove(),
-                doubleColumnDisplay = dataSource.getDoubleColumnDisplay(),
             )
         }
         appBypassJob?.cancel()
@@ -483,7 +482,11 @@ class MainViewModel(
                 .filter { it.isNotEmpty() }
                 .distinct()
                 .associateWith { subscriptionId ->
-                    dataSource.getSubscriptionItem(subscriptionId)?.remarks.orEmpty()
+                    subscriptionDisplayName(
+                        subscriptionId,
+                        dataSource.getSubscriptionItem(subscriptionId)?.remarks.orEmpty(),
+                        dataSource.getString(R.string.subscription_default_name),
+                    )
                 }
         } else {
             emptyMap()
@@ -498,7 +501,7 @@ class MainViewModel(
 
     fun getSubscriptions(): List<SubscriptionCache> = dataSource.getSubscriptions()
 
-    /** Runs on IO: the home screen needs a real group, so "All" resolves to the selected server's group. */
+    /** Runs on IO: a stored "All" of an older version or a removed group resolves to the selected server's group. */
     private fun resolveSelectedGroup(groups: List<GroupMapItem>): String {
         val current = uiState.value.selectedGroupId
         val ids = groups.map { it.id }
@@ -536,10 +539,11 @@ class MainViewModel(
                     cacheMutex.withLock { groupDataCache.clear() }
                 }
                 val subscriptions = dataSource.getSubscriptions()
+                val defaultGroupName = dataSource.getString(R.string.subscription_default_name)
                 val groups = subscriptions.map {
                     GroupMapItem(
                         id = it.guid,
-                        remarks = it.subscription.remarks,
+                        remarks = subscriptionDisplayName(it.guid, it.subscription.remarks, defaultGroupName),
                         usageInfo = it.subscription.usageInfo?.let { info ->
                             SubscriptionInfoParser.withWebPageFallback(info, it.subscription.url)
                         },
