@@ -161,8 +161,7 @@ fmost://… (UrlSchemeActivity) ▶  Подтверждение   │    ├─ 
 СЕРВИС        [↺ Резервирование] [⤓ Проверить обновление] [≡ Logcat] [ⓘ О приложении] [+ Добавить…]
 ```
 
-«Добавить…» закрывает «Меню» и открывает «Добавить». Пункт `Promotion` в меню не попадает
-(`HomeMenuItem`).
+«Добавить…» закрывает «Меню» и открывает «Добавить» (`HomeMenuItem`).
 
 ### 3.3 Окна серверов
 
@@ -193,6 +192,7 @@ fmost://… (UrlSchemeActivity) ▶  Подтверждение   │    ├─ 
 ┌ Название подписки                [=] [⋮]┐      [=] — подписка включена
 │ https://…                             │      ⋮: Изменить · Поделиться (QR / ссылка) · Удалить
 └──────────────────────────────────────┘
+                                              «Поделиться»: предупреждение о полном доступе над выбором
 ```
 
 ### 4.2 Редактор подписки — `SubEditActivity` (также «Настроить» на карте)
@@ -209,8 +209,8 @@ fmost://… (UrlSchemeActivity) ▶  Подтверждение   │    ├─ 
 ### 4.3 Выбор приложений — `PerAppProxyActivity` (также «Приложения с обходом»)
 
 ```text
-← Выбор приложений                 [🔍] [⋮]   ⋮: Выбрать все · Инвертировать · Автовыбор ·
-[=] Использовать выбор                            Импорт из буфера · Экспорт в буфер
+← Выбор приложений                 [🔍] [⋮]   ⋮: Выбрать все · Инвертировать ·
+[=] Использовать выбор                            Импорт из буфера (Дополнить / Заменить) · Экспорт в буфер
 [=] Обход                                       обход — выбранные идут мимо VPN
 … Адрес списка приложений для обхода VPN (HTTPS)
 [Обновить список обхода]                        ошибка загрузки — текстом под полем
@@ -254,7 +254,7 @@ fmost://… (UrlSchemeActivity) ▶  Подтверждение   │    ├─ 
 
 | Раздел | Содержимое |
 |---|---|
-| Настройки интерфейса | показывать скорость, подтверждать удаление, профили в два столбца, вкладка «Все», динамические цвета, язык, тема |
+| Настройки интерфейса | показывать скорость, подтверждать удаление, динамические цвета, язык, тема |
 | Настройки VPN | IPv6, предпочитать IPv6, локальный DNS, FakeDNS, VPN DNS, дополнительный HTTP-прокси, обход LAN, адрес интерфейса, MTU, Hev TUN и его журнал/таймаут |
 | Настройки ядра | sniffing, routeOnly, локальный прокси, доступ из LAN, динамический порт, порт/логин/пароль, SOCKS5 UDP, удалённый и прямой DNS, DNS hosts, журнал, определение доменов |
 | Мультиплексирование | включение, TCP- и XUDP-соединения, QUIC |
@@ -321,10 +321,6 @@ TLS         … TLS (none/tls/reality)  … SNI  … Отпечаток  … ALP
   ведёт в «Меню» (`HomeScreen.kt`, `onOtherWays = { sheet = HomeSheet.More }`). Пункт
   «Резервирование и восстановление» там тоже есть, поэтому человек не застревает, но окно —
   мёртвый код.
-- `MainDrawerContent` (`MainDrawer.kt`) нигде не вызывается: бокового меню нет, из файла
-  используется только `enum MainDestination`.
-- Пункт `Promotion` остаётся в `MainDestination` и в `MainActivity`, но в меню не показывается;
-  убирается Legacy-планом.
 - Карта размеров `2026-11-08-fork-ui-design-map.md` в шапке и §3.7 ещё ссылается на удалённые
   `HomeCardPager.kt`, `HomeStrips.kt`, `MainServerPager.kt`, `MainBottomBar.kt` и на шторку
   серверов; сейчас эти роли у `HomeSubscriptionPager.kt`, `HomeScreen.kt` и `HomeConfiguration.kt`.
@@ -360,10 +356,9 @@ TLS         … TLS (none/tls/reality)  … SNI  … Отпечаток  … ALP
 | ТВ-вариант карты | [HomeTelevisionSubscription.kt:31](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeTelevisionSubscription.kt#L31) | меню подписок → окно |
 | Первый запуск, загрузка, подтверждение ссылки | [HomeFirstRun.kt:55](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeFirstRun.kt#L55), [HomeDownloading :160](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeFirstRun.kt#L160), [HomeLinkConfirm :177](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeFirstRun.kt#L177) | «Другие способы» → окно «Добавить» |
 | Нижние окна | [HomeSheetHost, HomeSheets.kt:75](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSheets.kt#L75), [AddSheetContent :203](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSheets.kt#L203), [MoreSheetContent :276](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSheets.kt#L276), [WaysSheetContent :306](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeSheets.kt#L306) | `FrostModal`; `Ways` удаляется |
-| Пункты меню и импорта | [MainDestination, MainDrawer.kt:37](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/MainDrawer.kt#L37), [HOME_MORE_ITEMS, HomeModels.kt:42](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeModels.kt#L42), [ImportMenuAction, MainImportMenu.kt:13](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/MainImportMenu.kt#L13), [MainMoreMenuAction :29](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/MainImportMenu.kt#L29), [ServerMenuAction :42](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/MainImportMenu.kt#L42) | группы окон |
+| Пункты меню и импорта | [MainDestination.kt](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/MainDestination.kt), [HOME_MORE_ITEMS, HomeModels.kt:42](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeModels.kt#L42), [ImportMenuAction, MainImportMenu.kt:13](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/MainImportMenu.kt#L13), [MainMoreMenuAction :29](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/MainImportMenu.kt#L29), [ServerMenuAction :42](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/MainImportMenu.kt#L42) | группы окон |
 | Диалоги главного | [rememberHomeDialogs, HomeDialogs.kt:72](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/HomeDialogs.kt#L72), [MainDialogs.kt](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/MainDialogs.kt), [ShareMethodDialog, MainImportMenu.kt:76](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/MainImportMenu.kt#L76) | `FrostConfirmModal` / `FrostModal` |
 | Переходы на экраны | [MainActivity.navigateTo :199](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/MainActivity.kt#L199) | хост разделов |
-| Неиспользуемое боковое меню | [MainDrawerContent, MainDrawer.kt](../../../FrostMost/app/src/main/java/pro/depworks/frostmost/ui/main/MainDrawer.kt) | удалить вместе с переносом `MainDestination` |
 
 ### 8.2 Дизайн-система
 

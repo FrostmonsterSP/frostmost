@@ -305,6 +305,7 @@ statusBars inset
 | Содержимое | `padding horizontal 24 · bottom 24`, шаг `12.dp` |
 | Группа | подпись `labelMedium` `onSurfaceVariant`, отступ сверху `8.dp`; пункты в 1 колонку (< 600 dp) или 2 (≥ 600 dp, только по центру), промежуток `8.dp` |
 | Пункт | `frostInnerColors()`, `FrostRadius.tile`, высота ≥ `48.dp`, `padding horizontal 16 · vertical 8`, значок `22.dp`, до 2 строк; опасный — `colorScheme.error` |
+| Пояснение | одна строка над командами (`FrostActionModal`, `note`): `bodyMedium`, приглушённый цвет; «Поделиться ссылкой на подписку» и импорт приложений |
 | Выбор | строка-радио `frostInnerColors()`, `FrostRadius.tile`, высота ≥ `48.dp`, шаг `4.dp` |
 | Кнопки | ряд в конце: «Отмена» — `FrostTextButton`, подтверждение — `FrostPrimaryButton`; удаление — текст `error` со значком корзины |
 | Появление | снизу — выезд + проявление, по центру — проявление + масштаб от 0.96; `HOME_MOTION_STANDARD_MS` (180 мс) |
