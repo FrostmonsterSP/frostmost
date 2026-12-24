@@ -336,9 +336,9 @@ the file's timestamp before installing it.
   The applied selection enables bypass and must reach a running VPN through service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.0.1` (code 760). `develop` carries the unstable `1.0.2rc2+<sha>` (code 763);
+- The latest release is `1.0.1` (code 760). `develop` carries the unstable `1.0.2rc3+<sha>` (code 764);
   CI publishes every push to `develop` as a candidate prerelease and every push to `master` as a stable
-  release, both tagged with `versionName`. Release `1.0.2` needs code 764 or higher.
+  release, both tagged with `versionName`. Release `1.0.2` needs code 765 or higher.
 - The updater tries the local proxy before a direct connection, because the app is excluded from its own
   VPN; do not swap the order. `fork.releaseCertSha256` must match the release keystore. A debug build
   cannot be updated to a release: Android reports a package conflict.
