@@ -13,7 +13,14 @@ cat > "$ROOT/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >> "$CASE/calls"
 case "$*" in
+  "api repos/o/r/commits/develop "*) cat "$CASE/head" ;;
+  "api repos/o/r --jq .default_branch") echo master ;;
   "api repos/o/r/releases/tags/unstable")
+    # After the deletion only a case that keeps the release still has it.
+    if grep -q "^release delete" "$CASE/calls" && [ ! -f "$CASE/release-survives" ]; then
+      echo 'gh: Not Found (HTTP 404)' >&2
+      exit 1
+    fi
     [ -f "$CASE/release.json" ] && { cat "$CASE/release.json"; exit 0; }
     cat "$CASE/release.error" >&2
     exit 1 ;;
@@ -21,6 +28,14 @@ case "$*" in
   "api --paginate repos/o/r/releases"*) cat "$CASE/drafts" ;;
   "api -X POST repos/o/r/releases "*) echo 42 ;;
   "release upload "*) [ ! -f "$CASE/upload-fails" ] ;;
+  "release delete "*) [ ! -f "$CASE/delete-fails" ] ;;
+  "api -X PATCH "*)
+    # Refuses as many publications as the case asks for.
+    left=$(cat "$CASE/refusals")
+    [ "$left" -eq 0 ] && exit 0
+    echo $((left - 1)) > "$CASE/refusals"
+    echo 'gh: Resource not accessible by integration (HTTP 403)' >&2
+    exit 1 ;;
 esac
 STUB
 chmod +x "$ROOT/bin/gh"
@@ -32,6 +47,8 @@ new_case() {
   mkdir -p "$CASE/files"
   : > "$CASE/calls"
   : > "$CASE/drafts"
+  echo 0 > "$CASE/refusals"
+  echo bbbbbbbb00000000000000000000000000000000 > "$CASE/head"
   echo 'gh: Not Found (HTTP 404)' > "$CASE/release.error"
   echo '{"versionName":"1.0.2rc5+bbbbbbbb","versionCode":767,"commitTime":2000}' > "$CASE/files/update.json"
   touch "$CASE/files/frostmost_1.0.2rc5+bbbbbbbb_arm64-v8a.apk"
@@ -46,7 +63,7 @@ published() {
 run() {
   STATUS=0
   CASE="$CASE" PATH="$ROOT/bin:$PATH" GH_TOKEN=x GITHUB_REPOSITORY=o/r \
-    GITHUB_SHA=bbbbbbbb00000000000000000000000000000000 \
+    GITHUB_SHA=bbbbbbbb00000000000000000000000000000000 GITHUB_REF_NAME=develop RETRY_DELAY=0 \
     bash "$SCRIPT" "$CASE/files" > "$CASE/out" 2>&1 || STATUS=$?
 }
 
@@ -90,5 +107,22 @@ new_case needs-a-manifest; rm "$CASE/files/update.json"; run; expect 1 ""
 new_case needs-a-complete-manifest; echo '{"versionName":"1.0.2"}' > "$CASE/files/update.json"; run; expect 1 ""
 new_case removes-a-draft-of-a-failed-run; echo 7 > "$CASE/drafts"; run; expect 0 "drop-draft draft upload publish"
 grep -q "api -X DELETE repos/o/r/releases/7" "$CASE/calls" || { echo "FAIL $NAME: wrong draft"; FAILED=1; }
+
+# GitHub may refuse a commit that is no longer the head of its branch. The newer push has its own run.
+new_case leaves-the-release-to-a-newer-push; published 1999; echo cccccccc > "$CASE/head"; run
+expect 0 "draft upload drop-draft"
+new_case stops-when-the-branch-is-unreadable; published 1999; rm "$CASE/head"; run; expect 1 "draft upload"
+new_case repeats-a-refused-publication; published 1999; echo 2 > "$CASE/refusals"; run
+expect 0 "draft upload delete publish publish publish"
+# The release matters more than the commit of its tag: without it unstable builds get no updates.
+new_case publishes-on-the-default-branch-at-last; published 1999; echo 3 > "$CASE/refusals"; run
+expect 0 "draft upload delete publish publish publish publish"
+tail -1 "$CASE/calls" | grep -q -- "-f target_commitish=master " || { echo "FAIL $NAME: wrong target"; FAILED=1; }
+new_case fails-when-nothing-is-published; published 1999; echo 9 > "$CASE/refusals"; run
+expect 1 "draft upload delete publish publish publish publish"
+new_case ignores-a-tag-that-was-not-deleted; published 1999; touch "$CASE/delete-fails"; run
+expect 0 "draft upload delete publish"
+new_case keeps-a-release-that-was-not-deleted; published 1999; touch "$CASE/delete-fails" "$CASE/release-survives"; run
+expect 1 "draft upload delete"
 
 exit "$FAILED"

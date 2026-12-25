@@ -3,7 +3,7 @@
 #
 # Usage: publish-unstable.sh FILES_DIR
 # FILES_DIR holds the APKs, their signatures, the public key and update.json.
-# Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA.
+# Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_REF_NAME, GITHUB_SHA; RETRY_DELAY in seconds is optional.
 #
 # The new release is complete as a draft before the published one is deleted, so a failed upload
 # leaves the published release in place. Between the deletion and the publication the tag is missing
@@ -57,8 +57,38 @@ ID=$(gh api -X POST "$RELEASES" -f tag_name="$DRAFT_TAG" -f target_commitish="$G
   -f name="FrostMost $VERSION (unstable)" -F draft=true -F prerelease=true --jq .id)
 gh release upload "$DRAFT_TAG" "$FILES_DIR"/* --repo "$GITHUB_REPOSITORY"
 
-if [ "$EXISTS" = true ]; then
-  gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+# GitHub may refuse to publish a commit that is not the head of its branch when the commit changes a
+# workflow. Such a refusal would come after the deletion, so leave the release to the newer push.
+HEAD_SHA=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha) ||
+  fail "Could not read the head of $GITHUB_REF_NAME."
+if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+  gh api -X DELETE "$RELEASES/$ID"
+  echo "::notice::$GITHUB_REF_NAME has moved on to $HEAD_SHA; its own run publishes the newer build."
+  exit 0
 fi
-gh api -X PATCH "$RELEASES/$ID" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" \
-  -F draft=false -F prerelease=true -f make_latest=false --jq .html_url
+
+if [ "$EXISTS" = true ] && ! gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes; then
+  # The release is deleted before its tag. A tag left behind does not stop the publication.
+  if gh api "$RELEASES/tags/$TAG" > /dev/null; then
+    fail "Could not delete the published release $TAG; it stays in place."
+  fi
+  echo "::warning::The tag $TAG was not deleted and may name an older commit."
+fi
+
+publish() { # TARGET
+  gh api -X PATCH "$RELEASES/$ID" -f tag_name="$TAG" -f target_commitish="$1" \
+    -F draft=false -F prerelease=true -f make_latest=false --jq .html_url
+}
+
+# No release is published from here on, so a refusal must not end the run at once.
+for attempt in 1 2 3; do
+  if publish "$GITHUB_SHA"; then
+    exit 0
+  fi
+  echo "::warning::Publication attempt $attempt failed."
+  sleep "${RETRY_DELAY:-10}"
+done
+# Unstable builds need the release more than its tag needs the right commit; update.json names the build.
+DEFAULT_BRANCH=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
+publish "$DEFAULT_BRANCH" || fail "The unstable release is missing. Publish the draft $DRAFT_TAG by hand with the tag $TAG."
+echo "::warning::The tag $TAG names $DEFAULT_BRANCH instead of $GITHUB_SHA."
