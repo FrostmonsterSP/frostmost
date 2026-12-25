@@ -223,7 +223,17 @@ Run each scenario once in HEV mode and once in built-in mode.
 Zeptun is the first candidate to replace HEV: on Linux it does not wake up with silent sessions (HEV: 4 times a second)
 and costs less CPU per GiB. The prototype can be written without a phone. Whether it ships is decided by Task 9.
 
-The branch is `bench/zeptun`, Zeptun is pinned to `v1.1.3`. HEV stays the default and the fallback.
+**Status: postponed by the owner on 25 December 2026, nothing is written yet.** To resume:
+
+1. Start from a commit that contains `0a1f3ac1` (branch `feat/session-readiness` until it is merged): the prototype
+   relies on `Tun2SocksControl.isTun2SocksRunning()` and on the order of a stop from there.
+2. Look at the releases of [Zeptun](https://github.com/Noisemux/zeptun) and HEV since then. A newer Zeptun may already
+   report its state (step 2), and a newer HEV may no longer wake up with silent sessions. Repeat the idle comparison with
+   `.tmp/geo-tun-research/deliver/measurements/idle.py`; its README says how.
+3. Steps 1–5 need no phone. Step 6 and the decision do.
+
+The branch is `bench/zeptun`, Zeptun is pinned to `v1.1.3` or to the release chosen above. HEV stays the default and the
+fallback.
 
 - [ ] **Step 1: Library.** Build `libzeptun.so` and `libzeptun-jni.so` from the tag for the four ABIs, or take the release
   files and record their SHA-256. Record the size added to the APK.
