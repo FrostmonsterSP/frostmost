@@ -695,6 +695,7 @@
     <string name="home_reason_config">Настройки этого сервера не читаются: возможно, провайдер их поменял. Обновите подписку. Если не поможет, выберите другой сервер.</string>
     <string name="home_reason_core">Не удалось запустить подключение к этому серверу. Повторите или выберите другой сервер.</string>
     <string name="home_reason_interface">Android не дал создать VPN-подключение. Отключите другие VPN-приложения и повторите.</string>
+    <string name="home_reason_tunnel">Не удалось направить трафик в VPN. Повторите. Если не поможет, перезагрузите устройство.</string>
     <string name="home_reason_timeout">Подключение заняло слишком много времени. Проверьте интернет, повторите или выберите другой сервер.</string>
     <string name="home_reason_unknown">VPN не запустился. Повторите или выберите другой сервер.</string>
     <string name="home_reason_update_retry">Обновить и повторить</string>

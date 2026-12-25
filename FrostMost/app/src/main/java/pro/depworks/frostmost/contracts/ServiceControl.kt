@@ -28,6 +28,14 @@ interface ServiceControl {
     fun vpnProtect(socket: Int): Boolean
 
     /**
+     * Checks the engine that carries traffic from the VPN interface to the core.
+     * Only the VPN service can run one apart from the core; the other run modes have none to lose.
+     *
+     * @return False when the engine should run and does not, so that traffic would go nowhere.
+     */
+    fun isTunnelReady(): Boolean = true
+
+    /**
      * Declares the networks the tunnel runs on top of.
      * Only meaningful for the VPN service, the other run modes have no interface to report.
      *

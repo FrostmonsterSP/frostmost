@@ -64,7 +64,10 @@ object CoreServiceManager {
     private var networkMonitor: NetworkMonitor? = null
     private val connectionTestScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** How long a start waits on the main thread for the previous core to release its port. */
+    /**
+     * How long a stop waits for the core before it closes the VPN interface anyway, and how long a start
+     * waits on the main thread for the previous core to release its port.
+     */
     private const val CORE_STOP_TIMEOUT_MS = 2_000L
 
     // Owns the work that must outlive one service instance: stopping the core and restarting the service.
@@ -124,7 +127,8 @@ object CoreServiceManager {
      * @return True when the service has to start; the id of the attempt is then remembered for the reply.
      */
     fun acceptStart(service: Service, intent: Intent?, startInFlight: Boolean = false): Boolean {
-        val coreRunning = isRunning() && stopJob?.isActive != true
+        // In this order: while the core is stopping, isRunning() blocks until it is down.
+        val coreRunning = stopJob?.isActive != true && isRunning()
         return when (startDecision(coreRunning, startInFlight, isRecovering)) {
             StartDecision.START -> {
                 startAttempt = intent?.getStringExtra(MessageHelper.EXTRA_REQUEST_ID)
@@ -171,8 +175,7 @@ object CoreServiceManager {
             return false
         }
 
-        awaitCoreStop()
-        if (isRunning()) {
+        if (!awaitCoreStop() || isRunning()) {
             LogUtil.w(AppConfig.TAG, "StartCore-Manager: Core already running")
             reportStartFailure(service, StartFailure.CORE_FAILED)
             return false
@@ -195,12 +198,14 @@ object CoreServiceManager {
     /**
      * A restart starts again while the previous core may still be closing its port, and a core started
      * then would fail. The wait blocks the calling service on purpose and is bounded.
+     * @return False when the previous core is still there.
      */
-    private fun awaitCoreStop() {
+    private fun awaitCoreStop(): Boolean {
         val pending = synchronized(reloadLock) { listOfNotNull(stopJob, reloadJob) }.filter { it.isActive }
-        if (pending.isEmpty()) return
-        runBlocking { withTimeoutOrNull(CORE_STOP_TIMEOUT_MS) { pending.joinAll() } }
-            ?: LogUtil.w(AppConfig.TAG, "StartCore-Manager: previous core is still stopping")
+        if (pending.isEmpty()) return true
+        if (runBlocking { withTimeoutOrNull(CORE_STOP_TIMEOUT_MS) { pending.joinAll() } } != null) return true
+        LogUtil.w(AppConfig.TAG, "StartCore-Manager: previous core is still stopping")
+        return false
     }
 
     private fun resolveLaunchProfile(): SelectedProfileResolver.Result.Found {
@@ -278,6 +283,11 @@ object CoreServiceManager {
         if (!isRunning()) {
             throw CoreStartException(StartFailure.CORE_FAILED, "Core failed to start")
         }
+        // The tunnel was launched before the core. It gives no sign when it is ready, only when it has
+        // died, so this finds a setup that failed while the core was starting, not a later failure.
+        if (serviceControl?.get()?.isTunnelReady() == false) {
+            throw CoreStartException(StartFailure.TUNNEL_FAILED, "Tunnel is not running")
+        }
 
         if (browserDialer != null) {
             browserDialer!!.stop()
@@ -304,11 +314,17 @@ object CoreServiceManager {
     /**
      * Stops the V2Ray core service.
      * Unregisters broadcast receivers, stops notifications, and shuts down plugins.
-     * @return True if the core was stopped successfully, false otherwise.
+     * The core itself stops in the background; "stopped" is reported when that is done.
+     * @param releaseInterface Closes the VPN interface the core was started with. It runs off the main thread.
+     * @return True if the stop was started, false when there is no service to stop.
      */
-    fun stopCoreLoop(): Boolean {
+    fun stopCoreLoop(releaseInterface: () -> Unit = {}): Boolean {
         connectionTestScope.coroutineContext.cancelChildren()
-        val service = getService() ?: return false
+        val service = getService()
+        if (service == null) {
+            releaseInterface()
+            return false
+        }
 
         networkMonitor?.unregister()
         synchronized(reloadLock) {
@@ -318,9 +334,8 @@ object CoreServiceManager {
         }
         currentVpnInterface = null
 
-        if (isRunning()) {
-            stopJob = lifecycleScope.launch(Dispatchers.IO) { stopLoop() }
-        }
+        // The service may be destroyed before the core is down.
+        requestStop(service.applicationContext, releaseInterface)
 
         // Close existing browser dialer
         CoreNativeManager.reconcileBrowserDialer("")
@@ -329,7 +344,6 @@ object CoreServiceManager {
             browserDialer = null
         }
 
-        MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_STOP_SUCCESS, "")
         NotificationManager.cancelNotification()
 
         try {
@@ -339,6 +353,25 @@ object CoreServiceManager {
         }
 
         return true
+    }
+
+    private fun requestStop(context: Context, releaseInterface: () -> Unit): Unit = synchronized(reloadLock) {
+        val pending = listOfNotNull(stopJob, reloadJob)
+        stopJob = lifecycleScope.launch(Dispatchers.IO) {
+            finishStop(
+                timeoutMs = CORE_STOP_TIMEOUT_MS,
+                stopCore = {
+                    // A cancelled reload can still be starting a core on the interface to be closed.
+                    pending.joinAll()
+                    if (isRunning()) stopLoop()
+                },
+                release = releaseInterface,
+                report = { coreStopped ->
+                    if (!coreStopped) LogUtil.w(AppConfig.TAG, "StartCore-Manager: core is still stopping, interface released")
+                    MessageHelper.sendMsg2UI(context, AppConfig.MSG_STATE_STOP_SUCCESS, "")
+                },
+            )
+        }
     }
 
     private fun stopLoop() {

@@ -692,6 +692,7 @@
     <string name="home_reason_config">The settings of this server can\'t be read. The provider may have changed them. Update the subscription. If that doesn\'t help, choose another server.</string>
     <string name="home_reason_core">The connection to this server didn\'t start. Try again or choose another server.</string>
     <string name="home_reason_interface">Android didn\'t let the app create a VPN connection. Turn off other VPN apps and try again.</string>
+    <string name="home_reason_tunnel">The app couldn\'t route traffic into the VPN. Try again. If that doesn\'t help, restart the device.</string>
     <string name="home_reason_timeout">Connecting took too long. Check the internet, try again or choose another server.</string>
     <string name="home_reason_unknown">VPN didn\'t start. Try again or choose another server.</string>
     <string name="home_reason_update_retry">Update and try again</string>

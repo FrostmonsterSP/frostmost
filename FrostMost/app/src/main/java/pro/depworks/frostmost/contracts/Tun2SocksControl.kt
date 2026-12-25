@@ -9,8 +9,15 @@ interface Tun2SocksControl {
     /**
      * Starts the tun2socks process with the appropriate parameters.
      * This initializes the VPN tunnel and connects it to the SOCKS proxy.
+     * @return False when the engine did not start. True only means that it was launched: whether it
+     * survived its own setup is answered by [isTun2SocksRunning].
      */
-    fun startTun2Socks()
+    fun startTun2Socks(): Boolean
+
+    /**
+     * Checks if the engine is alive.
+     */
+    fun isTun2SocksRunning(): Boolean
 
     /**
      * Stops the tun2socks process and cleans up resources.

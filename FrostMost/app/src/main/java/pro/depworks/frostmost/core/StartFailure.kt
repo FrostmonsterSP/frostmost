@@ -17,6 +17,9 @@ enum class StartFailure {
     /** Android did not create the VPN interface. */
     VPN_INTERFACE,
 
+    /** The engine that carries traffic from the VPN interface to the core did not start or has died. */
+    TUNNEL_FAILED,
+
     /** Android's VPN permission is missing. */
     PERMISSION,
 
