@@ -200,18 +200,10 @@ object UpdateCheckerManager {
         if (includeUnstable || !isReleaseVersion(versionName)) UpdateChannel.UNSTABLE else UpdateChannel.STABLE
 
     internal fun isReleaseVersion(versionName: String): Boolean =
-        '+' !in versionName && parseVersion(versionName).preRelease.isEmpty()
+        RELEASE_VERSION.matches(versionName)
 
-    /**
-     * Whether a build with [installed] is offered [version], the newest release of its channel: a later
-     * version, or another build of the same one (`1.0.2rc3+71a6de36` and `1.0.2rc3+b2dfe858`).
-     */
-    internal fun isUpdate(version: String, installed: String): Boolean {
-        val order = compareVersions(version, installed)
-        return order > 0 || order == 0 && buildOf(version).isNotEmpty() && buildOf(version) != buildOf(installed)
-    }
-
-    private fun buildOf(version: String): String = version.substringAfter('+', "")
+    /** A plain version with an optional numeric revision; the workflow uses the same rule. */
+    private val RELEASE_VERSION = Regex("""\d+(\.\d+)*(-\d+)?""")
 
     /** ABIs whose native libraries the APK carries, read from its `lib/<abi>/` entries. */
     internal fun apkAbis(apk: File): Set<String> = runCatching {
@@ -250,84 +242,6 @@ object UpdateCheckerManager {
     /** Whether a downloaded APK carries exactly the native libraries its asset name promises. */
     internal fun matchesAbi(apkAbis: Set<String>, expectedAbi: String): Boolean =
         if (expectedAbi == UNIVERSAL_ABI) apkAbis.size > 1 else apkAbis == setOf(expectedAbi)
-
-    internal fun compareVersions(version1: String, version2: String): Int {
-        val v1 = parseVersion(version1)
-        val v2 = parseVersion(version2)
-
-        for (i in 0 until maxOf(v1.numbers.size, v2.numbers.size)) {
-            val num1 = v1.numbers.getOrElse(i) { 0 }
-            val num2 = v2.numbers.getOrElse(i) { 0 }
-            if (num1 != num2) return if (num1 > num2) 1 else -1
-        }
-
-        // Same numbers: a plain release outranks its own pre-release, and among
-        // pre-releases the larger suffix wins (rc2 > rc1). Shorter suffixes sort
-        // first, so 0.9.0rc < 0.9.0rc1 < 0.9.0.
-        if (v1.preRelease == v2.preRelease) return 0
-        if (v1.preRelease.isEmpty()) return 1
-        if (v2.preRelease.isEmpty()) return -1
-        return comparePreRelease(v1.preRelease, v2.preRelease)
-    }
-
-    /** Runs of digits compare as numbers, everything else as text: rc2 < rc10. */
-    private fun comparePreRelease(a: String, b: String): Int {
-        val left = PRE_RELEASE_PART.findAll(a).map { it.value }.toList()
-        val right = PRE_RELEASE_PART.findAll(b).map { it.value }.toList()
-        for ((x, y) in left.zip(right)) {
-            val result = if (x[0].isDigit() && y[0].isDigit()) {
-                x.toBigInteger().compareTo(y.toBigInteger())
-            } else {
-                x.compareTo(y)
-            }
-            if (result != 0) return result.coerceIn(-1, 1)
-        }
-        return left.size.compareTo(right.size)
-    }
-
-    /**
-     * Parses a release tag or version name such as `0.9.0rc`, `v0.9.0-rc1`, `1.0.0-2` or `2.3.15`.
-     *
-     * Only the leading digits of each dot-separated segment are compared numerically; anything
-     * after them (`rc`, `-rc1`, `beta`) is kept as a pre-release marker. The previous
-     * implementation called `toInt()` on the whole segment, which threw
-     * `NumberFormatException` on any version carrying a suffix and made update checks fail.
-     */
-    internal fun parseVersion(version: String): ParsedVersion {
-        val normalized = version.trim().removePrefix("v").removePrefix("V").substringBefore('+')
-        val numbers = mutableListOf<Int>()
-        val preRelease = StringBuilder()
-
-        // The pre-release marker starts at the first segment that is not purely numeric,
-        // and everything from there on belongs to it, so `1.0.0-rc.1` keeps "rc.1".
-        var inPreRelease = false
-        normalized.split(".").forEach { segment ->
-            if (inPreRelease) {
-                preRelease.append(segment)
-                return@forEach
-            }
-            val digits = segment.takeWhile { it.isDigit() }
-            if (digits.isEmpty() || digits.length != segment.length) {
-                inPreRelease = true
-                preRelease.append(segment.removePrefix(digits))
-            }
-            numbers += digits.toIntOrNull() ?: 0
-        }
-
-        // A purely numeric `-N` suffix is a release revision, not a pre-release:
-        // 1.0.0 < 1.0.0-2 < 1.0.0-3 < 1.0.1rc < 1.0.1.
-        if (REVISION.matches(preRelease)) {
-            numbers += preRelease.substring(1).toInt()
-            preRelease.clear()
-        }
-
-        return ParsedVersion(numbers, preRelease.toString().trimStart('-', '+', '_', ' '))
-    }
-
-    private val PRE_RELEASE_PART = Regex("[0-9]+|[^0-9]+")
-    private val REVISION = Regex("-\\d{1,9}")
-
-    internal data class ParsedVersion(val numbers: List<Int>, val preRelease: String)
 
     internal data class SelectedApk(val asset: GitHubRelease.Asset, val abi: String)
 

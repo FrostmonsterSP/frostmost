@@ -18,6 +18,7 @@ import pro.depworks.frostmost.BuildConfig
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.AppUpdateOffer
 import pro.depworks.frostmost.dto.CheckUpdateResult
+import pro.depworks.frostmost.dto.ReleaseManifest
 import pro.depworks.frostmost.enums.NotificationChannelType
 import pro.depworks.frostmost.helper.NotificationHelper
 import pro.depworks.frostmost.receiver.AppUpdateDismissReceiver
@@ -54,33 +55,35 @@ object AppUpdateReminder {
     }
 
     /** The release to offer now, or null when there is none or the user has already answered. */
-    fun pendingOffer(): AppUpdateOffer? = visibleOffer(
-        offer = MmkvManager.decodeSettingsString(AppConfig.PREF_APP_UPDATE_OFFER)
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { JsonUtil.fromJsonSafe(it, AppUpdateOffer::class.java) },
-        installedVersion = BuildConfig.VERSION_NAME,
+    fun pendingOffer(context: Context): AppUpdateOffer? = visibleOffer(
+        offer = storedOffer(),
+        source = InstallSourceResolver.resolve(context),
+        installed = ReleaseManifest(BuildConfig.VERSION_NAME, BuildConfig.BASE_VERSION_CODE, BuildConfig.COMMIT_TIME),
         dismissedVersion = MmkvManager.decodeSettingsString(AppConfig.PREF_APP_UPDATE_DISMISSED),
         acceptedVersion = acceptedVersion,
         includeUnstable = includeUnstable(),
     )
 
+    internal fun storedOffer(): AppUpdateOffer? =
+        MmkvManager.decodeSettingsString(AppConfig.PREF_APP_UPDATE_OFFER)
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { JsonUtil.fromJsonSafe(it, AppUpdateOffer::class.java) }
+
     internal fun visibleOffer(
         offer: AppUpdateOffer?,
-        installedVersion: String,
+        source: UpdateSource,
+        installed: ReleaseManifest,
         dismissedVersion: String?,
         acceptedVersion: String?,
         includeUnstable: Boolean,
     ): AppUpdateOffer? = offer?.takeIf {
-        val channel = UpdateCheckerManager.channelFor(installedVersion, includeUnstable)
+        val channel = UpdateCheckerManager.channelFor(installed.versionName, includeUnstable)
         // The setting may have been turned off, or the update installed, since the check.
-        (!it.isPreRelease || channel == UpdateCheckerManager.UpdateChannel.UNSTABLE) &&
-            isNewer(it.version, installedVersion) &&
-            isNewer(it.version, dismissedVersion) &&
-            isNewer(it.version, acceptedVersion)
+        !source.isStore &&
+            (!it.isPreRelease || channel == UpdateCheckerManager.UpdateChannel.UNSTABLE) &&
+            ReleaseChannel.isUpdate(it.versionCode, it.commitTime, installed.versionCode, installed.commitTime) &&
+            it.version != dismissedVersion && it.version != acceptedVersion
     }
-
-    private fun isNewer(version: String, than: String?): Boolean =
-        than.isNullOrEmpty() || UpdateCheckerManager.isUpdate(version, than)
 
     /** The user refused [version]: neither the notification nor the window offers it again. */
     fun dismiss(context: Context, version: String) {
@@ -90,7 +93,7 @@ object AppUpdateReminder {
 
     /** The user chose to update; the update screen takes over from here. */
     fun accept(context: Context) {
-        pendingOffer()?.let { acceptedVersion = it.version }
+        pendingOffer(context)?.let { acceptedVersion = it.version }
         cancelNotification(context)
     }
 
@@ -103,16 +106,18 @@ object AppUpdateReminder {
     /** Stores the outcome of a check. A release that is no longer published is not offered either. */
     internal fun store(result: CheckUpdateResult) {
         val version = result.latestVersion?.takeIf { result.hasUpdate }
-        val offer = version?.let { AppUpdateOffer(it, result.releaseNotes, result.isPreRelease) }
+        val offer = version?.let {
+            AppUpdateOffer(it, result.releaseNotes, result.isPreRelease, result.versionCode, result.commitTime)
+        }
         MmkvManager.encodeSettings(AppConfig.PREF_APP_UPDATE_OFFER, offer?.let(JsonUtil::toJson).orEmpty())
     }
 
     /** One notification per version: a check repeated the next day must not bring it back. */
     internal fun shouldNotify(offer: AppUpdateOffer?, notifiedVersion: String?): Boolean =
-        offer != null && isNewer(offer.version, notifiedVersion)
+        offer != null && offer.version != notifiedVersion
 
     private fun notifyOnce(context: Context) {
-        val offer = pendingOffer()
+        val offer = pendingOffer(context)
         if (offer == null) {
             cancelNotification(context)
             return

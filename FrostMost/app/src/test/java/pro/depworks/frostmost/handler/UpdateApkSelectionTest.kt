@@ -135,15 +135,6 @@ class UpdateApkSelectionTest {
     }
 
     @Test
-    fun numericSuffixIsARevisionNotAPreRelease() {
-        assertTrue(UpdateCheckerManager.compareVersions("1.0.0-2", "1.0.0") > 0)
-        assertTrue(UpdateCheckerManager.compareVersions("1.0.0-3", "1.0.0-2") > 0)
-        assertTrue(UpdateCheckerManager.compareVersions("1.0.1rc", "1.0.0-2") > 0)
-        assertTrue(UpdateCheckerManager.compareVersions("1.0.0-rc1", "1.0.0") < 0)
-        assertEquals(0, UpdateCheckerManager.compareVersions("v1.0.0-2", "1.0.0-2"))
-    }
-
-    @Test
     fun installerSelectsTheUpdateSource() {
         assertEquals(UpdateSource.GOOGLE_PLAY, InstallSourceResolver.fromInstaller("com.android.vending"))
         assertEquals(UpdateSource.FDROID, InstallSourceResolver.fromInstaller("org.fdroid.fdroid"))

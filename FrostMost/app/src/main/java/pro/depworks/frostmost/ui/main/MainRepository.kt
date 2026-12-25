@@ -284,7 +284,7 @@ class MainRepository(
 
     override fun scheduleAppUpdateCheck() = AppUpdateReminder.schedule(app)
 
-    override fun pendingAppUpdate(): AppUpdateOffer? = AppUpdateReminder.pendingOffer()
+    override fun pendingAppUpdate(): AppUpdateOffer? = AppUpdateReminder.pendingOffer(app)
 
     override fun dismissAppUpdate(version: String) = AppUpdateReminder.dismiss(app, version)
 
