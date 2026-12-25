@@ -80,9 +80,10 @@ v2rayNG is a source of code, not a dependency.
   for comparison and porting. Never push to them.
 - Inherited code is FrostMost code. Once touched, it follows these guides; coming from upstream is
   not a reason to keep a behavior or a pattern.
-- Remove the remaining upstream ties (root and Tasker, upstream URLs)
-  through `docs/superpowers/plans/2026-12-22-frostmost-legacy.md`, not ad hoc. Replacing the
-  `AndroidLibXrayLite` submodule with a FrostMost-owned core integration is a separate decision.
+- Remove the remaining upstream ties through
+  `docs/superpowers/plans/2026-12-22-frostmost-legacy.md`, not ad hoc. Root mode stays: do not
+  remove it as an upstream tie. Replacing the `AndroidLibXrayLite` submodule with a FrostMost-owned
+  core integration is a separate decision.
 
 ## Project boundaries
 
@@ -96,9 +97,8 @@ v2rayNG is a source of code, not a dependency.
 - `core/` owns native configuration and lifecycle, `handler/` data and application operations,
   `service/` Android services, and `ui/` Compose activities, components, and ViewModels. Put new
   code in its owner unless a scoped guide names a narrower owner.
-- Shared lifecycle and configuration code must retain VPN, proxy-only, and root-mode branches
-  until stage 3 of the Legacy plan removes root mode. Change one mode only when task scope names
-  it; gate the change and preserve the other modes.
+- Shared lifecycle and configuration code must retain VPN, proxy-only, and root-mode branches.
+  Change one mode only when task scope names it; gate the change and preserve the other modes.
 - `AndroidLibXrayLite` is native-core source. `FrostMost/app/libs/libv2ray.aar` and the HEV libraries
   are generated inputs; do not modify or commit them unless task scope upgrades a native dependency.
   Such a PR must identify the source revision and verify every app-declared ABI.
