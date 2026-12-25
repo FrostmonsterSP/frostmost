@@ -25,7 +25,9 @@ abstract class MmkvStorageTestCase {
     protected val mainValues = mutableMapOf<String, String>()
     protected val subValues = mutableMapOf<String, String>()
     protected val settingsValues = mutableMapOf<String, String>()
-    private val profileValues = mutableMapOf<String, String>()
+    protected val profileValues = mutableMapOf<String, String>()
+    protected val affiliationValues = mutableMapOf<String, String>()
+    protected val rawValues = mutableMapOf<String, String>()
 
     @BeforeEach
     fun prepareStorage() {
@@ -33,10 +35,23 @@ abstract class MmkvStorageTestCase {
         subValues.clear()
         settingsValues.clear()
         profileValues.clear()
+        affiliationValues.clear()
+        rawValues.clear()
         stub(main, mainValues)
         stub(subs, subValues)
         stub(settings, settingsValues)
         stub(profiles, profileValues)
+        stub(affiliations, affiliationValues)
+        stub(raws, rawValues)
+        stubBatchRemoval(profiles, profileValues)
+        stubBatchRemoval(affiliations, affiliationValues)
+        stubBatchRemoval(raws, rawValues)
+    }
+
+    private fun stubBatchRemoval(storage: MMKV, values: MutableMap<String, String>) {
+        whenever(storage.removeValuesForKeys(any())).thenAnswer {
+            it.getArgument<Array<String>>(0).forEach(values::remove)
+        }
     }
 
     private fun stub(storage: MMKV, values: MutableMap<String, String>) {
@@ -47,6 +62,10 @@ abstract class MmkvStorageTestCase {
             true
         }
         whenever(storage.allKeys()).thenAnswer { values.keys.toTypedArray() }
+        whenever(storage.remove(any())).thenAnswer {
+            values.remove(it.getArgument<String>(0))
+            storage
+        }
     }
 
     companion object {
@@ -61,17 +80,26 @@ abstract class MmkvStorageTestCase {
                 it.`when`<MMKV> { MMKV.mmkvWithID("PROFILE_FULL_CONFIG", MMKV.MULTI_PROCESS_MODE) }.thenReturn(profiles)
                 MmkvManager.decodeSubscriptions()
                 MmkvManager.decodeSettingsString("test-initialize")
+                it.`when`<MMKV> { MMKV.mmkvWithID("SERVER_AFF", MMKV.MULTI_PROCESS_MODE) }.thenReturn(affiliations)
+                it.`when`<MMKV> { MMKV.mmkvWithID("SERVER_RAW", MMKV.MULTI_PROCESS_MODE) }.thenReturn(raws)
                 MmkvManager.decodeServerConfig("test-initialize")
+                MmkvManager.decodeServerAffiliationInfo("test-initialize")
+                MmkvManager.decodeServerRaw("test-initialize")
             }
         }
 
-        // The subclass can override the native lock and unlock methods used to publish the index.
-        internal val main: MMKV = Mockito.mock(
+        // The subclass can override native methods: lock and unlock, used to publish the index, and
+        // the batch removal of the server stores.
+        private fun nativeMock(): MMKV = Mockito.mock(
             MMKV::class.java,
             Mockito.withSettings().mockMaker(MockMakers.SUBCLASS),
         )
+
+        internal val main: MMKV = nativeMock()
         internal val subs: MMKV = mock()
         internal val settings: MMKV = mock()
-        private val profiles: MMKV = mock()
+        private val profiles: MMKV = nativeMock()
+        private val affiliations: MMKV = nativeMock()
+        private val raws: MMKV = nativeMock()
     }
 }

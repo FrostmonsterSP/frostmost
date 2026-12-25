@@ -428,8 +428,7 @@ object MmkvManager {
         if (getSelectServer() == guid) {
             mainStorage.remove(KEY_SELECTED_SERVER)
         }
-        profileFullStorage.remove(guid)
-        serverAffStorage.remove(guid)
+        removeProfilePayloads(listOf(guid))
     }
 
     /**
@@ -442,13 +441,10 @@ object MmkvManager {
         val serverList = decodeServerList(subId)
 
         // Remove all servers in the list
-        serverList.forEach { guid ->
-            if (getSelectServer() == guid) {
-                mainStorage.remove(KEY_SELECTED_SERVER)
-            }
-            profileFullStorage.remove(guid)
-            serverAffStorage.remove(guid)
+        if (getSelectServer() in serverList) {
+            mainStorage.remove(KEY_SELECTED_SERVER)
         }
+        removeProfilePayloads(serverList)
 
         serverList.clear()
         encodeServerList(serverList, subId)
@@ -628,11 +624,13 @@ object MmkvManager {
                 selectedServer = getSelectServer(),
             ) ?: return@synchronized null
 
-            if (orphans.isNotEmpty()) {
-                val keys = orphans.toTypedArray()
-                profileFullStorage.removeValuesForKeys(keys)
-                serverAffStorage.removeValuesForKeys(keys)
-                serverRawStorage.removeValuesForKeys(keys)
+            removeProfilePayloads(orphans)
+            // Older versions left the raw configuration behind when a server was deleted. A raw entry
+            // is always written after its profile, so one without a profile belongs to no server.
+            // An empty profile store can also mean a damaged one, so then nothing is removed.
+            if (profiles.isNotEmpty()) {
+                val profileGuids = profiles.mapTo(HashSet()) { it.guid }
+                removeProfilePayloads(serverRawStorage.allKeys().orEmpty().filter { it !in profileGuids })
             }
             orphans.size
         } finally {
