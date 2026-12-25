@@ -6,24 +6,23 @@ on:
       release_tag:
         required: false
         type: string
-      # The in-app updater reads the channel from the release's prerelease flag: a release build
-      # (versionName without a pre-release marker or +build metadata) reads stable releases only,
-      # any other build reads candidate and stable releases.
+      # The in-app updater reads the channel from the label in the release title, "(unstable)" or
+      # "(stable)": a release build (versionName without a pre-release marker or +build metadata)
+      # reads stable releases only, any other build reads unstable and stable releases.
       channel:
         required: false
         type: choice
         default: stable
         options:
           - stable
-          - candidate
+          - unstable
   push:
     branches:
       # FrostMost's own code. `upstream-mirror` is a frozen copy of v2rayNG kept only as a porting
       # reference: it is not merged into these branches, and building it would produce an
       # upstream-branded clone under this repository's name.
       - master
-      # A push to master publishes a stable release, a push to develop an unstable (candidate)
-      # one; see the sign-and-release job.
+      # A push to master publishes a stable release, a push to develop an unstable one; see the sign-and-release job.
       - develop
 
 permissions:
@@ -145,7 +144,7 @@ jobs:
   sign-and-release:
     needs: build
     runs-on: ubuntu-26.04
-    # A push publishes from its branch: master to stable, develop to candidate. A manual run
+    # A push publishes from its branch: master to stable, develop to unstable. A manual run
     # publishes only when given a release_tag.
     if: github.event_name == 'push' || inputs.release_tag != ''
 
@@ -179,7 +178,7 @@ jobs:
             RELEASE_TAG="$VERSION"
             case "$BRANCH" in
               master) CHANNEL=stable ;;
-              develop) CHANNEL=candidate ;;
+              develop) CHANNEL=unstable ;;
               *)
                 echo "::error::Push to $BRANCH has no release channel."
                 exit 1
@@ -195,7 +194,7 @@ jobs:
             exit 1
           fi
           if [ "$CHANNEL" = stable ] && [ "$IS_RELEASE_VERSION" != true ]; then
-            echo "::error::versionName $VERSION is not a release version; publish it to the candidate channel."
+            echo "::error::versionName $VERSION is not a release version; publish it to the unstable channel."
             exit 1
           fi
 
@@ -204,7 +203,7 @@ jobs:
             # develop may carry the next release version just before it is merged. Publishing it
             # here as a prerelease would take the tag, and the master push would then skip the
             # stable release.
-            if [ "$CHANNEL" = candidate ] && [ "$IS_RELEASE_VERSION" = true ]; then
+            if [ "$CHANNEL" = unstable ] && [ "$IS_RELEASE_VERSION" = true ]; then
               echo "::notice::versionName $VERSION is a release version; it is published from master, not develop."
               PUBLISH=false
             # A push that leaves versionName unchanged (a docs commit on master, a re-run) finds its
@@ -272,8 +271,8 @@ jobs:
           target_commit: ${{ github.sha }}
           release_name: FrostMost ${{ steps.release.outputs.tag }} (${{ steps.release.outputs.channel }})
           file_glob: true
-          # The prerelease flag is the channel marker: stable releases are regular ones,
-          # candidate releases are prereleases. Builds up to 1.0.0 read /releases/latest,
-          # which skips prereleases, so they never see a candidate.
-          prerelease: ${{ steps.release.outputs.channel == 'candidate' }}
-          make_latest: ${{ steps.release.outputs.channel != 'candidate' }}
+          # The label in the title is the channel marker of the updater (GitHubRelease.isUnstable).
+          # The prerelease flag stays for installed builds that do not know the label: up to 1.0.0
+          # they read /releases/latest, which skips prereleases, and up to 1.0.2rc3 the flag itself.
+          prerelease: ${{ steps.release.outputs.channel == 'unstable' }}
+          make_latest: ${{ steps.release.outputs.channel != 'unstable' }}

@@ -107,7 +107,7 @@ git status --short
 
 | Ветка | Что публикуется |
 |---|---|
-| `develop` | кандидат (prerelease) |
+| `develop` | нестабильная сборка с меткой `(unstable)` |
 | `master` | стабильный релиз |
 
 Поэтому перед отправкой проверяют `versionName` и `versionCode` в `FrostMost/app/build.gradle.kts`: код версии
