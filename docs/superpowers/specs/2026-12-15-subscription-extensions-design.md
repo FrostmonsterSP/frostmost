@@ -321,6 +321,7 @@ FrostMost. Для обоих источников предлагаем обно�
 | `FrostMost-Provider-Logo-Dark-SHA256` | Предлагаемая контрольная сумма файла для тёмной темы в том же формате, что и у основного логотипа. |
 | `FrostMost-App-Branding` | `true` распространяет оформление доверенной подписки на интерфейс приложения. При `false` или отсутствии поля оформление ограничено карточкой. |
 | `FrostMost-Card-Accent` | Акцент конкретной подписки из палитры приложения. |
+| `FrostMost-Home-Scene` | Рисунок главного экрана: `bridge`, `arches`, `aurora` или `crystal`. Неизвестное значение равно отсутствию поля. Действует только с `FrostMost-App-Branding: true`; явный выбор пользователя важнее. [Описание](2026-12-25-home-honest-states-design.md#7-оформление-провайдера-и-выбор-рисунка). |
 
 Пример полей оформления для тестовой подписки «Север». Хеши рассчитаны для
 [основного знака](brand-kit-v2/icons/frostmost-symbol.svg) и
@@ -331,6 +332,7 @@ Profile-Title: Home
 FrostMost-Provider-ID: com.example.sever
 FrostMost-Provider-Name: base64:0KHQtdCy0LXRgA==
 FrostMost-App-Branding: true
+FrostMost-Home-Scene: bridge
 FrostMost-Provider-Logo-URL: https://example.com/brand/logo.svg
 FrostMost-Provider-Logo-SHA256: 31a0e9ba9183ef28f75692f66fe562629ce0ddb487011b4a60f19825b184f575
 FrostMost-Provider-Logo-Dark-URL: https://example.com/brand/logo-dark.svg

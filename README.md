@@ -40,12 +40,13 @@ per-app VPN bypass. A standalone client with direct library integration is still
 - **Routing and subscriptions.** Russia is the default routing preset. New subscriptions enable
   automatic updates every 120 minutes unless configured otherwise.
 - **Per-app bypass.** A shared HTTPS subscription can supply full Android package names to bypass
-  the VPN. The home screen opens this setting through “Apps bypassing VPN”.
+  the VPN. The home screen opens this setting through “Apps”.
 - **In-app updates.** The updater reads this repository's releases, downloads through the local proxy
   first and directly second, and shows the progress. A release installs only over an APK signed with
-  the FrostMost release key; for any other build the app explains how to reinstall.
+  the FrostMost release key; for any other build the app explains how to reinstall. An unstable build
+  is offered every later unstable build and the stable release that replaces it.
 - **Build version.** The latest release is `1.0.1`. Builds of `develop` are unstable: they use
-  `1.0.2rc2+<short commit SHA>` as `versionName` and are published as prereleases.
+  `1.0.2rc4+<short commit SHA>` as `versionName` and are published with the label `unstable`.
 
 ### Inherited from v2rayNG / Унаследовано от v2rayNG
 
@@ -78,11 +79,11 @@ updater selects the right one automatically.
 апдейтер выбирает нужный сам.
 
 Every push to `master` publishes a stable release, and every push to `develop` an unstable one,
-marked as a prerelease. Unstable builds carry the release signature and install over a release of
+labelled `(unstable)` in its title. Unstable builds carry the release signature and install over a release of
 the same edition.
 
-Каждый пуш в `master` публикует стабильный релиз, каждый пуш в `develop` — нестабильный, с пометкой
-prerelease. Нестабильные сборки подписаны релизным ключом и ставятся поверх релиза того же варианта.
+Каждый пуш в `master` публикует стабильный релиз, каждый пуш в `develop` — нестабильный, с меткой
+`(unstable)` в названии. Нестабильные сборки подписаны релизным ключом и ставятся поверх релиза того же варианта.
 
 > [!IMPORTANT]
 > FrostMost has its own signing keys and is **not** signed with an upstream v2rayNG key.
