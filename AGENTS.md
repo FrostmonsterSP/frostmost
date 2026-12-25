@@ -380,8 +380,10 @@ the file's timestamp before installing it.
   `BuildConfig.VERSION_CODE` here: it carries the ABI offset. A failed request is an error, never "no update".
 - A copy installed by Google Play or an F-Droid client (`InstallSourceResolver`) must not read GitHub; its store
   updates it.
-- CI publishes every push to `develop` as an `(unstable)` release and every push to `master` as a `(stable)` one, both
-  tagged with `versionName`.
+- CI publishes every push to `master` as a stable release tagged with `versionName`, and every push to `develop`
+  replaces the one release tagged `unstable` (`.github/scripts/publish-unstable.sh`; its test needs no network). Both
+  carry `update.json`; change its fields together with `ReleaseManifest`. Keep the release `1.0.2rc5+<sha>` until
+  `1.0.2` is published: builds up to `1.0.2rc4` do not know the tag `unstable` and update through it.
 - The updater tries the local proxy before a direct connection, because the app is excluded from its own
   VPN; do not swap the order. `fork.releaseCertSha256` must match the release keystore. A debug build
   cannot be updated to a release: Android reports a package conflict.
