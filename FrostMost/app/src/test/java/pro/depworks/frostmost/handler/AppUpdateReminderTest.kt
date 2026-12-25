@@ -17,8 +17,8 @@ class AppUpdateReminderTest : MmkvStorageTestCase() {
         installed: String = "1.0.1",
         dismissed: String? = null,
         accepted: String? = null,
-        candidates: Boolean = false,
-    ) = AppUpdateReminder.visibleOffer(offer, installed, dismissed, accepted, candidates)
+        unstable: Boolean = false,
+    ) = AppUpdateReminder.visibleOffer(offer, installed, dismissed, accepted, unstable)
 
     @Test
     fun offersANewerRelease() {
@@ -44,11 +44,23 @@ class AppUpdateReminderTest : MmkvStorageTestCase() {
     }
 
     @Test
-    fun aCandidateNeedsTheSettingOrACandidateBuild() {
-        val candidate = AppUpdateOffer("1.0.2rc4+1a2b3c4d", isPreRelease = true)
-        assertNull(visible(candidate))
-        assertEquals(candidate, visible(candidate, candidates = true))
-        assertEquals(candidate, visible(candidate, installed = "1.0.2rc3+71a6de36"))
+    fun anUnstableReleaseNeedsTheSettingOrAnUnstableBuild() {
+        val unstable = AppUpdateOffer("1.0.2rc4+1a2b3c4d", isPreRelease = true)
+        assertNull(visible(unstable))
+        assertEquals(unstable, visible(unstable, unstable = true))
+        assertEquals(unstable, visible(unstable, installed = "1.0.2rc3+71a6de36"))
+    }
+
+    @Test
+    fun aLaterBuildOfTheSameVersionIsOfferedAndRefusedOnItsOwn() {
+        val later = AppUpdateOffer("1.0.2rc3+b2dfe858", isPreRelease = true)
+        val installed = "1.0.2rc3+71a6de36"
+        assertEquals(later, visible(later, installed))
+        assertNull(visible(later, installed = later.version))
+        assertNull(visible(later, installed, dismissed = later.version))
+        assertEquals(later, visible(later, installed, dismissed = "1.0.2rc3+00000000"))
+        assertTrue(AppUpdateReminder.shouldNotify(later, "1.0.2rc3+00000000"))
+        assertFalse(AppUpdateReminder.shouldNotify(later, later.version))
     }
 
     @Test

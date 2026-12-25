@@ -32,12 +32,12 @@ object UpdateCheckerManager {
     /**
      * Checks the release channel of this build for a newer APK of the same edition and ABI.
      *
-     * @param includeCandidates the user's opt-in to candidate releases; a non-release build
-     * always reads the candidate channel.
+     * @param includeUnstable the user's opt-in to unstable releases; a non-release build
+     * always reads the unstable channel.
      */
     suspend fun checkForUpdate(
         context: Context,
-        includeCandidates: Boolean = false,
+        includeUnstable: Boolean = false,
     ): CheckUpdateResult = withContext(Dispatchers.IO) {
         // Store-delivered installs must be updated by their store; until that path exists
         // the store checker reports NotImplemented and GitHub stays the source.
@@ -47,7 +47,7 @@ object UpdateCheckerManager {
             StoreUpdateChecker.Result.NotImplemented -> Unit
         }
 
-        val channel = channelFor(BuildConfig.VERSION_NAME, includeCandidates)
+        val channel = channelFor(BuildConfig.VERSION_NAME, includeUnstable)
         val response = fetch("${AppConfig.APP_API_URL}?per_page=$RELEASE_PAGE_SIZE")
         val releases = JsonUtil.fromJsonSafe(response, Array<GitHubRelease>::class.java)?.toList()
         checkNotNull(releases) { "Invalid release response" }
@@ -60,7 +60,7 @@ object UpdateCheckerManager {
             "Latest ${channel.name.lowercase()} release: $latestVersion (current: ${BuildConfig.VERSION_NAME})"
         )
 
-        return@withContext if (compareVersions(latestVersion, BuildConfig.VERSION_NAME) > 0) {
+        return@withContext if (isUpdate(latestVersion, BuildConfig.VERSION_NAME)) {
             val abiOrder = apkAbiOrder(
                 installedAbis = apkAbis(File(context.applicationInfo.sourceDir)),
                 runtimeAbis = runtimeAbis(),
@@ -73,7 +73,7 @@ object UpdateCheckerManager {
                 latestVersion = latestVersion,
                 releaseNotes = latestRelease.body,
                 downloadUrl = selected.asset.browserDownloadUrl,
-                isPreRelease = latestRelease.prerelease,
+                isPreRelease = latestRelease.isUnstable,
                 apkAbi = selected.abi,
                 canInstallOver = canInstallOver(installedSigners(context), BuildConfig.RELEASE_CERT_SHA256),
             )
@@ -141,27 +141,39 @@ object UpdateCheckerManager {
         return signatures?.filterNotNull().orEmpty()
     }
 
-    /**
-     * GitHub releases carry the channel in their `prerelease` flag: `stable` releases are
-     * regular ones, `candidate` releases are marked prerelease.
-     */
-    enum class UpdateChannel { STABLE, CANDIDATE }
+    /** The channel a release belongs to is told by [GitHubRelease.isUnstable]. */
+    enum class UpdateChannel { STABLE, UNSTABLE }
 
-    /** A release build (`1.0.0`, `1.0.0-2`) reads stable; `rc` or `+sha` builds read candidate. */
-    internal fun channelFor(versionName: String, includeCandidates: Boolean): UpdateChannel =
-        if (includeCandidates || !isReleaseVersion(versionName)) UpdateChannel.CANDIDATE else UpdateChannel.STABLE
+    /** A release build (`1.0.0`, `1.0.0-2`) reads stable; `rc` or `+sha` builds read unstable. */
+    internal fun channelFor(versionName: String, includeUnstable: Boolean): UpdateChannel =
+        if (includeUnstable || !isReleaseVersion(versionName)) UpdateChannel.UNSTABLE else UpdateChannel.STABLE
 
     internal fun isReleaseVersion(versionName: String): Boolean =
         '+' !in versionName && parseVersion(versionName).preRelease.isEmpty()
 
     /**
-     * The newest release visible to [channel]. The candidate channel also sees stable releases,
-     * so a candidate build moves on to the stable release that supersedes it.
+     * The newest release visible to [channel]. The unstable channel also sees stable releases,
+     * so an unstable build moves on to the stable release that supersedes it. Of several builds of
+     * one version the one published last is the newest.
      */
     internal fun pickRelease(releases: List<GitHubRelease>, channel: UpdateChannel): GitHubRelease? =
         releases
-            .filter { channel == UpdateChannel.CANDIDATE || !it.prerelease }
-            .maxWithOrNull { a, b -> compareVersions(a.tagName, b.tagName) }
+            .filter { channel == UpdateChannel.UNSTABLE || !it.isUnstable }
+            .maxWithOrNull { a, b ->
+                // Publication times share one format and time zone, so they order as text.
+                compareVersions(a.tagName, b.tagName).takeIf { it != 0 } ?: a.publishedAt.compareTo(b.publishedAt)
+            }
+
+    /**
+     * Whether a build with [installed] is offered [version], the newest release of its channel: a later
+     * version, or another build of the same one (`1.0.2rc3+71a6de36` and `1.0.2rc3+b2dfe858`).
+     */
+    internal fun isUpdate(version: String, installed: String): Boolean {
+        val order = compareVersions(version, installed)
+        return order > 0 || order == 0 && buildOf(version).isNotEmpty() && buildOf(version) != buildOf(installed)
+    }
+
+    private fun buildOf(version: String): String = version.substringAfter('+', "")
 
     /** ABIs whose native libraries the APK carries, read from its `lib/<abi>/` entries. */
     internal fun apkAbis(apk: File): Set<String> = runCatching {
@@ -352,6 +364,7 @@ object UpdateCheckerManager {
             check(installed != null && candidate != null && isExpectedUpdate(
                 installed.packageName,
                 PackageInfoCompat.getLongVersionCode(installed),
+                installed.versionName,
                 candidate.packageName,
                 PackageInfoCompat.getLongVersionCode(candidate),
                 version,
@@ -368,13 +381,19 @@ object UpdateCheckerManager {
     internal fun isExpectedUpdate(
         installedPackage: String,
         installedVersionCode: Long,
+        installedVersionName: String?,
         candidatePackage: String,
         candidateVersionCode: Long,
         expectedVersionName: String,
         candidateVersionName: String?,
-    ): Boolean = candidatePackage == installedPackage &&
-        candidateVersionCode > installedVersionCode &&
-        candidateVersionName != null && compareVersions(candidateVersionName, expectedVersionName) == 0
+    ): Boolean = candidatePackage == installedPackage && candidateVersionName != null && when {
+        candidateVersionCode > installedVersionCode -> compareVersions(candidateVersionName, expectedVersionName) == 0
+        // Unstable builds of one version share the code, so only the exact build of the release will do.
+        candidateVersionCode == installedVersionCode ->
+            candidateVersionName == expectedVersionName && buildOf(candidateVersionName).isNotEmpty() &&
+                candidateVersionName != installedVersionName
+        else -> false
+    }
 
     // Android 7–12L expose only the integer flags overload. Remove it when minSdk reaches 33.
     @Suppress("DEPRECATION")

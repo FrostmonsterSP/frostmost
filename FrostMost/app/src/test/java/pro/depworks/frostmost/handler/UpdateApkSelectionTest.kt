@@ -128,13 +128,13 @@ class UpdateApkSelectionTest {
     }
 
     @Test
-    fun releaseBuildsReadStableAndOtherBuildsReadCandidate() {
-        assertEquals(UpdateChannel.STABLE, UpdateCheckerManager.channelFor("1.0.0", includeCandidates = false))
-        assertEquals(UpdateChannel.STABLE, UpdateCheckerManager.channelFor("1.0.0-2", includeCandidates = false))
-        assertEquals(UpdateChannel.CANDIDATE, UpdateCheckerManager.channelFor("1.0.0-2", includeCandidates = true))
-        assertEquals(UpdateChannel.CANDIDATE, UpdateCheckerManager.channelFor("1.0.1rc", includeCandidates = false))
-        assertEquals(UpdateChannel.CANDIDATE, UpdateCheckerManager.channelFor("0.9.9rc+699fdf86", includeCandidates = false))
-        assertEquals(UpdateChannel.CANDIDATE, UpdateCheckerManager.channelFor("1.0.0+699fdf86", includeCandidates = false))
+    fun releaseBuildsReadStableAndOtherBuildsReadUnstable() {
+        assertEquals(UpdateChannel.STABLE, UpdateCheckerManager.channelFor("1.0.0", includeUnstable = false))
+        assertEquals(UpdateChannel.STABLE, UpdateCheckerManager.channelFor("1.0.0-2", includeUnstable = false))
+        assertEquals(UpdateChannel.UNSTABLE, UpdateCheckerManager.channelFor("1.0.0-2", includeUnstable = true))
+        assertEquals(UpdateChannel.UNSTABLE, UpdateCheckerManager.channelFor("1.0.1rc", includeUnstable = false))
+        assertEquals(UpdateChannel.UNSTABLE, UpdateCheckerManager.channelFor("0.9.9rc+699fdf86", includeUnstable = false))
+        assertEquals(UpdateChannel.UNSTABLE, UpdateCheckerManager.channelFor("1.0.0+699fdf86", includeUnstable = false))
     }
 
     @Test
@@ -145,11 +145,36 @@ class UpdateApkSelectionTest {
         val releases = listOf(candidate, olderStable, stable)
 
         assertEquals(stable, UpdateCheckerManager.pickRelease(releases, UpdateChannel.STABLE))
-        assertEquals(candidate, UpdateCheckerManager.pickRelease(releases, UpdateChannel.CANDIDATE))
+        assertEquals(candidate, UpdateCheckerManager.pickRelease(releases, UpdateChannel.UNSTABLE))
         // A stable release supersedes the candidates of its own version.
         val released = release("1.0.1", prerelease = false)
-        assertEquals(released, UpdateCheckerManager.pickRelease(releases + released, UpdateChannel.CANDIDATE))
+        assertEquals(released, UpdateCheckerManager.pickRelease(releases + released, UpdateChannel.UNSTABLE))
         assertNull(UpdateCheckerManager.pickRelease(listOf(candidate), UpdateChannel.STABLE))
+    }
+
+    /** The label in the title decides; builds published before it carry only the prerelease flag. */
+    @Test
+    fun theLabelOrTheOlderFlagMarksAnUnstableRelease() {
+        fun titled(name: String?, prerelease: Boolean) =
+            GitHubRelease(tagName = "1.0.2", body = "", assets = emptyList(), prerelease = prerelease, name = name)
+        assertTrue(titled("FrostMost 1.0.2rc5+1a2b3c4d (unstable)", prerelease = false).isUnstable)
+        assertTrue(titled("FrostMost 1.0.2rc3+b2dfe858 (candidate)", prerelease = true).isUnstable)
+        assertFalse(titled("FrostMost 1.0.1 (stable)", prerelease = false).isUnstable)
+        // Releases 0.9.0rc to 1.0.0 have an empty title.
+        assertFalse(titled(null, prerelease = false).isUnstable)
+        assertNull(UpdateCheckerManager.pickRelease(listOf(titled("1.0.2 (unstable)", false)), UpdateChannel.STABLE))
+    }
+
+    @Test
+    fun ofTwoBuildsOfOneVersionTheLaterReleaseIsPicked() {
+        fun published(tag: String, at: String) = release(tag, prerelease = true).copy(publishedAt = at)
+        val earlier = published("1.0.2rc3+71a6de36", "2026-12-24T03:21:04Z")
+        val later = published("1.0.2rc3+b2dfe858", "2026-12-24T23:06:55Z")
+        listOf(listOf(earlier, later), listOf(later, earlier)).forEach {
+            assertEquals(later, UpdateCheckerManager.pickRelease(it, UpdateChannel.UNSTABLE))
+        }
+        val next = published("1.0.2rc4+0000aaaa", "2026-12-23T00:00:00Z")
+        assertEquals(next, UpdateCheckerManager.pickRelease(listOf(later, next), UpdateChannel.UNSTABLE))
     }
 
     @Test
@@ -188,12 +213,26 @@ class UpdateApkSelectionTest {
     @Test
     fun acceptsOnlyTheExpectedNewerPackage() {
         val installed = "pro.depworks.frostmost"
-        assertTrue(UpdateCheckerManager.isExpectedUpdate(installed, 757, installed, 758, "0.9.3", "0.9.3"))
-        assertTrue(UpdateCheckerManager.isExpectedUpdate(installed, 758, installed, 759, "1.0.0-2", "1.0.0-2"))
-        assertFalse(UpdateCheckerManager.isExpectedUpdate(installed, 757, "$installed.fdroid", 758, "0.9.3", "0.9.3"))
-        assertFalse(UpdateCheckerManager.isExpectedUpdate(installed, 757, installed, 757, "0.9.3", "0.9.3"))
-        assertFalse(UpdateCheckerManager.isExpectedUpdate(installed, 757, installed, 756, "0.9.3", "0.9.3"))
-        assertFalse(UpdateCheckerManager.isExpectedUpdate(installed, 757, installed, 758, "0.9.3", null))
-        assertFalse(UpdateCheckerManager.isExpectedUpdate(installed, 757, installed, 758, "0.9.3", "0.9.2"))
+        assertTrue(UpdateCheckerManager.isExpectedUpdate(installed, 757, "0.9.2", installed, 758, "0.9.3", "0.9.3"))
+        assertTrue(UpdateCheckerManager.isExpectedUpdate(installed, 758, "0.9.2", installed, 759, "1.0.0-2", "1.0.0-2"))
+        assertFalse(UpdateCheckerManager.isExpectedUpdate(installed, 757, "0.9.2", "$installed.fdroid", 758, "0.9.3", "0.9.3"))
+        assertFalse(UpdateCheckerManager.isExpectedUpdate(installed, 757, "0.9.2", installed, 757, "0.9.3", "0.9.3"))
+        assertFalse(UpdateCheckerManager.isExpectedUpdate(installed, 757, "0.9.2", installed, 756, "0.9.3", "0.9.3"))
+        assertFalse(UpdateCheckerManager.isExpectedUpdate(installed, 757, "0.9.2", installed, 758, "0.9.3", null))
+        assertFalse(UpdateCheckerManager.isExpectedUpdate(installed, 757, "0.9.2", installed, 758, "0.9.3", "0.9.2"))
+    }
+
+    /** Builds of one candidate share the version code, and Android installs them over each other. */
+    @Test
+    fun anotherBuildOfTheInstalledVersionMayKeepTheVersionCode() {
+        val app = "pro.depworks.frostmost"
+        fun accepts(code: Long, actual: String) =
+            UpdateCheckerManager.isExpectedUpdate(app, 765, "1.0.2rc3+71a6de36", app, code, "1.0.2rc3+b2dfe858", actual)
+        assertTrue(accepts(765, "1.0.2rc3+b2dfe858"))
+        assertFalse(accepts(764, "1.0.2rc3+b2dfe858"))
+        // The same build again, or not the build of the release.
+        assertFalse(accepts(765, "1.0.2rc3+71a6de36"))
+        assertFalse(accepts(765, "1.0.2rc3"))
+        assertFalse(accepts(765, "1.0.2rc3+00000000"))
     }
 }

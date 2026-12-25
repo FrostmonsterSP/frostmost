@@ -1,6 +1,7 @@
 package pro.depworks.frostmost.handler
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -73,6 +74,23 @@ class VersionComparisonTest {
     fun commitMetadataDoesNotChangeReleaseOrdering() {
         assertEquals(0, newer("0.9.9rc+1a2b3c4d", "0.9.9rc"))
         assertTrue(newer("1.0.0", "0.9.9rc+1a2b3c4d") > 0)
+    }
+
+    @Test
+    fun anUnstableBuildIsOfferedEverythingPublishedAfterIt() {
+        fun offered(version: String, installed: String) = UpdateCheckerManager.isUpdate(version, installed)
+        assertTrue(offered("1.0.2rc4+5e6f7a8b", "1.0.2rc3+1a2b3c4d"))
+        assertTrue(offered("1.0.2rc3+5e6f7a8b", "1.0.2rc3+1a2b3c4d"))
+        assertTrue(offered("1.0.2", "1.0.2rc3+1a2b3c4d"))
+        assertFalse(offered("1.0.2rc3+1a2b3c4d", "1.0.2rc3+1a2b3c4d"))
+        assertFalse(offered("1.0.2rc2+5e6f7a8b", "1.0.2rc3+1a2b3c4d"))
+        assertFalse(offered("1.0.1", "1.0.2rc3+1a2b3c4d"))
+    }
+
+    @Test
+    fun aStableReleaseIsNotOfferedAgain() {
+        assertFalse(UpdateCheckerManager.isUpdate("1.0.1", "1.0.1"))
+        assertFalse(UpdateCheckerManager.isUpdate("1.0.1", "v1.0.1"))
     }
 
     @Test

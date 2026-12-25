@@ -61,7 +61,7 @@ object AppUpdateReminder {
         installedVersion = BuildConfig.VERSION_NAME,
         dismissedVersion = MmkvManager.decodeSettingsString(AppConfig.PREF_APP_UPDATE_DISMISSED),
         acceptedVersion = acceptedVersion,
-        includeCandidates = includeCandidates(),
+        includeUnstable = includeUnstable(),
     )
 
     internal fun visibleOffer(
@@ -69,18 +69,18 @@ object AppUpdateReminder {
         installedVersion: String,
         dismissedVersion: String?,
         acceptedVersion: String?,
-        includeCandidates: Boolean,
+        includeUnstable: Boolean,
     ): AppUpdateOffer? = offer?.takeIf {
-        val channel = UpdateCheckerManager.channelFor(installedVersion, includeCandidates)
+        val channel = UpdateCheckerManager.channelFor(installedVersion, includeUnstable)
         // The setting may have been turned off, or the update installed, since the check.
-        (!it.isPreRelease || channel == UpdateCheckerManager.UpdateChannel.CANDIDATE) &&
+        (!it.isPreRelease || channel == UpdateCheckerManager.UpdateChannel.UNSTABLE) &&
             isNewer(it.version, installedVersion) &&
             isNewer(it.version, dismissedVersion) &&
             isNewer(it.version, acceptedVersion)
     }
 
     private fun isNewer(version: String, than: String?): Boolean =
-        than.isNullOrEmpty() || UpdateCheckerManager.compareVersions(version, than) > 0
+        than.isNullOrEmpty() || UpdateCheckerManager.isUpdate(version, than)
 
     /** The user refused [version]: neither the notification nor the window offers it again. */
     fun dismiss(context: Context, version: String) {
@@ -97,7 +97,7 @@ object AppUpdateReminder {
     private fun cancelNotification(context: Context) =
         NotificationHelper.cancel(NotificationChannelType.APP_UPDATE, context)
 
-    private fun includeCandidates(): Boolean =
+    private fun includeUnstable(): Boolean =
         MmkvManager.decodeSettingsBool(AppConfig.PREF_CHECK_UPDATE_PRE_RELEASE, false)
 
     /** Stores the outcome of a check. A release that is no longer published is not offered either. */
@@ -161,7 +161,7 @@ object AppUpdateReminder {
 
     class CheckTask(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result = try {
-            store(UpdateCheckerManager.checkForUpdate(applicationContext, includeCandidates()))
+            store(UpdateCheckerManager.checkForUpdate(applicationContext, includeUnstable()))
             notifyOnce(applicationContext)
             Result.success()
         } catch (e: CancellationException) {
