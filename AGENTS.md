@@ -265,7 +265,8 @@ them, and do not write a new clickable-plus-background combination by hand.
   corner comes from here.
 - `FrostComponents.kt` — buttons and chips. `FrostStructure.kt` — `FrostSectionTitle`, `FrostSaveBar`
   (the pinned Save of every editor) and `FrostEmptyNote`. `SettingsItem.kt` — settings rows, cards and
-  `FrostSwitch`, the one switch of the app.
+  `FrostSwitch`, the one switch of the app. `FrostSearchField.kt` — the one search field (servers, settings).
+  `FrostChoiceModal` can draw a preview per option (`optionPicture`).
 - `FrostTextField` in `FormFields.kt` is the one labelled text field. Do not go back to a filled
   `OutlinedTextField`: its label cuts a gap that shows the page colour, and a two-line label covers
   the value.
@@ -285,26 +286,35 @@ them, and do not write a new clickable-plus-background combination by hand.
   palettes are checked by `HomeModelsTest` and `ColourSchemeTest`.
 - A status label never sits directly on a saturated accent: it travels in a chip with its own
   background (measured 1.08–1.29:1 otherwise, at every hue).
-- The brand and menu glyph share one button. It opens the compact menu or expands the wide rail.
-  Rules opens a choice modal. There is no Servers row: the server name inside the card opens the servers
-  window, and the rest of the card, the power glyph included, toggles the VPN.
-- From `LARGE_FONT_SCALE` the card actions and "Add" keep only their glyphs; the names stay as
-  `contentDescription`.
-- Every window has the same page: the top bar over the full width, the provider's message under it, and one
-  column up to 760 dp with the rows, the card and its actions. `homeBlocksAtBottom` picks only the place of that
-  column. When that column is too tall for a wide window (`homeBesideCard`), the card keeps the left half
-  and everything else, the top bar included, moves to the right. The measured height decides, not the device:
-  do not add an arrangement for one kind of device.
+- The menu button carries only the menu glyph, in the top bar and in the rail; the brand mark lives in the picture.
+  It opens the compact menu or expands the wide rail. Rules and Apps open windows. There is no Servers row: the
+  second line of the card's panel opens the servers window or does what it says (cancel, choose another server,
+  explain the failure). The subscription name opens the list of subscriptions. The rest of the card, the power glyph
+  included, toggles the VPN.
+- `HomeStatus` has ten values, decided in one place (`HomeSwitchModel`, `HomeModels`). "Connected" means that the
+  server has answered: a running core alone is `CHECKING`, and no answer is `UNREACHABLE`. Do not map
+  "the service started" to "connected".
+- An error is shown inside the thing it is about (the panel, a caption, "Update"), never as a strip, a bar or a
+  new row. The card has one height in every state: each text it can show is measured and the tallest one holds the
+  place. A new state or text must join that measurement.
+- The accent fills the page only in `CONNECTED`.
+- Every window has the same page: the top bar over the full width, the provider's message under it, the picture, and
+  one column up to 720 dp with the rows, the card and its actions. `homeBlocksAtBottom` picks only the place of that
+  column. When it does not fit a wide window together with 112 dp for the picture (`homeBesideCard`), the card keeps
+  the left half and everything else, the top bar included, moves to the right. The measured height decides, not the
+  device and not whether a picture is chosen: do not add an arrangement for one kind of device.
 - No label of this page is cut. A block measures its text with `HomeTextFit` and drops or moves its least important
   part; a new label must do the same. Only a subscription or server name too long for two lines may end in an ellipsis.
-- The "VPN did not start" strip is switched off in `HomeScreen` for now (the old line is commented
-  out). The status chip still reports the failure.
+- The picture (`ui/main/scene/`) is shown wherever 40 dp are free and is the first thing to give way. A scene gets only
+  `SceneTarget`, a size and colours, and knows nothing of subscriptions or the service. It allocates nothing per frame,
+  and endless animation runs only in the waiting states. An unknown stored scene reads as the default one.
 - The navigation stack, the search text and the shown group must survive rotation; keys are domain ids
   (group id, server GUID), never list positions.
 - A phone held upright keeps the rows, the card and its actions at the bottom edge; every other window
-  centres them. The page never scrolls, in any window. What gives way, in order: the
-  blocks move beside the card (`homeBesideCard`), the two rows become small buttons (`homeRowsCompact`), the whole
-  page is drawn smaller (`homeShrink`). A new block must fit through these steps; do not add a scroll.
+  centres them together with the picture. The page never scrolls, in any window. What gives way, in order: the
+  picture, the gaps, the blocks move beside the card (`homeBesideCard`), then the steps of `HomeFit` (the two rows side
+  by side with their texts, the label of "Configure", the large figure, the labels of the actions), and last the
+  whole page is drawn smaller (`homeShrink`). A new block must fit through these steps; do not add a scroll.
 - Gaps shrink in a low window through `homeGap`; a new block on this page must use it.
 - The provider's message is shown right below the top bar, whole or not at all; when it does not fit, the card
   shows an "i". The space of that "i" is reserved on every card with a message, so the card's height
@@ -325,8 +335,8 @@ them, and do not write a new clickable-plus-background combination by hand.
 - The expiry rail measures the subscription's own period, not a fixed window: the anchor is the 2nd of
   the current month (the 2nd of the previous one before the 2nd), and the share is
   `remaining / (expire - anchor)`. A fixed 30-day window pins the rail at 1.0 for every subscription
-  longer than a month, which is all of them. The traffic rail keeps `used / total`; it is empty only
-  because an unlimited plan has no denominator.
+  longer than a month, which is all of them. The traffic rail and its number show what is **left**, like the
+  expiry rail; an unlimited plan shows the used amount and an empty rail, because it has no denominator.
 - **Both rails are drawn on every card**, `0f` when there is nothing to measure. Skipping a rail
   changed the card's height between subscriptions and read as a different widget.
 - `MMKV` handles are static, so JVM suites that touch `MmkvManager` must share one stubbing of them —
@@ -348,23 +358,31 @@ the file's timestamp before installing it.
 
 ## Current fork behavior and versioning
 
-- The logo opens navigation. The home row “Приложения с обходом” opens per-app VPN bypass
-  settings; it displays the current state. The default routing preset for a new install is Russia.
+- The home row “Приложения” offers three modes over the two existing keys (`pref_per_app_proxy`,
+  `pref_bypass_apps`) and displays the current one. The default routing preset for a new install is Russia.
+- Traffic and expiry alerts are on by default only for a new install (`SettingsManager.ensureDefaultSettings`);
+  an existing install keeps what it had. “Reset settings” clears only `RESETTABLE_KEYS`: a new setting on the
+  settings page must be added there, and data (subscriptions, servers, rules, chosen apps) must not.
+- A failed reload after a network change is retried after 2 and 5 seconds; then the service stops fully and reports
+  `MSG_STATE_LOST`. Start failures carry a `StartFailure` code, never the text of an exception.
 - New server subscriptions default to automatic updates every 120 minutes. An explicit user choice
   must survive save/load. The split-app URL is global, HTTPS-only, and supplies exact Android package
   names, one per line. A rejected or empty response must retain the previously applied selection.
   The applied selection enables bypass and must reach a running VPN through service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.0.1` (code 760). `develop` carries the unstable `1.0.2rc3+<sha>` (code 765);
-  CI publishes every push to `develop` as a candidate prerelease and every push to `master` as a stable
-  release, both tagged with `versionName`. Release `1.0.2` needs code 766 or higher.
+- The latest release is `1.0.1` (code 760). `develop` carries the unstable `1.0.2rc4+<sha>` (code 766);
+  CI publishes every push to `develop` as an `(unstable)` release and every push to `master` as a `(stable)`
+  one, both tagged with `versionName`. The updater reads that label from the release title
+  (`GitHubRelease.isUnstable`); keep the prerelease flag beside it, because installed builds up to `1.0.2rc3`
+  read only the flag. Release `1.0.2` needs code 767 or higher.
 - The updater tries the local proxy before a direct connection, because the app is excluded from its own
   VPN; do not swap the order. `fork.releaseCertSha256` must match the release keystore. A debug build
   cannot be updated to a release: Android reports a package conflict.
 - In a version a numeric `-N` is a release revision, not a pre-release. Commit
-  changes before making a distributable APK. The updater compares base versions without `+` build
-  metadata. Do not mistake the revision for an Android `versionCode` increment.
+  changes before making a distributable APK. An unstable build is offered
+  every later release, another `+<sha>` build of the same `rc` included; the publication time orders those.
+  Do not mistake the revision for an Android `versionCode` increment.
 - The current behavior is documented in `docs/superpowers/specs/2026-12-08-current-build.md`.
   Update that file when these contracts change and record device checks actually performed.
 
@@ -372,8 +390,8 @@ the file's timestamp before installing it.
 
 Five places draw the brand mark and they must all show one shape:
 `docs/superpowers/specs/brand-kit-v2/icons/frostmost-symbol.svg` (the kit), the launcher
-`mipmap-*/ic_launcher*.png`, `drawable/ic_brand_mark.xml` (top bar, neutral page),
-`drawable/ic_brand_mark_on_accent.xml` (top bar on the accented page) and
+`mipmap-*/ic_launcher*.png`, `drawable/ic_brand_mark.xml` (the medallion of the home picture),
+`drawable/ic_brand_mark_on_accent.xml` (the launcher shortcut icon) and
 `drawable-*/ic_stat_name.png` (notification and quick-settings tile).
 
 - `.tmp/logo/gen_logo.py` reads the two paths out of the kit's SVG and rewrites the two vector
@@ -411,6 +429,8 @@ plus the old wordmark) inside the FrostMost package until they were replaced fro
 
 - The changes of the 2026-12-15 design review were rendered on the JVM only. Their device checks are
   listed in section 12 of the design map.
+- The home screen of 2026-12-25 (`2026-12-25-home-honest-states-design.md`) is implemented except provider branding
+  (stage 7) and was checked on the JVM only. Its device checks are listed at the end of the current-build document.
 
 The tasks in `docs/superpowers/plans/2026-11-08-post-rebuild-tasks.md` are implemented.
 
