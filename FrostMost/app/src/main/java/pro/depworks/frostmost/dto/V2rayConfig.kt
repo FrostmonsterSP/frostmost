@@ -100,7 +100,14 @@ data class V2rayConfig(
             var reserved: List<Int>? = null,
             var mtu: Int? = null,
             var remoteDNS: List<String>? = null,
+            /*DNS*/
+            var rules: List<DnsRuleBean>? = null,
         ) {
+            data class DnsRuleBean(
+                val action: String,
+                val qType: String? = null
+            )
+
             data class WireGuardBean(
                 var publicKey: String = "",
                 var preSharedKey: String? = null,

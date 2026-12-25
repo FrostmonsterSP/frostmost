@@ -5,9 +5,12 @@
   },
   "policy": {
     "levels": {
+      "0": {
+        "connIdle": 1800
+      },
       "8": {
         "handshake": 4,
-        "connIdle": 300,
+        "connIdle": 1800,
         "uplinkOnly": 1,
         "downlinkOnly": 1
       }
@@ -56,6 +59,7 @@
       "protocol": "freedom",
       "streamSettings": {
         "sockopt": {
+          "tcpKeepAliveIdle": 300,
           "domainStrategy": "UseIP",
           "happyEyeballs": {
             "tryDelayMs": 250,

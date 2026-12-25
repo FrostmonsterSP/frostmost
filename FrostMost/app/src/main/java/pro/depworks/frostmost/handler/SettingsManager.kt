@@ -44,6 +44,7 @@ object SettingsManager {
         initRoutingRulesets(context)
         migrateServerListToSubscriptions()
         migrateHysteria2PinSHA256()
+        migrateHevTunnelTimeout()
     }
 
     /**
@@ -505,6 +506,38 @@ object SettingsManager {
     fun getVpnMtu(): Int {
         return Utils.parseInt(MmkvManager.decodeSettingsString(AppConfig.PREF_VPN_MTU), AppConfig.VPN_MTU)
     }
+
+    /** How long HEV TUN keeps a silent TCP connection and a UDP session, in seconds. */
+    fun getHevTunnelTimeouts(): Pair<Int, Int> {
+        fun parse(value: String) = value.split(",").map { it.trim() }.filter { it.isNotEmpty() }.map { it.toIntOrNull() }
+        val stored = parse(MmkvManager.decodeSettingsString(AppConfig.PREF_HEV_TUNNEL_RW_TIMEOUT).orEmpty())
+        val (tcp, udp) = parse(AppConfig.HEVTUN_RW_TIMEOUT).filterNotNull()
+        return (stored.getOrNull(0) ?: tcp) to (stored.getOrNull(1) ?: udp)
+    }
+
+    /**
+     * Versions up to 1.0.2rc4 stored their default of 300 seconds, which cut the silent connections push messages
+     * arrive on. The stored text does not tell a default from a choice, so it is replaced once and never again.
+     */
+    internal fun migrateHevTunnelTimeout() {
+        val migrationKey = "hev_tunnel_rw_timeout_migrated"
+        if (MmkvManager.decodeSettingsBool(migrationKey, false)) return
+        if (MmkvManager.decodeSettingsString(AppConfig.PREF_HEV_TUNNEL_RW_TIMEOUT) == "300,60") {
+            MmkvManager.encodeSettings(AppConfig.PREF_HEV_TUNNEL_RW_TIMEOUT, AppConfig.HEVTUN_RW_TIMEOUT)
+        }
+        MmkvManager.encodeSettings(migrationKey, true)
+    }
+
+    /**
+     * Whether the core answers DNS itself. On by default behind the VPN interface: otherwise every lookup of every app
+     * opens its own connection to the server. The other modes stay as they were unless the user turned it on.
+     */
+    fun isLocalDnsEnabled(): Boolean =
+        MmkvManager.decodeSettingsBool(AppConfig.PREF_LOCAL_DNS_ENABLED, isVpnMode() && localDnsDefault())
+
+    /** With the core answering, the VPN DNS setting has no effect, so a resolver the user chose there keeps it off. */
+    fun localDnsDefault(): Boolean =
+        MmkvManager.decodeSettingsString(AppConfig.PREF_VPN_DNS).let { it.isNullOrBlank() || it == AppConfig.DNS_VPN }
 
     /**
      * Check if HEV TUN is being used.
