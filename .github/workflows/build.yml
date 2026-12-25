@@ -6,9 +6,9 @@ on:
       release_tag:
         required: false
         type: string
-      # The in-app updater reads the channel from the label in the release title, "(unstable)" or
-      # "(stable)": a release build (versionName without a pre-release marker or +build metadata)
-      # reads stable releases only, any other build reads unstable and stable releases.
+      # The in-app updater reads one release per channel: stable is the release GitHub marks as latest,
+      # unstable is the release tagged `unstable`. release_tag must equal versionName in both; it only
+      # confirms which build is published.
       channel:
         required: false
         type: choice
@@ -22,11 +22,17 @@ on:
       # reference: it is not merged into these branches, and building it would produce an
       # upstream-branded clone under this repository's name.
       - master
-      # A push to master publishes a stable release, a push to develop an unstable one; see the sign-and-release job.
+      # A push to master publishes a stable release, a push to develop replaces the unstable one; see the sign-and-release job.
       - develop
 
 permissions:
   contents: write
+
+# Unstable builds replace one release, so their runs go one at a time; of the waiting runs GitHub
+# keeps the newest. A running one is never cancelled: it may be between deleting and publishing.
+concurrency:
+  group: ${{ ((github.event_name == 'push' && github.ref_name == 'develop') || (inputs.release_tag != '' && inputs.channel == 'unstable')) && 'publish-unstable' || format('build-{0}', github.run_id) }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -154,7 +160,7 @@ jobs:
         with:
           fetch-depth: '0'
 
-      - name: Resolve tag and channel against versionName
+      - name: Resolve version and channel
         id: release
         env:
           EVENT: ${{ github.event_name }}
@@ -175,7 +181,6 @@ jobs:
           fi
 
           if [ "$EVENT" = push ]; then
-            RELEASE_TAG="$VERSION"
             case "$BRANCH" in
               master) CHANNEL=stable ;;
               develop) CHANNEL=unstable ;;
@@ -185,14 +190,13 @@ jobs:
                 ;;
             esac
           else
-            RELEASE_TAG="$INPUT_TAG"
             CHANNEL="$INPUT_CHANNEL"
+            if [ "$INPUT_TAG" != "$VERSION" ]; then
+              echo "::error::release_tag $INPUT_TAG differs from versionName $VERSION."
+              exit 1
+            fi
           fi
 
-          if [ "$RELEASE_TAG" != "$VERSION" ]; then
-            echo "::error::release_tag $RELEASE_TAG differs from versionName $VERSION; the updater compares the tag with the APK's versionName."
-            exit 1
-          fi
           if [ "$CHANNEL" = stable ] && [ "$IS_RELEASE_VERSION" != true ]; then
             echo "::error::versionName $VERSION is not a release version; publish it to the unstable channel."
             exit 1
@@ -200,25 +204,26 @@ jobs:
 
           PUBLISH=true
           if [ "$EVENT" = push ]; then
-            # develop may carry the next release version just before it is merged. Publishing it
-            # here as a prerelease would take the tag, and the master push would then skip the
-            # stable release.
+            # develop may carry the next release version just before it is merged; it is published
+            # from master.
             if [ "$CHANNEL" = unstable ] && [ "$IS_RELEASE_VERSION" = true ]; then
               echo "::notice::versionName $VERSION is a release version; it is published from master, not develop."
               PUBLISH=false
-            # A push that leaves versionName unchanged (a docs commit on master, a re-run) finds its
-            # release published already; keep that release as it is.
-            elif RESPONSE=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/${RELEASE_TAG//+/%2B}" 2>&1); then
-              echo "::notice::Release $RELEASE_TAG already exists; nothing to publish."
-              PUBLISH=false
-            elif ! printf '%s' "$RESPONSE" | grep -q 'HTTP 404'; then
-              echo "::error::Could not check for release $RELEASE_TAG: $RESPONSE"
-              exit 1
+            elif [ "$CHANNEL" = stable ]; then
+              # A push that leaves versionName unchanged (a docs commit on master, a re-run) finds its
+              # release published already; keep that release as it is.
+              if RESPONSE=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$VERSION" 2>&1); then
+                echo "::notice::Release $VERSION already exists; nothing to publish."
+                PUBLISH=false
+              elif ! printf '%s' "$RESPONSE" | grep -q 'HTTP 404'; then
+                echo "::error::Could not check for release $VERSION: $RESPONSE"
+                exit 1
+              fi
             fi
           fi
 
           {
-            echo "tag=$RELEASE_TAG"
+            echo "version=$VERSION"
             echo "channel=$CHANNEL"
             echo "publish=$PUBLISH"
           } >> "$GITHUB_OUTPUT"
@@ -262,17 +267,36 @@ jobs:
 
           gpg --armor --export "$KEY" > release-files/frostmost-public-key.asc
 
-      - name: Upload APKs, signatures and public key to release
+      # The updater compares these values with the ones compiled into the installed build; see
+      # ReleaseManifest.kt. jq fails when versionCode is not found.
+      - name: Describe the build in update.json
         if: steps.release.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          VERSION_CODE=$(sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p' FrostMost/app/build.gradle.kts)
+          COMMIT_TIME=$(git show -s --format=%ct HEAD)
+          jq -n --arg name "$VERSION" --argjson code "$VERSION_CODE" --argjson time "$COMMIT_TIME" \
+            '{versionName: $name, versionCode: $code, commitTime: $time}' | tee release-files/update.json
+
+      - name: Publish the stable release
+        if: steps.release.outputs.publish == 'true' && steps.release.outputs.channel == 'stable'
         uses: svenstaro/upload-release-action@v2
         with:
           file: release-files/*
-          tag: ${{ steps.release.outputs.tag }}
+          tag: ${{ steps.release.outputs.version }}
           target_commit: ${{ github.sha }}
-          release_name: FrostMost ${{ steps.release.outputs.tag }} (${{ steps.release.outputs.channel }})
+          release_name: FrostMost ${{ steps.release.outputs.version }} (stable)
           file_glob: true
-          # The label in the title is the channel marker of the updater (GitHubRelease.isUnstable).
-          # The prerelease flag stays for installed builds that do not know the label: up to 1.0.0
-          # they read /releases/latest, which skips prereleases, and up to 1.0.2rc3 the flag itself.
-          prerelease: ${{ steps.release.outputs.channel == 'unstable' }}
-          make_latest: ${{ steps.release.outputs.channel != 'unstable' }}
+          prerelease: false
+          make_latest: true
+
+      # The prerelease flag keeps the release away from GitHub's "Latest" and from stable builds up to 1.0.1.
+      - name: Replace the unstable release
+        if: steps.release.outputs.publish == 'true' && steps.release.outputs.channel == 'unstable'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash .github/scripts/publish-unstable.test.sh
+          bash .github/scripts/publish-unstable.sh release-files
