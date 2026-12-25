@@ -10,7 +10,6 @@ import pro.depworks.frostmost.extension.isNotNullEmpty
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.handler.SpeedtestManager
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -20,6 +19,7 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -39,22 +39,52 @@ internal object RealPingExecutionLimiter {
 }
 
 /**
+ * Limits how often a batch reports progress. Every report is a notification update and, in the
+ * server check, a broadcast to the UI, while a TCP batch can finish dozens of servers a second.
+ */
+internal class ProgressThrottle(private val intervalNanos: Long) {
+    private var lastReport: Long? = null
+
+    @Synchronized
+    fun tryReport(nowNanos: Long): Boolean {
+        val last = lastReport
+        if (last != null && nowNanos - last < intervalNanos) return false
+        lastReport = nowNanos
+        return true
+    }
+}
+
+/**
  * Worker that runs a batch of real-ping tests independently.
  * Each batch owns its own CoroutineScope/dispatcher and can be cancelled separately.
  */
-class RealPingWorkerService(
+class RealPingWorkerService internal constructor(
     private val context: Context,
     private val guids: List<String>,
-    private val onlyTcp: Boolean = false,
-    private val onEvent: (RealPingEvent) -> Unit = {}
+    private val onlyTcp: Boolean,
+    private val executor: ExecutorService,
+    private val onEvent: (RealPingEvent) -> Unit,
 ) {
+    constructor(
+        context: Context,
+        guids: List<String>,
+        onlyTcp: Boolean = false,
+        onEvent: (RealPingEvent) -> Unit = {},
+    ) : this(context, guids, onlyTcp, newExecutor(onlyTcp), onEvent)
+
     private val job = SupervisorJob()
-    private val concurrency = SettingsManager.getRealPingConcurrency()
-    private val dispatcher = Executors.newFixedThreadPool(if (onlyTcp) concurrency * 2 else concurrency).asCoroutineDispatcher()
+    private val dispatcher = executor.asCoroutineDispatcher()
     private val scope = CoroutineScope(job + dispatcher + CoroutineName("RealPingBatchWorker"))
 
     private val runningCount = AtomicInteger(0)
     private val totalCount = AtomicInteger(0)
+    private val progressThrottle = ProgressThrottle(PROGRESS_INTERVAL_NANOS)
+
+    init {
+        // Closing belongs to the job, not to the last coroutine of the batch: a batch cancelled while
+        // that coroutine is still queued never runs it, and the pool threads would stay forever.
+        job.invokeOnCompletion { close() }
+    }
 
     fun start() {
         val jobs = guids.map { guid ->
@@ -71,7 +101,7 @@ class RealPingWorkerService(
                 } finally {
                     val count = totalCount.decrementAndGet()
                     val left = runningCount.decrementAndGet()
-                    if (scope.isActive) {
+                    if (scope.isActive && progressThrottle.tryReport(System.nanoTime())) {
                         onEvent(RealPingEvent.Progress("$left / $count"))
                     }
                 }
@@ -84,10 +114,8 @@ class RealPingWorkerService(
                 if (isActive) {
                     onEvent(RealPingEvent.Finish("0"))
                 }
-            } catch (_: CancellationException) {
-                // If cancelled, don't send finish event to avoid confusion
             } finally {
-                close()
+                job.complete()
             }
         }
     }
@@ -151,5 +179,14 @@ class RealPingWorkerService(
         }
 
         return retFailure
+    }
+
+    private companion object {
+        const val PROGRESS_INTERVAL_NANOS = 300_000_000L
+
+        fun newExecutor(onlyTcp: Boolean): ExecutorService {
+            val concurrency = SettingsManager.getRealPingConcurrency()
+            return Executors.newFixedThreadPool(if (onlyTcp) concurrency * 2 else concurrency)
+        }
     }
 }
