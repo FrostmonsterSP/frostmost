@@ -252,7 +252,7 @@ class MainActivity : HelperBaseComponentActivity() {
             checkAndRequestPermission(PermissionType.ACCESS_LOCAL_NETWORK) {}
         }
         mainViewModel.beginConnecting()
-        if (!LauncherManager.startService(this)) mainViewModel.startRejected()
+        if (LauncherManager.startService(this) != null) mainViewModel.startRejected()
     }
 
     private fun importManually(createConfigType: Int) {

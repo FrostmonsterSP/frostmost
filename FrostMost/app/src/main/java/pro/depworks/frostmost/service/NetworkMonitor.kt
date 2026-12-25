@@ -63,6 +63,9 @@ class NetworkMonitor(
         },
     )
 
+    /** See [UpstreamTracker.hasUpstream]. */
+    val hasUpstream: Boolean get() = tracker.hasUpstream
+
     /**
      * Unfortunately registerDefaultNetworkCallback is going to return our VPN interface:
      * https://android.googlesource.com/platform/frameworks/base/+/dda156ab0c5d66ad82bdcf76cda07cbc0a9c8a2e

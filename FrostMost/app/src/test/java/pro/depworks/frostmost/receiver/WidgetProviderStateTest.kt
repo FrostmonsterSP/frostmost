@@ -17,6 +17,13 @@ class WidgetProviderStateTest {
         assertEquals(false, WidgetProvider.runningStateFor(AppConfig.MSG_STATE_NOT_RUNNING))
         assertEquals(false, WidgetProvider.runningStateFor(AppConfig.MSG_STATE_START_FAILURE))
         assertEquals(false, WidgetProvider.runningStateFor(AppConfig.MSG_STATE_STOP_SUCCESS))
+        assertEquals(false, WidgetProvider.runningStateFor(AppConfig.MSG_STATE_LOST))
+    }
+
+    @Test
+    fun aReloadLeavesTheWidgetAsItIs() {
+        assertNull(WidgetProvider.runningStateFor(AppConfig.MSG_STATE_RELOADING))
+        assertNull(WidgetProvider.runningStateFor(AppConfig.MSG_STATE_RELOADED))
     }
 
     @Test

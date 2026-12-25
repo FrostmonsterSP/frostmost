@@ -91,7 +91,8 @@ class WidgetProvider : AppWidgetProvider() {
          */
         internal fun runningStateFor(what: Int): Boolean? = when (what) {
             AppConfig.MSG_STATE_RUNNING, AppConfig.MSG_STATE_START_SUCCESS -> true
-            AppConfig.MSG_STATE_NOT_RUNNING, AppConfig.MSG_STATE_START_FAILURE, AppConfig.MSG_STATE_STOP_SUCCESS -> false
+            AppConfig.MSG_STATE_NOT_RUNNING, AppConfig.MSG_STATE_START_FAILURE, AppConfig.MSG_STATE_STOP_SUCCESS,
+            AppConfig.MSG_STATE_LOST -> false
             else -> null
         }
     }

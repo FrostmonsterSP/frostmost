@@ -1,16 +1,19 @@
 package pro.depworks.frostmost.enums
 
+import android.app.NotificationManager
 import androidx.annotation.StringRes
 import pro.depworks.frostmost.R
 
 /**
  * Enum defining different notification channels.
- * Each channel has a unique channelId, notificationId, and display name.
+ * Each channel has a unique channelId, notificationId, and display name. Its importance applies only
+ * when the channel is created: afterwards the user owns it.
  */
 enum class NotificationChannelType(
     val channelId: String,
     @StringRes val channelNameRes: Int,
-    val notificationId: Int
+    val notificationId: Int,
+    val importance: Int = NotificationManager.IMPORTANCE_LOW,
 ) {
     SUBSCRIPTION_UPDATE(
         channelId = "subscription_update_channel",
@@ -33,5 +36,12 @@ enum class NotificationChannelType(
         channelId = "app_update_channel",
         channelNameRes = R.string.notification_channel_app_updates,
         notificationId = 15
+    ),
+    /** The VPN went down without the user asking for it, so this one may make a sound. */
+    VPN_LOST(
+        channelId = "vpn_lost_channel",
+        channelNameRes = R.string.notification_channel_vpn_lost,
+        notificationId = 16,
+        importance = NotificationManager.IMPORTANCE_DEFAULT,
     )
 }

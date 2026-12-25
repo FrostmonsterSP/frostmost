@@ -60,6 +60,9 @@ internal class UpstreamTracker<N : Any>(
     private var handoverJob: Job? = null
     private var lastHandoverAt: Long? = null
 
+    /** False while the device has no network. Its return is reported as a handover. */
+    val hasUpstream: Boolean get() = synchronized(lock) { upstream != null }
+
     fun start() = synchronized(lock) { active = true }
 
     /** Drops the tracked state; a pending handover is cancelled and does not run afterwards. */

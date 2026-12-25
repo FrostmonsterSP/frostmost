@@ -17,11 +17,12 @@ import pro.depworks.frostmost.BuildConfig
 import pro.depworks.frostmost.contracts.ServiceControl
 import pro.depworks.frostmost.contracts.Tun2SocksControl
 import pro.depworks.frostmost.core.CoreServiceManager
+import pro.depworks.frostmost.core.LostReason
+import pro.depworks.frostmost.core.StartFailure
 import pro.depworks.frostmost.handler.AppLocaleManager
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.NotificationManager
 import pro.depworks.frostmost.handler.SettingsManager
-import pro.depworks.frostmost.helper.MessageHelper
 import pro.depworks.frostmost.root.RootLanSharing
 import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
@@ -45,6 +46,8 @@ class CoreVpnService : VpnService(), ServiceControl {
 
     override fun onRevoke() {
         LogUtil.w(AppConfig.TAG, "StartCore-VPN: Permission revoked")
+        // Reported before the teardown: its StopSuccess alone would read as the user's own stop.
+        if (isRunning) CoreServiceManager.reportLost(this, LostReason.REVOKED)
         stopAllService()
     }
 
@@ -78,24 +81,22 @@ class CoreVpnService : VpnService(), ServiceControl {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         NotificationManager.ensureForeground()
         // Always-on VPN restarts from OS deliver intent.action == SERVICE_INTERFACE or null intent.
-        // Reset any stuck start lock left by a killed process to allow setupVpnService() to run.
         val isSystemVpnStart = intent == null || intent.action == SERVICE_INTERFACE
-        if (isSystemVpnStart) {
-            unlockStart()
-        }
-        if (!tryLockStart()) {
-            LogUtil.w(AppConfig.TAG, "StartCore-VPN: Start already in progress")
-            return START_NOT_STICKY
-        }
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service command received, systemVpnStart=$isSystemVpnStart")
-        if (!setupVpnService()) {
-            unlockStart()
-            // Stop service if setup fails to avoid infinite restart loops (START_STICKY)
-            stopSelf()
-            return START_NOT_STICKY
+        val locked = tryLockStart()
+        try {
+            // Establishing the interface again would cut the connections of a running core.
+            if (!CoreServiceManager.acceptStart(this, intent, startInFlight = !locked)) return START_STICKY
+            if (!setupVpnService()) {
+                // Stop service if setup fails to avoid infinite restart loops (START_STICKY)
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            return if (launch()) START_STICKY else START_NOT_STICKY
+        } finally {
+            // Whatever the outcome: a lock left behind would drop every later start.
+            if (locked) unlockStart()
         }
-        startService()
-        return START_STICKY
     }
 
     override fun getService(): Service {
@@ -103,18 +104,24 @@ class CoreVpnService : VpnService(), ServiceControl {
     }
 
     override fun startService() {
+        launch()
+    }
+
+    /** Starts the core on the established interface. On failure everything is torn down. */
+    private fun launch(): Boolean {
         if (!::mInterface.isInitialized) {
             LogUtil.e(AppConfig.TAG, "StartCore-VPN: Interface not initialized")
-            return
+            return false
         }
         if (!CoreServiceManager.startCoreLoop(mInterface)) {
             LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to start core loop")
             stopAllService()
-            return
+            return false
         }
 
         // Start LAN sharing if enabled in settings
         RootLanSharing.startClientSharing(this)
+        return true
     }
 
     override fun stopService() {
@@ -142,9 +149,7 @@ class CoreVpnService : VpnService(), ServiceControl {
         val prepare = prepare(this)
         if (prepare != null) {
             LogUtil.e(AppConfig.TAG, "StartCore-VPN: Permission not granted")
-            // The UI cannot tell this from other start failures through this message, so it shows
-            // StartFailed; without it a restart would leave the UI connecting forever.
-            MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_START_FAILURE, "")
+            CoreServiceManager.reportStartFailure(this, StartFailure.PERMISSION)
             return false
         }
 
@@ -189,6 +194,7 @@ class CoreVpnService : VpnService(), ServiceControl {
             return true
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to establish VPN interface", e)
+            CoreServiceManager.reportStartFailure(this, StartFailure.VPN_INTERFACE)
             stopAllService()
         }
         return false

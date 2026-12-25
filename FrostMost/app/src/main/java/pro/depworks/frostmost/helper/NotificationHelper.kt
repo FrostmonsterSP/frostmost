@@ -137,7 +137,7 @@ object NotificationHelper {
             context = context,
             channelId = channelType.channelId,
             channelNameRes = channelType.channelNameRes,
-            importance = NotificationManager.IMPORTANCE_LOW,
+            importance = channelType.importance,
         )
 
     /**
@@ -191,7 +191,11 @@ object NotificationHelper {
             .setContentText(content)
             .setOngoing(false)
             .setOnlyAlertOnce(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setPriority(
+                // Below API 26 there are no channels and the priority decides instead.
+                if (channelType.importance >= NotificationManager.IMPORTANCE_DEFAULT) NotificationCompat.PRIORITY_DEFAULT
+                else NotificationCompat.PRIORITY_LOW
+            )
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .apply { action?.let(::addAction) }
     }

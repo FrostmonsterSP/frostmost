@@ -33,11 +33,32 @@ object LauncherManager {
             context.toast(e.message ?: e.javaClass.simpleName)
             return false
         }
+        // There is no other sign of the start outside the app.
+        if (!isProxyShared()) context.toast(R.string.toast_services_start)
         return true
     }
 
-    /** Returns false when the start could not be requested (setup failed, the user was told why). */
-    fun startService(context: Context, guid: String? = null): Boolean {
+    /**
+     * Requests a start for a screen that shows the result itself, so a failure brings no toast.
+     * The daemon returns [attemptId] with the result: a start that was cancelled meanwhile is told
+     * from a newer one by it.
+     * @return The reason when the start could not even be requested, null when the daemon will answer.
+     */
+    fun requestStart(context: Context, attemptId: String): StartFailure? {
+        return try {
+            startContextService(context, attemptId)
+            null
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "LauncherManager: ${e.message}", e)
+            (e as? CoreStartException)?.reason ?: StartFailure.UNKNOWN
+        }
+    }
+
+    /**
+     * Starts without a screen: boot, Tasker, a restart.
+     * @return The reason when the start could not be requested (the user was told), null otherwise.
+     */
+    fun startService(context: Context, guid: String? = null): StartFailure? {
         LogUtil.i(AppConfig.TAG, "LauncherManager: startService from ${context::class.java.simpleName}")
 
         if (guid != null) {
@@ -49,9 +70,9 @@ object LauncherManager {
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "LauncherManager: ${e.message}", e)
             context.toast(e.message ?: e.javaClass.simpleName)
-            return false
+            return (e as? CoreStartException)?.reason ?: StartFailure.UNKNOWN
         }
-        return true
+        return null
     }
 
     fun stopService(context: Context) {
@@ -71,21 +92,23 @@ object LauncherManager {
         }
     }
 
+    private fun isProxyShared(): Boolean = MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING)
+
     @Throws(Exception::class)
-    private fun startContextService(context: Context) {
+    private fun startContextService(context: Context, attemptId: String? = null) {
         // Note: isRunning check is removed here to avoid loading Native libraries in the UI process.
         // The check is performed in CoreServiceManager when the service starts in the daemon process.
 
         val guid = MmkvManager.getSelectServer()
             ?: run {
                 LogUtil.e(AppConfig.TAG, "LauncherManager: No server selected")
-                error(context.getString(R.string.app_tile_first_use))
+                throw CoreStartException(StartFailure.NO_SERVER, context.getString(R.string.app_tile_first_use))
             }
 
         val config = MmkvManager.decodeServerConfig(guid)
             ?: run {
                 LogUtil.e(AppConfig.TAG, "LauncherManager: Failed to decode server config")
-                error(context.getString(R.string.toast_config_file_invalid))
+                throw CoreStartException(StartFailure.NO_SERVER, context.getString(R.string.toast_config_file_invalid))
             }
 
         if (!config.configType.isComplexType()
@@ -93,7 +116,7 @@ object LauncherManager {
             && !Utils.isPureIpAddress(config.server.orEmpty())
         ) {
             LogUtil.e(AppConfig.TAG, "LauncherManager: Invalid server configuration")
-            error(context.getString(R.string.toast_config_file_invalid))
+            throw CoreStartException(StartFailure.CONFIG_INVALID, context.getString(R.string.toast_config_file_invalid))
         }
 
         SettingsManager.refreshRuntimeSocksPort()
@@ -103,16 +126,14 @@ object LauncherManager {
             Utils.setClipboard(context, context.getString(R.string.toast_allow_insecure_deprecated))
         }
 
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING)) {
-            context.toast(R.string.toast_warning_pref_proxysharing_short)
-        } else {
-            context.toast(R.string.toast_services_start)
-        }
+        if (isProxyShared()) context.toast(R.string.toast_warning_pref_proxysharing_short)
 
         val isRootMode = SettingsManager.isRootMode()
         if (isRootMode && !RootManager.isRootAvailable()) {
             LogUtil.e(AppConfig.TAG, "LauncherManager: root mode requires root but none available")
-            error(context.getString(R.string.toast_root_required))
+            // The home screen has no words for this mode, so the reason is said here for every caller.
+            if (attemptId != null) context.toastError(R.string.toast_root_required)
+            throw CoreStartException(StartFailure.UNKNOWN, context.getString(R.string.toast_root_required))
         }
 
         val intent = if (isRootMode) {
@@ -125,6 +146,7 @@ object LauncherManager {
             LogUtil.i(AppConfig.TAG, "LauncherManager: Starting Proxy service")
             Intent(context.applicationContext, CoreProxyOnlyService::class.java)
         }
+        attemptId?.let { intent.putExtra(MessageHelper.EXTRA_REQUEST_ID, it) }
 
         try {
             ContextCompat.startForegroundService(context, intent)
