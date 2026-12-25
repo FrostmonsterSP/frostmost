@@ -268,8 +268,14 @@ object AppConfig {
     const val ROOT_LAN_DNS = "1.1.1.1"          // fallback resolver for tethered clients when no plain-IPv4 DNS is configured
     const val ROOT_OOM_SCORE = "-1000"          // oom_score_adj that makes the LMK never kill us
 
-    /** hev-sock5-tunnel read-write-timeout value */
-    const val HEVTUN_RW_TIMEOUT = "300,60"
+    /**
+     * hev-socks5-tunnel read-write timeouts, seconds for TCP and UDP. The TCP part equals connIdle in the
+     * configuration templates: the shorter of the two decides when a silent connection is cut.
+     */
+    const val HEVTUN_RW_TIMEOUT = "1800,60"
+
+    /** Seconds of silence before a TCP connection to a server is probed. The core's own 45 wakes the radio too often. */
+    const val TCP_KEEP_ALIVE_IDLE = 300
 
     // Google API rule constants
     const val GOOGLEAPIS_CN_DOMAIN = "domain:googleapis.cn"

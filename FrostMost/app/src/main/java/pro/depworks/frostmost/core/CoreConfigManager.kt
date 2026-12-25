@@ -242,6 +242,7 @@ object CoreConfigManager {
         applyObservability(v2rayConfig, balancerStrategies)
         applySpeedDisabled(v2rayConfig)
         resolveOutboundDomainsToHosts(v2rayConfig)
+        applyIdleKeepAlive(v2rayConfig)
 
         return v2rayConfig
     }
@@ -595,7 +596,7 @@ object CoreConfigManager {
      * Enable fake DNS when local DNS and fake DNS are both enabled.
      */
     private fun configureFakeDns(v2rayConfig: V2rayConfig) {
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_LOCAL_DNS_ENABLED) == true
+        if (SettingsManager.isLocalDnsEnabled()
             && MmkvManager.decodeSettingsBool(AppConfig.PREF_FAKE_DNS_ENABLED) == true
         ) {
             v2rayConfig.fakedns = listOf(V2rayConfig.FakednsBean())
@@ -644,7 +645,7 @@ object CoreConfigManager {
      * Configure local DNS inbounds, outbounds, and routing rules.
      */
     private fun configureLocalDns(configContext: CoreConfigContext, v2rayConfig: V2rayConfig) {
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_LOCAL_DNS_ENABLED) != true) {
+        if (!SettingsManager.isLocalDnsEnabled()) {
             return
         }
 
@@ -690,16 +691,34 @@ object CoreConfigManager {
 
         // DNS outbound
         if (v2rayConfig.outbounds.none { e -> e.protocol == "dns" && e.tag == "dns-out" }) {
-            v2rayConfig.outbounds.add(
-                V2rayConfig.OutboundBean(
-                    protocol = "dns",
-                    tag = "dns-out",
-                    settings = null,
-                    streamSettings = null,
-                    mux = null
-                )
+            val dnsOutbound = V2rayConfig.OutboundBean(
+                protocol = "dns",
+                tag = "dns-out",
+                settings = null,
+                streamSettings = null,
+                mux = null
             )
+            if (SettingsManager.isVpnMode()) forwardOtherRecordTypes(dnsOutbound, v2rayConfig)
+            v2rayConfig.outbounds.add(dnsOutbound)
         }
+    }
+
+    /**
+     * The DNS module resolves only A and AAAA. By itself the outbound answers any other type with an empty reply, which
+     * breaks the apps that need SRV or TXT, so those go on to the resolver the app asked. They must leave through the
+     * proxy: the outbound dials directly otherwise. HTTPS records (65) stay empty, because browsers ask for one per
+     * site, each query would open a connection to the server, and the reply is optional.
+     */
+    private fun forwardOtherRecordTypes(dnsOutbound: V2rayConfig.OutboundBean, v2rayConfig: V2rayConfig) {
+        val proxyTag = v2rayConfig.getAllProxyOutbound().firstOrNull()?.tag ?: return
+        dnsOutbound.settings = V2rayConfig.OutboundBean.OutSettingsBean(
+            rules = listOf(
+                V2rayConfig.OutboundBean.OutSettingsBean.DnsRuleBean("hijack", "1,28"),
+                V2rayConfig.OutboundBean.OutSettingsBean.DnsRuleBean("return", "65"),
+                V2rayConfig.OutboundBean.OutSettingsBean.DnsRuleBean("direct"),
+            )
+        )
+        dnsOutbound.ensureSockopt().dialerProxy = proxyTag
     }
 
     /**
@@ -1130,6 +1149,16 @@ object CoreConfigManager {
         }
 
         dns.hosts = newHosts
+    }
+
+    /**
+     * Idle connections are kept for [AppConfig.HEVTUN_RW_TIMEOUT], so the core's probe every 45 seconds would keep
+     * waking the radio for each of them. The direct outbound has the same value in the template.
+     */
+    private fun applyIdleKeepAlive(v2rayConfig: V2rayConfig) {
+        v2rayConfig.getAllProxyOutbound()
+            .filterNot { it.protocol.equals(EConfigType.WIREGUARD.name, ignoreCase = true) }
+            .forEach { it.ensureSockopt().tcpKeepAliveIdle = AppConfig.TCP_KEEP_ALIVE_IDLE }
     }
 
     /**
