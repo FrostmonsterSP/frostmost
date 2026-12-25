@@ -10,6 +10,8 @@ import pro.depworks.frostmost.R
 import pro.depworks.frostmost.core.CoreNativeManager
 import pro.depworks.frostmost.dto.CheckUpdateResult
 import pro.depworks.frostmost.handler.AppUpdateReminder
+import pro.depworks.frostmost.handler.InstallSource
+import pro.depworks.frostmost.handler.InstallSourceResolver
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.UpdateCheckerManager
 import pro.depworks.frostmost.ui.base.BaseViewModel
@@ -32,6 +34,10 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
         MmkvManager.decodeSettingsBool(AppConfig.PREF_CHECK_UPDATE_PRE_RELEASE, false)
     )
     val checkPreRelease: StateFlow<Boolean> = _checkPreRelease.asStateFlow()
+
+    /** Null until resolved; a copy installed by a store is updated there, not on this screen. */
+    private val _installSource = MutableStateFlow<InstallSource?>(null)
+    val installSource: StateFlow<InstallSource?> = _installSource.asStateFlow()
 
     private val _updateResult = MutableStateFlow<CheckUpdateResult?>(null)
     val updateResult: StateFlow<CheckUpdateResult?> = _updateResult.asStateFlow()
@@ -80,6 +86,9 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
                 _updateResult.value = null
                 _readyToInstall.value = false
                 downloadedApk = null
+                val source = _installSource.value
+                    ?: withContext(Dispatchers.IO) { InstallSourceResolver.resolve(app) }.also { _installSource.value = it }
+                if (source.kind.isStore) return@launchLoading
                 val result = UpdateCheckerManager.checkForUpdate(app, _checkPreRelease.value)
                 if (result.hasUpdate) {
                     _updateResult.value = result

@@ -468,6 +468,10 @@
     <string name="update_prepare_failed">Could not download or verify the update. Try again.</string>
     <string name="update_installer_unavailable">Android could not open the update installer.</string>
     <string name="update_check_pre_release">Check unstable versions</string>
+    <string name="update_open_google_play">Open in Google Play</string>
+    <string name="update_open_fdroid">Open in F-Droid</string>
+    <string name="update_from_store_hint">The store checks for updates and installs them</string>
+    <string name="update_store_unavailable">Could not open the app\'s page in the store</string>
     <string name="update_checking_for_update">Checking for update…</string>
 
     <string name="title_policy_group_type">Policy group type</string>

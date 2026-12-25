@@ -17,6 +17,12 @@ enum class UpdateSource {
     val isStore: Boolean get() = this != GITHUB
 }
 
+/** [installer] is the package that installed the app, or null when Android does not tell. */
+data class InstallSource(val kind: UpdateSource, val installer: String?)
+
+/** The page of [packageName] in a store. Google Play and the F-Droid clients open the same address. */
+internal fun storePageUri(packageName: String): String = "market://details?id=$packageName"
+
 /** Maps the package that installed this app to the source that must deliver its updates. */
 object InstallSourceResolver {
     private const val GOOGLE_PLAY_INSTALLER = "com.android.vending"
@@ -29,7 +35,8 @@ object InstallSourceResolver {
         "com.machiav3lli.fdroid",
     )
 
-    fun resolve(context: Context): UpdateSource = fromInstaller(installerPackage(context))
+    fun resolve(context: Context): InstallSource =
+        installerPackage(context).let { InstallSource(fromInstaller(it), it) }
 
     internal fun fromInstaller(installer: String?): UpdateSource = when (installer) {
         GOOGLE_PLAY_INSTALLER -> UpdateSource.GOOGLE_PLAY

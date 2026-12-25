@@ -48,7 +48,7 @@ object UpdateCheckerManager {
         includeUnstable: Boolean = false,
     ): CheckUpdateResult = withContext(Dispatchers.IO) {
         val channel = channelFor(BuildConfig.VERSION_NAME, includeUnstable)
-        val (release, manifest) = findCandidate(InstallSourceResolver.resolve(context), channel, ::load)
+        val (release, manifest) = findCandidate(InstallSourceResolver.resolve(context).kind, channel, ::load)
             ?: return@withContext CheckUpdateResult(hasUpdate = false)
         LogUtil.i(
             AppConfig.TAG,

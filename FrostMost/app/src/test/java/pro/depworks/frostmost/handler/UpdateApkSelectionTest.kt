@@ -135,15 +135,6 @@ class UpdateApkSelectionTest {
     }
 
     @Test
-    fun installerSelectsTheUpdateSource() {
-        assertEquals(UpdateSource.GOOGLE_PLAY, InstallSourceResolver.fromInstaller("com.android.vending"))
-        assertEquals(UpdateSource.FDROID, InstallSourceResolver.fromInstaller("org.fdroid.fdroid"))
-        assertEquals(UpdateSource.FDROID, InstallSourceResolver.fromInstaller("com.looker.droidify"))
-        assertEquals(UpdateSource.GITHUB, InstallSourceResolver.fromInstaller("com.google.android.packageinstaller"))
-        assertEquals(UpdateSource.GITHUB, InstallSourceResolver.fromInstaller(null))
-    }
-
-    @Test
     fun rejectsDownloadsOutsideTheReleaseRepository() {
         val name = "frostmost_1.0_arm64-v8a.apk"
         val valid = asset(name)

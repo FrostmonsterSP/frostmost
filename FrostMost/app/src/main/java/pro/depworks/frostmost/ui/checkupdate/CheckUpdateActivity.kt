@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -36,6 +37,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.BuildConfig
 import pro.depworks.frostmost.R
+import pro.depworks.frostmost.handler.UpdateSource
+import pro.depworks.frostmost.handler.storePageUri
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostCardGroup
 import pro.depworks.frostmost.ui.compose.FrostModal
@@ -108,17 +111,32 @@ internal class CheckUpdateSection(environment: SectionEnvironment) : SectionCont
         }
     }
 
+    /** Opens the page in the store that installed the app; another store may not have it. */
+    private fun openStorePage(installer: String?) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, storePageUri(packageName).toUri()).setPackage(installer))
+        } catch (e: ActivityNotFoundException) {
+            LogUtil.e(AppConfig.TAG, "Store page unavailable in $installer", e)
+            viewModel.toastError(R.string.update_store_unavailable)
+        } catch (e: SecurityException) {
+            LogUtil.e(AppConfig.TAG, "Store page blocked in $installer", e)
+            viewModel.toastError(R.string.update_store_unavailable)
+        }
+    }
+
     @Composable
     override fun ScreenContent() {
-        CheckUpdateScreen(viewModel = viewModel, onBackClick = { finish() })
+        CheckUpdateScreen(viewModel = viewModel, onBackClick = { finish() }, onOpenStore = ::openStorePage)
     }
 }
 
 @Composable
 fun CheckUpdateScreen(
     viewModel: CheckUpdateViewModel,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    onOpenStore: (installer: String?) -> Unit,
 ) {
+    val installSource by viewModel.installSource.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val checkPreRelease by viewModel.checkPreRelease.collectAsStateWithLifecycle()
     val showUpdateDialog by viewModel.showUpdateDialog.collectAsStateWithLifecycle()
@@ -155,18 +173,32 @@ fun CheckUpdateScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(FrostSpacing.cardGap),
         ) {
-            FrostCardGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
-                SettingsSwitchItem(
-                    icon = painterResource(R.drawable.ic_source_code_24dp),
-                    title = stringResource(R.string.update_check_pre_release),
-                    checked = checkPreRelease,
-                    onCheckedChange = { viewModel.toggleCheckPreRelease(it) }
-                )
-                SettingsMenuItem(
-                    icon = painterResource(R.drawable.ic_check_update_24dp),
-                    title = stringResource(R.string.update_check_for_update),
-                    onClick = { viewModel.checkForUpdates() }
-                )
+            installSource?.let { source ->
+                FrostCardGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
+                    if (source.kind.isStore) {
+                        SettingsMenuItem(
+                            icon = painterResource(R.drawable.ic_check_update_24dp),
+                            title = stringResource(
+                                if (source.kind == UpdateSource.GOOGLE_PLAY) R.string.update_open_google_play
+                                else R.string.update_open_fdroid
+                            ),
+                            subtitle = stringResource(R.string.update_from_store_hint),
+                            onClick = { onOpenStore(source.installer) }
+                        )
+                    } else {
+                        SettingsSwitchItem(
+                            icon = painterResource(R.drawable.ic_source_code_24dp),
+                            title = stringResource(R.string.update_check_pre_release),
+                            checked = checkPreRelease,
+                            onCheckedChange = { viewModel.toggleCheckPreRelease(it) }
+                        )
+                        SettingsMenuItem(
+                            icon = painterResource(R.drawable.ic_check_update_24dp),
+                            title = stringResource(R.string.update_check_for_update),
+                            onClick = { viewModel.checkForUpdates() }
+                        )
+                    }
+                }
             }
             VersionInfoBlock(versionText = versionText)
             NavigationBarsSpacer()

@@ -57,7 +57,7 @@ object AppUpdateReminder {
     /** The release to offer now, or null when there is none or the user has already answered. */
     fun pendingOffer(context: Context): AppUpdateOffer? = visibleOffer(
         offer = storedOffer(),
-        source = InstallSourceResolver.resolve(context),
+        source = InstallSourceResolver.resolve(context).kind,
         installed = ReleaseManifest(BuildConfig.VERSION_NAME, BuildConfig.BASE_VERSION_CODE, BuildConfig.COMMIT_TIME),
         dismissedVersion = MmkvManager.decodeSettingsString(AppConfig.PREF_APP_UPDATE_DISMISSED),
         acceptedVersion = acceptedVersion,

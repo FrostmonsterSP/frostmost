@@ -472,6 +472,10 @@
     <string name="update_prepare_failed">Не удалось скачать или проверить обновление. Повторите попытку.</string>
     <string name="update_installer_unavailable">Android не смог открыть установщик обновления.</string>
     <string name="update_check_pre_release">Проверять нестабильные версии</string>
+    <string name="update_open_google_play">Открыть в Google Play</string>
+    <string name="update_open_fdroid">Открыть в F-Droid</string>
+    <string name="update_from_store_hint">Магазин сам проверяет и устанавливает обновления</string>
+    <string name="update_store_unavailable">Не удалось открыть страницу приложения в магазине</string>
     <string name="update_checking_for_update">Проверка обновления…</string>
 
     <string name="title_policy_group_type">Тип политики группы</string>
