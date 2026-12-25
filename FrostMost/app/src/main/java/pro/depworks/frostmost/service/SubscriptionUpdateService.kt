@@ -43,11 +43,6 @@ class SubscriptionUpdateService : Service() {
 
     private val updateSemaphore = Semaphore(2)
 
-    override fun onCreate() {
-        super.onCreate()
-        CoreNativeManager.initCoreEnv(this)
-    }
-
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
@@ -158,6 +153,9 @@ class SubscriptionUpdateService : Service() {
 
         val guids = MmkvManager.decodeServerList(subId)
         if (guids.isNotEmpty()) {
+            // Only the optional test after an update needs the core. The periodic download does not,
+            // so it runs without loading the Go library.
+            CoreNativeManager.initCoreEnv(this)
             val deferred = CompletableDeferred<Unit>()
             lateinit var worker: RealPingWorkerService
             worker = RealPingWorkerService(

@@ -49,14 +49,6 @@ class CoreTestService : Service() {
     }
 
     /**
-     * Initializes the V2Ray environment.
-     */
-    override fun onCreate() {
-        super.onCreate()
-        CoreNativeManager.initCoreEnv(this)
-    }
-
-    /**
      * Binds the service.
      * @param intent The intent.
      * @return The binder.
@@ -118,6 +110,8 @@ class CoreTestService : Service() {
         }
 
         if (guidsList.isNotEmpty()) {
+            // A TCP check never reaches the core, so it does not load the Go library.
+            if (!message.onlyTcp) CoreNativeManager.initCoreEnv(this)
             lateinit var worker: RealPingWorkerService
             worker = RealPingWorkerService(
                 context = this,

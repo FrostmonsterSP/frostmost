@@ -47,7 +47,10 @@ import java.net.InetSocketAddress
 
 object CoreServiceManager {
 
-    private val coreController: CoreController = CoreNativeManager.newCoreController(CoreCallback())
+    // Creating the controller loads the Go library. The widget, the quick settings tile and the
+    // shortcuts only ask isRunning(), and that question must not load it into an idle daemon.
+    private val coreControllerHolder = lazy { CoreNativeManager.newCoreController(CoreCallback()) }
+    private val coreController: CoreController by coreControllerHolder
     private val mMsgReceive = ReceiveMessageHandler()
     private var currentConfig: ProfileItem? = null
     private var processFinder: XrayProcessFinder? = null
@@ -75,9 +78,10 @@ object CoreServiceManager {
 
     /**
      * Checks if the V2Ray service is running.
+     * A controller that was never created cannot run anything, so it is not created to answer this.
      * @return True if the service is running, false otherwise.
      */
-    fun isRunning() = coreController.isRunning
+    fun isRunning(): Boolean = coreControllerHolder.isInitialized() && coreController.isRunning
 
     /**
      * Gets the name of the currently running server.
@@ -153,7 +157,6 @@ object CoreServiceManager {
         val mFilter = IntentFilter(AppConfig.BROADCAST_ACTION_SERVICE)
         mFilter.addAction(Intent.ACTION_SCREEN_ON)
         mFilter.addAction(Intent.ACTION_SCREEN_OFF)
-        mFilter.addAction(Intent.ACTION_USER_PRESENT)
         ContextCompat.registerReceiver(service, mMsgReceive, mFilter, Utils.receiverFlags())
 
         currentVpnInterface = vpnInterface

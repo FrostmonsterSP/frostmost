@@ -2,6 +2,9 @@ package pro.depworks.frostmost.core
 
 import android.content.Context
 import pro.depworks.frostmost.AppConfig
+import pro.depworks.frostmost.FrostMostApplication
+import pro.depworks.frostmost.handler.MmkvManager
+import pro.depworks.frostmost.util.AppManagerUtil
 import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
 import go.Seq
@@ -22,9 +25,10 @@ object CoreNativeManager {
     /**
      * Initialize V2Ray core environment.
      * This method is thread-safe and ensures initialization happens only once.
-     * Subsequent calls will be ignored silently.
-     *
+     * Subsequent calls will be ignored silently. A concurrent caller waits for the first one, so
+     * the environment is ready whenever this method returns.
      */
+    @Synchronized
     fun initCoreEnv(context: Context?) {
         if (initialized.compareAndSet(false, true)) {
             try {
@@ -33,6 +37,7 @@ object CoreNativeManager {
                 val deviceId = Utils.getDeviceIdForXUDPBaseKey()
                 Libv2ray.initCoreEnv(assetPath, deviceId)
                 LogUtil.i(AppConfig.TAG, "V2Ray core environment initialized successfully")
+                rememberLibVersion()
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to initialize V2Ray core environment", e)
                 initialized.set(false)
@@ -56,15 +61,36 @@ object CoreNativeManager {
     /**
      * Get V2Ray core version.
      *
+     * The processes that run the core store it, so the UI process shows it without loading the Go
+     * library, which would stay in that process until it dies. The library is asked only when no
+     * core has run since this APK was installed.
+     *
      * @return Version string of the V2Ray core
      */
     fun getLibVersion(): String {
-        return try {
-            Libv2ray.checkVersionX()
-        } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to check V2Ray version", e)
-            "Unknown"
+        val stored = MmkvManager.decodeSettingsString(AppConfig.CACHE_CORE_VERSION)
+        return CoreVersionCache.read(stored, installStamp()) ?: rememberLibVersion() ?: "Unknown"
+    }
+
+    private fun rememberLibVersion(): String? = try {
+        Libv2ray.checkVersionX().also { version ->
+            val stamp = installStamp() ?: return@also
+            val entry = CoreVersionCache.write(version, stamp)
+            if (MmkvManager.decodeSettingsString(AppConfig.CACHE_CORE_VERSION) != entry) {
+                MmkvManager.encodeSettings(AppConfig.CACHE_CORE_VERSION, entry)
+            }
         }
+    } catch (e: Exception) {
+        LogUtil.e(AppConfig.TAG, "Failed to check V2Ray version", e)
+        null
+    }
+
+    /** Changes with every installed APK, and the core library changes only together with the APK. */
+    private fun installStamp(): Long? = try {
+        AppManagerUtil.getLastUpdateTime(FrostMostApplication.application)
+    } catch (e: Exception) {
+        LogUtil.e(AppConfig.TAG, "Failed to read the install time for the core version", e)
+        null
     }
 
     /**
