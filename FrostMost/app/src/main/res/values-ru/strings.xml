@@ -396,9 +396,6 @@
     <string name="toast_server_not_found_in_group">Выбранный профиль не найден в текущей группе</string>
     <string name="title_locate_selected_config">Найти выбранный профиль</string>
 
-    <string name="tasker_start_service">Запуск службы</string>
-    <string name="tasker_setting_confirm">Подтвердить</string>
-
     <!-- RoutingSettingActivity -->
     <string name="routing_settings_domain_strategy">Доменная стратегия</string>
     <string name="routing_settings_title">Маршрутизация</string>
@@ -604,8 +601,6 @@
     <string name="permission_local_network">Локальная сеть</string>
     <string name="subscription_update_updating">Обновление подписки: %1$s</string>
     <string name="subscription_update_progress">Тестирование %2$s: %1$s</string>
-    <string name="tasker_blurb_start">Запустить %1$s</string>
-    <string name="tasker_blurb_stop">Остановить %1$s</string>
     <string name="connection_test_empty_message">подробности отсутствуют</string>
     <string name="value_unknown">неизвестно</string>
     <string name="sub_info_open_support">Открыть ссылку поддержки</string>
@@ -793,8 +788,6 @@
     <string name="server_title_policy_group">Политика группы</string>
     <string name="server_title_proxy_chain">Цепочка прокси</string>
     <string name="server_title_custom">Своя конфигурация</string>
-    <string name="tasker_title">Действие Tasker</string>
-    <string name="tasker_current_server">Текущий сервер</string>
     <string name="home_search_nothing">По запросу «%1$s» серверов нет</string>
     <string name="sub_section_update">Обновление</string>
     <string name="routing_section_conditions">Условия</string>

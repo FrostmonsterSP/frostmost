@@ -55,15 +55,11 @@ object LauncherManager {
     }
 
     /**
-     * Starts without a screen: boot, Tasker, a restart.
+     * Starts without a screen: boot or a restart.
      * @return The reason when the start could not be requested (the user was told), null otherwise.
      */
-    fun startService(context: Context, guid: String? = null): StartFailure? {
+    fun startService(context: Context): StartFailure? {
         LogUtil.i(AppConfig.TAG, "LauncherManager: startService from ${context::class.java.simpleName}")
-
-        if (guid != null) {
-            MmkvManager.setSelectServer(guid)
-        }
 
         try {
             startContextService(context)

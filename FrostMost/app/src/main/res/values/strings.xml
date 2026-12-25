@@ -392,9 +392,6 @@
     <string name="toast_server_not_found_in_group">Selected server not found in current group</string>
     <string name="title_locate_selected_config">Find selected configuration</string>
 
-    <string name="tasker_start_service">Start Service</string>
-    <string name="tasker_setting_confirm">Confirm</string>
-
     <!-- RoutingSettingActivity -->
     <string name="routing_settings_domain_strategy">Domain strategy</string>
     <string name="routing_settings_title">Routing Settings</string>
@@ -600,8 +597,6 @@
     <string name="permission_local_network">Local network</string>
     <string name="subscription_update_updating">Updating subscription: %1$s</string>
     <string name="subscription_update_progress">Testing %2$s: %1$s</string>
-    <string name="tasker_blurb_start">Start %1$s</string>
-    <string name="tasker_blurb_stop">Stop %1$s</string>
     <string name="connection_test_empty_message">no details available</string>
     <string name="value_unknown">unknown</string>
     <string name="sub_info_open_support">Open support link</string>
@@ -790,8 +785,6 @@
     <string name="server_title_policy_group">Policy group</string>
     <string name="server_title_proxy_chain">Proxy chain</string>
     <string name="server_title_custom">Custom configuration</string>
-    <string name="tasker_title">Tasker action</string>
-    <string name="tasker_current_server">Current server</string>
     <string name="home_search_nothing">No servers match “%1$s”</string>
     <string name="sub_section_update">Updates</string>
     <string name="routing_section_conditions">Conditions</string>

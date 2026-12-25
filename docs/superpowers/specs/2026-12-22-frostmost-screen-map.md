@@ -300,7 +300,6 @@ TLS         … TLS (none/tls/reality)  … SNI  … Отпечаток  … ALP
 | «VPN отключился» (отдельный канал) | причина, идёт ли трафик напрямую, «Включить» |
 | Уведомления подписки | заканчивается трафик, истекает срок |
 | Ссылки `fmost://` (`UrlSchemeActivity`) | `install-config`, `install-sub`, `add`, `crypt`, `routing`, `split`; также «Поделиться» текстом в приложение |
-| Tasker (`TaskerActivity`, `TaskerReceiver`) | внешнее управление; удаляется по Legacy-плану |
 | Android TV | баннер в лаунчере, главный экран по тем же правилам (§2.3) |
 
 ---
