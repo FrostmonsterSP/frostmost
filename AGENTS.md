@@ -303,22 +303,27 @@ them, and do not write a new clickable-plus-background combination by hand.
   column. When it does not fit a wide window together with 112 dp for the picture (`homeBesideCard`), the card keeps
   the left half and everything else, the top bar included, moves to the right. The measured height decides, not the
   device and not whether a picture is chosen: do not add an arrangement for one kind of device.
+- "Rules" and "Apps" are two compact buttons in one row in every window, each with its value under the name.
 - No label of this page is cut. A block measures its text with `HomeTextFit` and drops or moves its least important
   part; a new label must do the same. Only a subscription or server name too long for two lines may end in an ellipsis.
-- The picture (`ui/main/scene/`) is shown wherever 40 dp are free and is the first thing to give way. A scene gets only
+- The picture (`ui/main/scene/`) is shown wherever 40 dp are free and is the first of the blocks to give way; the
+  provider's message gives way before it. A scene gets only
   `SceneTarget`, a size and colours, and knows nothing of subscriptions or the service. It allocates nothing per frame,
   and endless animation runs only in the waiting states. An unknown stored scene reads as the default one.
 - The navigation stack, the search text and the shown group must survive rotation; keys are domain ids
   (group id, server GUID), never list positions.
 - A phone held upright keeps the rows, the card and its actions at the bottom edge; every other window
   centres them together with the picture. The page never scrolls, in any window. What gives way, in order: the
-  picture, the gaps, the blocks move beside the card (`homeBesideCard`), then the steps of `HomeFit` (the two rows side
-  by side with their texts, the label of "Configure", the large figure, the labels of the actions), and last the
+  provider's message, the picture, the gaps, the blocks move beside the card (`homeBesideCard`), then the steps of
+  `HomeFit` (the second line of the values of "Rules" and "Apps", the label of "Configure", the large figure, the labels
+  of the actions), and last the
   whole page is drawn smaller (`homeShrink`). A new block must fit through these steps; do not add a scroll.
 - Gaps shrink in a low window through `homeGap`; a new block on this page must use it.
-- The provider's message is shown right below the top bar, whole or not at all; when it does not fit, the card
-  shows an "i". The space of that "i" is reserved on every card with a message, so the card's height
-  never depends on whether the message fits.
+- The provider's message is shown right below the top bar, whole or not at all, and only while the picture keeps
+  112 dp (`providerMessageFits`); it never covers the picture. A swipe or its button closes it for good: "closed" and
+  "read" are one stored state (`readAnnounceHash`), and a new text is shown again. A message that does not fit or was
+  closed waits behind the "i" of the card. The space of that "i" is reserved on every card with a message, so the
+  card's height never depends on it.
 
 ## Group order and the card's rails (learned the hard way)
 
