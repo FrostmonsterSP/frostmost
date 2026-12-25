@@ -19,6 +19,8 @@ object SettingsChangeManager {
         AppConfig.PREF_UI_MODE_NIGHT,
         AppConfig.PREF_DYNAMIC_COLOR,
         AppConfig.PREF_IS_BOOTED,
+        AppConfig.PREF_SUBSCRIPTION_TRAFFIC_NOTIFICATION,
+        AppConfig.PREF_SUBSCRIPTION_EXPIRY_NOTIFICATION,
     )
 
     /**

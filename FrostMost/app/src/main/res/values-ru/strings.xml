@@ -182,7 +182,26 @@
 
     <!-- Preferences -->
     <string name="title_settings">Настройки</string>
-    <string name="title_advanced">Расширенные настройки</string>
+    <string name="settings_search">Найти настройку</string>
+    <string name="settings_search_nothing">По запросу «%1$s» ничего не найдено</string>
+    <string name="settings_section_connection">Подключение</string>
+    <string name="settings_section_notifications">Уведомления</string>
+    <string name="settings_section_view">Вид</string>
+    <string name="settings_section_other">Остальное</string>
+    <string name="settings_section_expert">Для опытных</string>
+    <string name="settings_section_expert_note">DNS, ядро, мультиплексирование, фрагментация</string>
+    <string name="settings_section_checks">Проверка серверов</string>
+    <string name="settings_scene">Рисунок на главном экране</string>
+    <string name="settings_scene_bridge">Мост</string>
+    <string name="settings_scene_arches">Арки</string>
+    <string name="settings_scene_aurora">Сияние</string>
+    <string name="settings_scene_crystal">Кристалл</string>
+    <string name="settings_scene_none">Без рисунка</string>
+    <string name="settings_reset">Вернуть настройки по умолчанию</string>
+    <string name="settings_reset_note">Подписки, серверы, правила и выбранные приложения останутся</string>
+    <string name="settings_reset_confirm">Все настройки на этой странице вернутся к исходным, тема и язык тоже. Подписки, серверы, правила и выбранные приложения останутся.</string>
+    <string name="settings_reset_action">Вернуть</string>
+    <string name="settings_reset_done">Настройки возвращены</string>
     <string name="title_core_settings">Настройки ядра</string>
     <string name="title_vpn_settings">Настройки VPN</string>
     <string name="title_pref_per_app_proxy">Прокси для выбранных приложений</string>
@@ -310,7 +329,6 @@
     <string name="title_mode">Режим</string>
     <string name="title_mode_help">Нажмите для получения дополнительной информации</string>
     <string name="title_language">Язык</string>
-    <string name="title_ui_settings">Настройки интерфейса</string>
     <string name="title_pref_ui_mode_night">Тема интерфейса</string>
     <string name="title_pref_dynamic_color">Динамические цвета</string>
     <string name="summary_pref_dynamic_color">Работает только на Android 12+</string>

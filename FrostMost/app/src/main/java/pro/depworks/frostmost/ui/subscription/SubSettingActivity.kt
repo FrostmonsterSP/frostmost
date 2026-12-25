@@ -257,11 +257,9 @@ fun SubSettingScreen(
         var updateSubscription by rememberMmkvBool(AppConfig.PREF_UPDATE_SUBSCRIPTION, false)
         var autoTestAfterUpdateSubscription by rememberMmkvBool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false)
         var autoSortAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)
-        var trafficNotificationEnabled by rememberMmkvBool(AppConfig.PREF_SUBSCRIPTION_TRAFFIC_NOTIFICATION, false)
-        var expiryNotificationEnabled by rememberMmkvBool(AppConfig.PREF_SUBSCRIPTION_EXPIRY_NOTIFICATION, false)
 
         FrostModal(title = stringResource(R.string.title_sub_update), onDismiss = { showUpdateDialog = false }) {
-            // The window scrolls by itself: five rows with explanations are taller than a phone.
+            // The window scrolls by itself: three rows with explanations can be taller than a phone.
             Column {
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_sub_update),
@@ -282,20 +280,6 @@ fun SubSettingScreen(
                     checked = autoSortAfterTest,
                     enabled = autoTestAfterUpdateSubscription,
                     onCheckedChange = { autoSortAfterTest = it },
-                    horizontalInset = 0.dp
-                )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_pref_subscription_traffic_notification),
-                    summary = stringResource(R.string.summary_pref_subscription_traffic_notification),
-                    checked = trafficNotificationEnabled,
-                    onCheckedChange = { trafficNotificationEnabled = it },
-                    horizontalInset = 0.dp
-                )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_pref_subscription_expiry_notification),
-                    summary = stringResource(R.string.summary_pref_subscription_expiry_notification),
-                    checked = expiryNotificationEnabled,
-                    onCheckedChange = { expiryNotificationEnabled = it },
                     horizontalInset = 0.dp
                 )
             }

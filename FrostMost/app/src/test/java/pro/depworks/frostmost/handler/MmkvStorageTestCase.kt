@@ -43,6 +43,7 @@ abstract class MmkvStorageTestCase {
         stub(profiles, profileValues)
         stub(affiliations, affiliationValues)
         stub(raws, rawValues)
+        stubBatchRemoval(settings, settingsValues)
         stubBatchRemoval(profiles, profileValues)
         stubBatchRemoval(affiliations, affiliationValues)
         stubBatchRemoval(raws, rawValues)
@@ -89,7 +90,7 @@ abstract class MmkvStorageTestCase {
         }
 
         // The subclass can override native methods: lock and unlock, used to publish the index, and
-        // the batch removal of the server stores.
+        // the batch removal of the server stores and the settings.
         private fun nativeMock(): MMKV = Mockito.mock(
             MMKV::class.java,
             Mockito.withSettings().mockMaker(MockMakers.SUBCLASS),
@@ -97,7 +98,7 @@ abstract class MmkvStorageTestCase {
 
         internal val main: MMKV = nativeMock()
         internal val subs: MMKV = mock()
-        internal val settings: MMKV = mock()
+        internal val settings: MMKV = nativeMock()
         private val profiles: MMKV = nativeMock()
         private val affiliations: MMKV = nativeMock()
         private val raws: MMKV = nativeMock()

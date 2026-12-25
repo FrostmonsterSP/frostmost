@@ -943,6 +943,9 @@ object MmkvManager {
         return settingsStorage.decodeString(key, defaultValue)
     }
 
+    /** Removes [keys] in one operation, so their readers fall back to the defaults. */
+    fun removeSettings(keys: Array<String>) = settingsStorage.removeValuesForKeys(keys)
+
     /**
      * Decodes the settings integer.
      *

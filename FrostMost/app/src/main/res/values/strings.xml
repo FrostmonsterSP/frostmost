@@ -182,7 +182,26 @@
 
     <!-- Preferences -->
     <string name="title_settings">Settings</string>
-    <string name="title_advanced">Advanced Settings</string>
+    <string name="settings_search">Find a setting</string>
+    <string name="settings_search_nothing">Nothing found for “%1$s”</string>
+    <string name="settings_section_connection">Connection</string>
+    <string name="settings_section_notifications">Notifications</string>
+    <string name="settings_section_view">Appearance</string>
+    <string name="settings_section_other">Other</string>
+    <string name="settings_section_expert">For experts</string>
+    <string name="settings_section_expert_note">DNS, core, multiplexing, fragmentation</string>
+    <string name="settings_section_checks">Server checks</string>
+    <string name="settings_scene">Picture on the home screen</string>
+    <string name="settings_scene_bridge">Bridge</string>
+    <string name="settings_scene_arches">Arches</string>
+    <string name="settings_scene_aurora">Aurora</string>
+    <string name="settings_scene_crystal">Crystal</string>
+    <string name="settings_scene_none">No picture</string>
+    <string name="settings_reset">Restore default settings</string>
+    <string name="settings_reset_note">Subscriptions, servers, rules and chosen apps stay</string>
+    <string name="settings_reset_confirm">All settings on this page return to their original values, the theme and the language included. Subscriptions, servers, rules and chosen apps stay.</string>
+    <string name="settings_reset_action">Restore</string>
+    <string name="settings_reset_done">Default settings restored</string>
     <string name="title_core_settings">Core Settings</string>
     <string name="title_vpn_settings">VPN Settings</string>
     <string name="title_pref_per_app_proxy">Per-app proxy</string>
@@ -310,7 +329,6 @@
     <string name="title_mode">Mode</string>
     <string name="title_mode_help">Click me for more help</string>
     <string name="title_language">Language</string>
-    <string name="title_ui_settings">UI settings</string>
     <string name="title_pref_ui_mode_night">UI mode settings</string>
     <string name="title_pref_dynamic_color">Enable dynamic color</string>
     <string name="summary_pref_dynamic_color">Only works on Android 12+ devices</string>
