@@ -24,8 +24,8 @@ android {
         applicationId = property("fork.applicationId") as String
         minSdk = 24
         targetSdk = 37
-        versionCode = 766
-        versionName = "1.0.2rc4+$commitSha"
+        versionCode = 767
+        versionName = "1.0.2rc5+$commitSha"
 
         buildConfigField("String", "FORK_APPLICATION_ID", "\"${property("fork.applicationId")}\"")
         buildConfigField("String", "LINK_SCHEME", "\"${property("fork.linkScheme")}\"")
