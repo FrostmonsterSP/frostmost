@@ -9,6 +9,12 @@ val commitSha = providers.exec {
     commandLine("git", "rev-parse", "--short=8", "HEAD")
 }.standardOutput.asText.get().trim()
 
+// The updater compares it with `commitTime` in the update.json of a release.
+val commitTime = providers.exec {
+    workingDir(rootProject.projectDir.parentFile)
+    commandLine("git", "show", "-s", "--format=%ct", "HEAD")
+}.standardOutput.asText.get().trim()
+
 android {
     namespace = "pro.depworks.frostmost"
     compileSdk = 37
@@ -25,6 +31,9 @@ android {
         buildConfigField("String", "LINK_SCHEME", "\"${property("fork.linkScheme")}\"")
         buildConfigField("String", "REPOSITORY", "\"${property("fork.repository")}\"")
         buildConfigField("String", "RELEASE_CERT_SHA256", "\"${property("fork.releaseCertSha256")}\"")
+        buildConfigField("long", "COMMIT_TIME", "${commitTime}L")
+        // VERSION_CODE carries the ABI offset of the output, see applicationVariants below.
+        buildConfigField("int", "BASE_VERSION_CODE", "$versionCode")
         manifestPlaceholders["linkScheme"] = property("fork.linkScheme") as String
         resValue("string", "app_name", property("fork.appName") as String)
 
