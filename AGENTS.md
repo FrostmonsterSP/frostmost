@@ -371,17 +371,22 @@ the file's timestamp before installing it.
   The applied selection enables bypass and must reach a running VPN through service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.0.1` (code 760). `develop` carries the unstable `1.0.2rc4+<sha>` (code 766);
-  CI publishes every push to `develop` as an `(unstable)` release and every push to `master` as a `(stable)`
-  one, both tagged with `versionName`. The updater reads that label from the release title
-  (`GitHubRelease.isUnstable`); keep the prerelease flag beside it, because installed builds up to `1.0.2rc3`
-  read only the flag. Release `1.0.2` needs code 767 or higher.
+- The latest release is `1.0.1` (code 760). `develop` carries the unstable `1.0.2rc5+<sha>` (code 767). Release
+  `1.0.2` needs a code above the last `rc` (768 or higher); a hotfix of an older version needs a code below the one in
+  `develop`, or unstable builds are offered it.
+- The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.
+  It compares `commitTime` and `versionCode` of the release's `update.json` (`ReleaseManifest`) with
+  `BuildConfig.COMMIT_TIME` and `BASE_VERSION_CODE`. Do not bring back a comparison of version names, and do not use
+  `BuildConfig.VERSION_CODE` here: it carries the ABI offset. A failed request is an error, never "no update".
+- A copy installed by Google Play or an F-Droid client (`InstallSourceResolver`) must not read GitHub; its store
+  updates it.
+- CI publishes every push to `develop` as an `(unstable)` release and every push to `master` as a `(stable)` one, both
+  tagged with `versionName`.
 - The updater tries the local proxy before a direct connection, because the app is excluded from its own
   VPN; do not swap the order. `fork.releaseCertSha256` must match the release keystore. A debug build
   cannot be updated to a release: Android reports a package conflict.
 - In a version a numeric `-N` is a release revision, not a pre-release. Commit
-  changes before making a distributable APK. An unstable build is offered
-  every later release, another `+<sha>` build of the same `rc` included; the publication time orders those.
+  changes before making a distributable APK: the commit time decides which build is newer.
   Do not mistake the revision for an Android `versionCode` increment.
 - The current behavior is documented in `docs/superpowers/specs/2026-12-08-current-build.md`.
   Update that file when these contracts change and record device checks actually performed.
