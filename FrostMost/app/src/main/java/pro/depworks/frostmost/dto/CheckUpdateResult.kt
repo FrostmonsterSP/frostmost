@@ -11,4 +11,7 @@ data class CheckUpdateResult(
     val apkAbi: String? = null,
     /** False when this build is signed with another key, so Android would refuse the release APK. */
     val canInstallOver: Boolean = true,
+    /** Base version code and commit time of the release, from its [ReleaseManifest]. */
+    val versionCode: Int = 0,
+    val commitTime: Long = 0,
 )

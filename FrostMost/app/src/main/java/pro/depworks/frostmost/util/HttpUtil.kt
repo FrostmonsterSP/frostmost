@@ -19,6 +19,13 @@ import java.net.Proxy
 import java.net.URL
 import java.util.concurrent.TimeUnit
 
+/** What a request brought: a caller that must tell a missing page from a failed request needs both. */
+sealed interface UrlContent {
+    data class Body(val text: String) : UrlContent
+    data class HttpError(val code: Int) : UrlContent
+    data object Unreachable : UrlContent
+}
+
 object HttpUtil {
 
     /**
@@ -110,9 +117,13 @@ object HttpUtil {
      * @param httpsOnly Refuse a URL that is not HTTPS and any redirect that leaves HTTPS.
      * @return The content of the URL as a string.
      */
-    fun getUrlContent(request: UrlContentRequest, httpsOnly: Boolean = false): String? {
-        val url = request.url ?: return null
-        if (httpsOnly && !url.startsWith("https://", ignoreCase = true)) return null
+    fun getUrlContent(request: UrlContentRequest, httpsOnly: Boolean = false): String? =
+        (fetchUrl(request, httpsOnly) as? UrlContent.Body)?.text
+
+    /** Like [getUrlContent], but names the failure. */
+    fun fetchUrl(request: UrlContentRequest, httpsOnly: Boolean = false): UrlContent {
+        val url = request.url ?: return UrlContent.Unreachable
+        if (httpsOnly && !url.startsWith("https://", ignoreCase = true)) return UrlContent.Unreachable
         val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = true, httpsOnly = httpsOnly)
         val requestBuilder = Request.Builder()
             .url(url)
@@ -122,14 +133,14 @@ object HttpUtil {
             client.newCall(requestBuilder.build()).execute().use { response ->
                 if (!response.isSuccessful) {
                     LogUtil.w(AppConfig.TAG, "Failed to get URL content, code=${response.code}")
-                    return null
+                    return UrlContent.HttpError(response.code)
                 }
-                return response.body?.string()
+                return UrlContent.Body(response.body.string())
             }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get URL content", e)
         }
-        return null
+        return UrlContent.Unreachable
     }
 
     /**

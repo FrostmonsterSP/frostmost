@@ -229,6 +229,20 @@ class HttpUtilSecretsTest : MmkvStorageTestCase() {
         }
     }
 
+    @Test
+    fun fetchTellsAMissingPageFromAnUnreachableServer() {
+        val origin = server { if (it.path == "/ok") ok("body") else status(404) }
+        fun fetch(url: String) = HttpUtil.fetchUrl(UrlContentRequest(url = url, timeout = 5000))
+        assertEquals(UrlContent.Body("body"), fetch(origin.url("/ok")))
+        assertEquals(UrlContent.HttpError(404), fetch(origin.url("/missing")))
+        origin.close()
+        assertEquals(UrlContent.Unreachable, fetch(origin.url("/ok")))
+        assertEquals(
+            UrlContent.Unreachable,
+            HttpUtil.fetchUrl(UrlContentRequest(url = "http://127.0.0.1/", timeout = 5000), httpsOnly = true),
+        )
+    }
+
     private fun proxied(proxy: FakeServer) = UrlContentRequest(
         url = "http://fm-origin.invalid/sub",
         timeout = 5000,

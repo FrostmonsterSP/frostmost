@@ -12,12 +12,15 @@ import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.BuildConfig
 import pro.depworks.frostmost.dto.CheckUpdateResult
 import pro.depworks.frostmost.dto.GitHubRelease
+import pro.depworks.frostmost.dto.ReleaseManifest
 import pro.depworks.frostmost.dto.UrlContentRequest
 import pro.depworks.frostmost.util.HttpUtil
 import pro.depworks.frostmost.util.JsonUtil
 import pro.depworks.frostmost.util.LogUtil
+import pro.depworks.frostmost.util.UrlContent
 import java.io.File
 import java.io.IOException
+import java.net.HttpURLConnection
 import java.net.URI
 import java.security.MessageDigest
 import java.util.zip.ZipFile
@@ -29,8 +32,13 @@ object UpdateCheckerManager {
     /** Asset suffix of the APK that carries every ABI. */
     internal const val UNIVERSAL_ABI = "universal"
 
+    /** Tag of the one release that carries the newest unstable build; the workflow replaces it. */
+    private const val UNSTABLE_TAG = "unstable"
+    private const val MANIFEST_NAME = "update.json"
+
     /**
-     * Checks the release channel of this build for a newer APK of the same edition and ABI.
+     * Checks the release channel of this build for a newer APK of the same edition and ABI. A copy
+     * installed by a store never has an update here: its store delivers them.
      *
      * @param includeUnstable the user's opt-in to unstable releases; a non-release build
      * always reads the unstable channel.
@@ -39,56 +47,100 @@ object UpdateCheckerManager {
         context: Context,
         includeUnstable: Boolean = false,
     ): CheckUpdateResult = withContext(Dispatchers.IO) {
-        // Store-delivered installs must be updated by their store; until that path exists
-        // the store checker reports NotImplemented and GitHub stays the source.
-        val source = InstallSourceResolver.resolve(context)
-        when (val store = StoreUpdateChecker.check(context, source)) {
-            is StoreUpdateChecker.Result.Checked -> return@withContext store.result
-            StoreUpdateChecker.Result.NotImplemented -> Unit
-        }
-
         val channel = channelFor(BuildConfig.VERSION_NAME, includeUnstable)
-        val response = fetch("${AppConfig.APP_API_URL}?per_page=$RELEASE_PAGE_SIZE")
-        val releases = JsonUtil.fromJsonSafe(response, Array<GitHubRelease>::class.java)?.toList()
-        checkNotNull(releases) { "Invalid release response" }
-        val latestRelease = pickRelease(releases, channel)
+        val (release, manifest) = findCandidate(InstallSourceResolver.resolve(context), channel, ::load)
             ?: return@withContext CheckUpdateResult(hasUpdate = false)
-
-        val latestVersion = latestRelease.tagName.removePrefix("v")
         LogUtil.i(
             AppConfig.TAG,
-            "Latest ${channel.name.lowercase()} release: $latestVersion (current: ${BuildConfig.VERSION_NAME})"
+            "Latest ${channel.name.lowercase()} release: ${manifest.versionName} (current: ${BuildConfig.VERSION_NAME})"
         )
+        if (!ReleaseChannel.isUpdate(
+                manifest.versionCode, manifest.commitTime, BuildConfig.BASE_VERSION_CODE, BuildConfig.COMMIT_TIME,
+            )
+        ) return@withContext CheckUpdateResult(hasUpdate = false)
 
-        return@withContext if (isUpdate(latestVersion, BuildConfig.VERSION_NAME)) {
-            val abiOrder = apkAbiOrder(
-                installedAbis = apkAbis(File(context.applicationInfo.sourceDir)),
-                runtimeAbis = runtimeAbis(),
-                deviceAbis = Build.SUPPORTED_ABIS.toList(),
-            )
-            val selected = selectApk(latestRelease.assets, abiOrder, BuildConfig.FLAVOR == FDROID_FLAVOR)
-                ?: error("No APK for ${BuildConfig.FLAVOR} $abiOrder in $latestVersion")
-            CheckUpdateResult(
-                hasUpdate = true,
-                latestVersion = latestVersion,
-                releaseNotes = latestRelease.body,
-                downloadUrl = selected.asset.browserDownloadUrl,
-                isPreRelease = latestRelease.isUnstable,
-                apkAbi = selected.abi,
-                canInstallOver = canInstallOver(installedSigners(context), BuildConfig.RELEASE_CERT_SHA256),
-            )
-        } else {
-            CheckUpdateResult(hasUpdate = false)
-        }
+        val abiOrder = apkAbiOrder(
+            installedAbis = apkAbis(File(context.applicationInfo.sourceDir)),
+            runtimeAbis = runtimeAbis(),
+            deviceAbis = Build.SUPPORTED_ABIS.toList(),
+        )
+        val selected = selectApk(release.assets, abiOrder, BuildConfig.FLAVOR == FDROID_FLAVOR)
+            ?: error("No APK for ${BuildConfig.FLAVOR} $abiOrder in ${manifest.versionName}")
+        CheckUpdateResult(
+            hasUpdate = true,
+            latestVersion = manifest.versionName,
+            releaseNotes = release.body,
+            downloadUrl = selected.asset.browserDownloadUrl,
+            isPreRelease = release.prerelease,
+            apkAbi = selected.abi,
+            canInstallOver = canInstallOver(installedSigners(context), BuildConfig.RELEASE_CERT_SHA256),
+            versionCode = manifest.versionCode,
+            commitTime = manifest.commitTime,
+        )
     }
 
-    private const val RELEASE_PAGE_SIZE = 30
-    private const val FDROID_FLAVOR = "fdroid"
+    internal data class UpdateCandidate(val release: GitHubRelease, val manifest: ReleaseManifest)
 
-    private fun fetch(url: String): String =
-        currentRoutes(UrlContentRequest(url = url, timeout = 5000))
-            .firstNotNullOfOrNull { route -> HttpUtil.getUrlContent(route)?.takeIf { it.isNotEmpty() } }
-            ?: throw IllegalStateException("Failed to get response")
+    /**
+     * The newest release visible to [channel], or null when there is none. Stable reads the release
+     * GitHub marks as latest. Unstable reads the [UNSTABLE_TAG] release too, so an unstable build moves
+     * on to the stable release that supersedes it.
+     *
+     * @throws IOException when a request fails, which must not pass for "no update".
+     */
+    internal fun findCandidate(
+        source: UpdateSource,
+        channel: UpdateChannel,
+        load: (String) -> UrlContent,
+    ): UpdateCandidate? {
+        if (source.isStore) return null
+        val endpoints = when (channel) {
+            UpdateChannel.STABLE -> listOf("latest")
+            UpdateChannel.UNSTABLE -> listOf("tags/$UNSTABLE_TAG", "latest")
+        }
+        val candidates = endpoints.mapNotNull { readCandidate("${AppConfig.APP_API_URL}/$it", load) }
+        val newest = ReleaseChannel.newest(candidates.map { it.manifest })
+        return candidates.firstOrNull { it.manifest == newest }
+    }
+
+    /** Null when GitHub has no such release or the release has no usable manifest. */
+    private fun readCandidate(url: String, load: (String) -> UrlContent): UpdateCandidate? {
+        val answer = load(url)
+        if (answer == UrlContent.HttpError(HttpURLConnection.HTTP_NOT_FOUND)) return null
+        val release = JsonUtil.fromJsonSafe(bodyOf(answer, url), GitHubRelease::class.java)
+            ?: throw IOException("Invalid release response from $url")
+        // Releases up to 1.0.2rc5 have no manifest.
+        val asset = release.assets.firstOrNull {
+            it.name == MANIFEST_NAME && isReleaseAssetUrl(it.browserDownloadUrl, MANIFEST_NAME)
+        } ?: return null
+        return ReleaseManifest.parse(bodyOf(load(asset.browserDownloadUrl), asset.browserDownloadUrl))
+            ?.let { UpdateCandidate(release, it) }
+    }
+
+    private fun bodyOf(answer: UrlContent, url: String): String =
+        (answer as? UrlContent.Body)?.text ?: throw IOException("No answer from $url: $answer")
+
+    private fun load(url: String): UrlContent =
+        firstAnswer(currentRoutes(UrlContentRequest(url = url, timeout = 5000))) {
+            HttpUtil.fetchUrl(it, httpsOnly = true)
+        }
+
+    /** Tries [routes] in order until one brings a page or the news that there is none. */
+    internal fun <T> firstAnswer(routes: List<T>, fetch: (T) -> UrlContent): UrlContent {
+        var answer: UrlContent = UrlContent.Unreachable
+        for (route in routes) {
+            answer = fetch(route)
+            val conclusive = when (val current = answer) {
+                is UrlContent.Body -> current.text.isNotEmpty()
+                is UrlContent.HttpError -> current.code == HttpURLConnection.HTTP_NOT_FOUND
+                UrlContent.Unreachable -> false
+            }
+            if (conclusive) break
+        }
+        return answer
+    }
+
+    private const val FDROID_FLAVOR = "fdroid"
 
     private fun currentRoutes(request: UrlContentRequest): List<UrlContentRequest> = routes(
         request,
@@ -141,7 +193,6 @@ object UpdateCheckerManager {
         return signatures?.filterNotNull().orEmpty()
     }
 
-    /** The channel a release belongs to is told by [GitHubRelease.isUnstable]. */
     enum class UpdateChannel { STABLE, UNSTABLE }
 
     /** A release build (`1.0.0`, `1.0.0-2`) reads stable; `rc` or `+sha` builds read unstable. */
@@ -150,19 +201,6 @@ object UpdateCheckerManager {
 
     internal fun isReleaseVersion(versionName: String): Boolean =
         '+' !in versionName && parseVersion(versionName).preRelease.isEmpty()
-
-    /**
-     * The newest release visible to [channel]. The unstable channel also sees stable releases,
-     * so an unstable build moves on to the stable release that supersedes it. Of several builds of
-     * one version the one published last is the newest.
-     */
-    internal fun pickRelease(releases: List<GitHubRelease>, channel: UpdateChannel): GitHubRelease? =
-        releases
-            .filter { channel == UpdateChannel.UNSTABLE || !it.isUnstable }
-            .maxWithOrNull { a, b ->
-                // Publication times share one format and time zone, so they order as text.
-                compareVersions(a.tagName, b.tagName).takeIf { it != 0 } ?: a.publishedAt.compareTo(b.publishedAt)
-            }
 
     /**
      * Whether a build with [installed] is offered [version], the newest release of its channel: a later
@@ -303,14 +341,15 @@ object UpdateCheckerManager {
             val asset = assets.firstOrNull {
                 it.name.endsWith(suffix, ignoreCase = true) &&
                     (fdroid || !it.name.endsWith("-fdroid_$abi.apk", ignoreCase = true)) &&
-                    isReleaseApkUrl(it.browserDownloadUrl, it.name)
+                    isReleaseAssetUrl(it.browserDownloadUrl, it.name)
             }
             if (asset != null) return SelectedApk(asset, abi)
         }
         return null
     }
 
-    internal fun isReleaseApkUrl(url: String, fileName: String? = null): Boolean {
+    /** Whether [url] is the asset [fileName] of a release in this repository. */
+    internal fun isReleaseAssetUrl(url: String, fileName: String): Boolean {
         val uri = runCatching { URI(url) }.getOrNull() ?: return false
         val path = uri.path ?: return false
         val prefix = "/${BuildConfig.REPOSITORY}/releases/download/"
@@ -321,8 +360,7 @@ object UpdateCheckerManager {
             (uri.port == -1 || uri.port == 443) && uri.userInfo == null &&
             assetPath.size == 2 && assetPath[0].isNotBlank() &&
             assetPath[0] != "." && assetPath[0] != ".." &&
-            assetPath[1].endsWith(".apk", ignoreCase = true) &&
-            (fileName == null || assetPath[1] == fileName)
+            assetPath[1] == fileName
     }
 
     /** Percentage of a download, or null when the server did not announce its size. */
@@ -338,7 +376,8 @@ object UpdateCheckerManager {
         val url = requireNotNull(update.downloadUrl)
         val version = requireNotNull(update.latestVersion)
         val abi = requireNotNull(update.apkAbi)
-        require(isReleaseApkUrl(url))
+        val fileName = URI(url).path.orEmpty().substringAfterLast('/')
+        require(fileName.endsWith(".apk", ignoreCase = true) && isReleaseAssetUrl(url, fileName))
 
         val dir = File(context.cacheDir, "updates")
         if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) {
@@ -364,7 +403,6 @@ object UpdateCheckerManager {
             check(installed != null && candidate != null && isExpectedUpdate(
                 installed.packageName,
                 PackageInfoCompat.getLongVersionCode(installed),
-                installed.versionName,
                 candidate.packageName,
                 PackageInfoCompat.getLongVersionCode(candidate),
                 version,
@@ -378,22 +416,17 @@ object UpdateCheckerManager {
         }
     }
 
+    /** The exact build of the release, under a version code that Android installs over this one. */
     internal fun isExpectedUpdate(
         installedPackage: String,
         installedVersionCode: Long,
-        installedVersionName: String?,
         candidatePackage: String,
         candidateVersionCode: Long,
         expectedVersionName: String,
         candidateVersionName: String?,
-    ): Boolean = candidatePackage == installedPackage && candidateVersionName != null && when {
-        candidateVersionCode > installedVersionCode -> compareVersions(candidateVersionName, expectedVersionName) == 0
-        // Unstable builds of one version share the code, so only the exact build of the release will do.
-        candidateVersionCode == installedVersionCode ->
-            candidateVersionName == expectedVersionName && buildOf(candidateVersionName).isNotEmpty() &&
-                candidateVersionName != installedVersionName
-        else -> false
-    }
+    ): Boolean = candidatePackage == installedPackage &&
+        candidateVersionCode >= installedVersionCode &&
+        candidateVersionName == expectedVersionName
 
     // Android 7–12L expose only the integer flags overload. Remove it when minSdk reaches 33.
     @Suppress("DEPRECATION")
