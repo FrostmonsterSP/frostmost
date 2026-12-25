@@ -46,7 +46,7 @@ per-app VPN bypass. A standalone client with direct library integration is still
   the FrostMost release key; for any other build the app explains how to reinstall. An unstable build
   is offered every later unstable build and the stable release that replaces it.
 - **Build version.** The latest release is `1.0.1`. Builds of `develop` are unstable: they use
-  `1.0.2rc5+<short commit SHA>` as `versionName` and are published with the label `unstable`.
+  `1.0.2rc5+<short commit SHA>` as `versionName` and are published as one release with the tag `unstable`.
 
 ### Inherited from v2rayNG / Унаследовано от v2rayNG
 
@@ -78,12 +78,14 @@ updater selects the right one automatically.
 работает везде, но больше по размеру. Файлы с `-fdroid` в имени — сборка варианта F-Droid; встроенный
 апдейтер выбирает нужный сам.
 
-Every push to `master` publishes a stable release, and every push to `develop` an unstable one,
-labelled `(unstable)` in its title. Unstable builds carry the release signature and install over a release of
+Every push to `master` publishes a stable release, and every push to `develop` replaces the one
+unstable release, tagged [`unstable`](https://github.com/FrostmonsterSP/frostmost/releases/tag/unstable); earlier
+unstable builds are not kept. Unstable builds carry the release signature and install over a release of
 the same edition.
 
-Каждый пуш в `master` публикует стабильный релиз, каждый пуш в `develop` — нестабильный, с меткой
-`(unstable)` в названии. Нестабильные сборки подписаны релизным ключом и ставятся поверх релиза того же варианта.
+Каждый пуш в `master` публикует стабильный релиз, каждый пуш в `develop` заменяет единственный
+нестабильный релиз с тегом [`unstable`](https://github.com/FrostmonsterSP/frostmost/releases/tag/unstable); прошлые
+нестабильные сборки не хранятся. Нестабильные сборки подписаны релизным ключом и ставятся поверх релиза того же варианта.
 
 > [!IMPORTANT]
 > FrostMost has its own signing keys and is **not** signed with an upstream v2rayNG key.
