@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.R
+import pro.depworks.frostmost.core.StartFailure
 import pro.depworks.frostmost.dto.ConnectionTestResult
 import pro.depworks.frostmost.dto.GroupMapItem
 import pro.depworks.frostmost.dto.LocateTarget
@@ -38,6 +39,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -45,6 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 private fun applyTestDelayResults(
@@ -113,8 +116,10 @@ class MainViewModel(
     private val serverSelectionLock = Any()
     private val switchModel = HomeSwitchModel(
         scope = viewModelScope,
+        undoMillis = dataSource::switchUndoMillis,
         ports = object : SwitchPorts {
             override fun restart(onResult: (handled: Boolean) -> Unit) = dataSource.restartService(onResult)
+            override fun stop() = dataSource.stopService()
             override fun applyServer(guid: String) = synchronized(serverSelectionLock) {
                 dataSource.setSelectServer(guid)
                 _uiState.update { it.copy(selectedGuid = guid) }
@@ -130,11 +135,21 @@ class MainViewModel(
     init {
         collectServiceEvents()
         viewModelScope.launch {
-            switchModel.pendingId.collect { id -> _uiState.update { it.copy(undoTargetId = id) } }
+            switchModel.pendingId.collect { id ->
+                _uiState.update { it.copy(undoTargetId = id, undoMillis = dataSource.switchUndoMillis()) }
+            }
         }
         viewModelScope.launch {
             switchModel.state.collect { snap ->
-                _uiState.update { it.copy(isConnecting = snap.isConnecting, homeIssue = snap.homeIssue) }
+                _uiState.update {
+                    it.copy(
+                        isConnecting = snap.isConnecting,
+                        isRecovering = snap.isRecovering,
+                        serverCheck = snap.serverCheck,
+                        connectionIssue = snap.connectionIssue,
+                        updateIssue = snap.updateIssue,
+                    )
+                }
             }
         }
         setupGroupTab()
@@ -154,6 +169,8 @@ class MainViewModel(
             MainServiceEvent.StateRunning -> {
                 switchModel.onRunning(true)
                 updateRunningState(true, clearTestingText = false)
+                // The core runs, but whether its server answers is a question of its own.
+                if (switchModel.state.value.serverCheck == ServerCheck.UNKNOWN) testCurrentServerRealPing()
             }
 
             MainServiceEvent.StateNotRunning -> {
@@ -161,20 +178,30 @@ class MainViewModel(
                 updateRunningState(false, clearTestingText = false)
             }
 
-            MainServiceEvent.StateStartSuccess -> {
-                toastSuccess(R.string.toast_services_success)
-                switchModel.onStartSuccess()
+            is MainServiceEvent.StateStartSuccess -> {
+                if (!switchModel.onStartSuccess(event.attemptId)) return
                 updateRunningState(true)
                 testCurrentServerRealPing()
             }
 
             is MainServiceEvent.StateStartFailure -> {
-                if (!event.message.isNullOrBlank()) {
-                    toastError(event.message)
-                } else {
-                    toastError(R.string.toast_services_failure)
-                }
-                switchModel.onStartFailure()
+                switchModel.onStartFailure(event.attemptId, event.reason)
+                updateRunningState(switchModel.isRunning)
+            }
+
+            MainServiceEvent.StateReloading -> {
+                switchModel.onReloading()
+                updateRunningState(true)
+            }
+
+            MainServiceEvent.StateReloaded -> {
+                switchModel.onReloaded()
+                updateRunningState(true)
+                testCurrentServerRealPing()
+            }
+
+            is MainServiceEvent.StateLost -> {
+                switchModel.onLost(event.reason)
                 updateRunningState(false)
             }
 
@@ -214,7 +241,10 @@ class MainViewModel(
             }
 
             is MainServiceEvent.MeasureDelayCancelled -> {
-                if (testRequests.completeCurrent(event.requestId)) resetTestStatus()
+                if (testRequests.completeCurrent(event.requestId)) {
+                    resetTestStatus()
+                    repeatCheck()
+                }
             }
 
             is MainServiceEvent.MeasureConfigCancelled -> {
@@ -320,13 +350,22 @@ class MainViewModel(
             MainAction.SortByTestResults -> sortByTestResultsAsync()
             MainAction.UpdateSubscriptions -> importConfigViaSub(uiState.value.selectedGroupId)
             is MainAction.UpdateGroupSubscription -> importConfigViaSub(action.groupId)
+            is MainAction.UpdateCard -> updateCard(action.groupId)
             MainAction.ExportAll -> exportAllAsync()
             is MainAction.SelectGroup -> subscriptionIdChanged(action.groupId)
             is MainAction.SelectServer -> selectServer(action.guid)
             is MainAction.SwitchSubscription -> switchSubscription(action.groupId, action.fromId)
             MainAction.UndoSwitch -> undoSwitch()
-            MainAction.VpnPermissionDenied -> switchModel.onPermissionDenied()
-            MainAction.ClearHomeIssue -> switchModel.clearIssue()
+            MainAction.VpnPermissionDenied -> {
+                _uiState.update { it.copy(vpnExplanation = false) }
+                switchModel.onPermissionDenied()
+            }
+            MainAction.ExplainVpnPermission -> _uiState.update { it.copy(vpnExplanation = true) }
+            MainAction.DismissVpnExplanation -> _uiState.update { it.copy(vpnExplanation = false) }
+            MainAction.UpdateAndRetry -> updateAndRetry()
+            MainAction.RecheckServer -> recheckServer()
+            is MainAction.ReadMessage -> readMessage(action.groupId)
+            is MainAction.ApplyAppsMode -> applyAppsMode(action.mode)
             MainAction.RefreshAppUpdate -> refreshAppUpdate()
             is MainAction.DismissAppUpdate -> dismissAppUpdate(action.version)
             MainAction.StartAppUpdate -> _uiState.update { it.copy(appUpdate = null) }
@@ -372,6 +411,8 @@ class MainViewModel(
             is MainAction.EditServer,
             is MainAction.ShareClipboard,
             is MainAction.ShareFullContent,
+            MainAction.RequestVpnPermission,
+            is MainAction.CopyIssueReport,
             is MainAction.OpenSubscriptionLink -> {
                 // Handled by Activity via its onAction lambda
             }
@@ -416,11 +457,14 @@ class MainViewModel(
         }
         appBypassJob?.cancel()
         appBypassJob = viewModelScope.launch {
-            val enabled = withContext(Dispatchers.IO) {
-                MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY) &&
-                    MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS)
+            val (apps, scene) = withContext(Dispatchers.IO) {
+                homeApps(
+                    perApp = MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY),
+                    bypass = MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS),
+                    count = MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET).orEmpty().size,
+                ) to MmkvManager.decodeSettingsString(AppConfig.PREF_HOME_SCENE)
             }
-            _uiState.update { it.copy(appBypassEnabled = enabled) }
+            _uiState.update { it.copy(apps = apps, homeScene = scene) }
         }
         refreshRoutingPreset()
     }
@@ -549,6 +593,7 @@ class MainViewModel(
                         usageInfo = it.subscription.usageInfo?.let { info ->
                             SubscriptionInfoParser.withWebPageFallback(info, it.subscription.url)
                         },
+                        readAnnounceHash = it.subscription.readAnnounceHash,
                     )
                 }
                 val urls = subscriptionUrls(subscriptions)
@@ -853,6 +898,85 @@ class MainViewModel(
         }
     }
 
+    // ---------- Update from the card ----------
+    private var updateJob: Job? = null
+
+    /** The button of the card shows the progress and the result itself, so nothing covers the card. */
+    private fun updateCard(groupId: String) {
+        if (updateJob?.isActive == true && uiState.value.updateProgress?.done != true) return
+        updateJob?.cancel()
+        updateJob = viewModelScope.launch {
+            _uiState.update { it.copy(updateProgress = UpdateProgress(groupId, done = false)) }
+            val updated = try {
+                updateGroup(groupId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Subscription update failed", e)
+                switchModel.onUpdateResult(groupId, SubscriptionFailure.DOWNLOAD, lastUpdatedOf(groupId))
+                false
+            }
+            if (updated) {
+                _uiState.update { it.copy(updateProgress = UpdateProgress(groupId, done = true)) }
+                delay(UPDATE_DONE_MS)
+            }
+            _uiState.update { it.copy(updateProgress = null) }
+        }
+    }
+
+    /** Updates one subscription; false when it failed, and the card then says so. */
+    private suspend fun updateGroup(groupId: String): Boolean {
+        val result = withContext(ioDispatcher) {
+            dataSource.getSubscriptionItem(groupId)?.let { dataSource.updateConfigViaSub(SubscriptionCache(groupId, it)) }
+        } ?: return false
+        val failure = result.failure ?: SubscriptionFailure.DOWNLOAD.takeIf { result.successCount == 0 }
+        switchModel.onUpdateResult(groupId, failure, lastUpdatedOf(groupId))
+        if (result.configCount > 0) {
+            setupGroupTab(forceRefresh = true).join()
+            refreshSelectedGuid()
+        }
+        return failure == null
+    }
+
+    private suspend fun lastUpdatedOf(groupId: String): Long =
+        withContext(ioDispatcher) { dataSource.getSubscriptionItem(groupId)?.lastUpdated ?: -1L }
+
+    /** A server whose settings cannot be read is usually one the provider has changed. */
+    private fun updateAndRetry() {
+        val groupId = uiState.value.selectedGroupId
+        updateCard(groupId)
+        val job = updateJob ?: return
+        viewModelScope.launch {
+            // Wait for the servers only, not for the "done" mark that follows.
+            uiState.map { it.updateProgress }.first { it?.done != false }
+            if (job.isCancelled || uiState.value.updateIssue?.groupId == groupId) return@launch
+            startConnecting()
+        }
+    }
+
+    /** The chosen apps and, for [HomeAppsMode.ALL], the direction stay stored for the next change of mode. */
+    private fun applyAppsMode(mode: HomeAppsMode) {
+        viewModelScope.launch {
+            withContext(ioDispatcher) {
+                if (mode != HomeAppsMode.ALL) {
+                    MmkvManager.encodeSettings(AppConfig.PREF_BYPASS_APPS, mode == HomeAppsMode.BYPASS)
+                }
+                MmkvManager.encodeSettings(AppConfig.PREF_PER_APP_PROXY, mode != HomeAppsMode.ALL)
+            }
+            refreshUiSettings()
+            if (uiState.value.isRunning) switchModel.restartOnPick()
+        }
+    }
+
+    /** The provider's message was opened: its mark goes until the text changes. */
+    private fun readMessage(groupId: String) {
+        val hash = uiState.value.groups.firstOrNull { it.id == groupId }?.usageInfo?.announce?.hashCode() ?: return
+        _uiState.update { state ->
+            state.copy(groups = state.groups.map { if (it.id == groupId) it.copy(readAnnounceHash = hash) else it })
+        }
+        viewModelScope.launch(ioDispatcher) { dataSource.rememberReadAnnounce(groupId, hash) }
+    }
+
     private fun importConfigViaSub(subId: String) {
         launchLoading {
             withContext(ioDispatcher) {
@@ -1121,13 +1245,21 @@ class MainViewModel(
         switchModel.restartOnPick()
     }
 
-    /** Marks a start request as in flight; cleared by the service result, a denied permission or [startRejected]. */
-    fun beginConnecting() = switchModel.beginConnecting()
+    /** Requests a start; its result comes back from the service with the same id. Permissions are the caller's. */
+    fun startConnecting() {
+        val attemptId = UUID.randomUUID().toString()
+        switchModel.beginConnecting(attemptId)
+        dataSource.startService(attemptId)?.let(switchModel::onStartRejected)
+    }
 
-    fun startRejected() = switchModel.onStartRejected()
+    /** There is nothing to start: the card explains it like any other failure. */
+    fun reportNoServer() = switchModel.onStartRejected(StartFailure.NO_SERVER)
 
-    /** The user is turning the connection off. */
-    fun userStopped() = switchModel.onUserStop()
+    /** The user turns the connection off or gives up on a start. */
+    fun stopConnecting() {
+        switchModel.onUserStop()
+        dataSource.stopService()
+    }
 
     /**
      * Switches to [groupId], coming from [fromId] — the group the caller currently shows.
@@ -1308,8 +1440,23 @@ class MainViewModel(
     fun testCurrentServerRealPing() {
         if (!uiState.value.isRunning) return
         val requestId = testRequests.beginCurrent()
+        switchModel.onCheckStarted()
         _uiState.update { it.copy(isTesting = true, status = MainStatus.Testing) }
         dataSource.testCurrentServerRealPing(requestId)
+    }
+
+    /** The daemon drops a check while it restarts the core or a newer check replaces it. */
+    private fun repeatCheck() {
+        if (!switchModel.needsCheckAgain()) return
+        viewModelScope.launch {
+            delay(CHECK_RETRY_MS)
+            if (switchModel.needsCheckAgain()) testCurrentServerRealPing()
+        }
+    }
+
+    /** The user came back to the app: a server that was silent may answer by now. */
+    private fun recheckServer() {
+        if (uiState.value.isRunning && uiState.value.serverCheck == ServerCheck.FAILED) testCurrentServerRealPing()
     }
 
     private fun onTestsFinished(requestId: String) {
@@ -1380,5 +1527,9 @@ class MainViewModel(
 
     private companion object {
         const val TEST_RESULT_FLUSH_INTERVAL_MS = 500L
+        const val CHECK_RETRY_MS = 2_000L
+
+        /** How long the update button says that it is done. */
+        const val UPDATE_DONE_MS = 2_000L
     }
 }

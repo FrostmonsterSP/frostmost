@@ -1,5 +1,6 @@
 package pro.depworks.frostmost.ui.compose
 
+import androidx.compose.ui.graphics.compositeOver
 import org.junit.jupiter.api.Assertions.assertTrue
 import androidx.compose.ui.graphics.toArgb
 import org.junit.jupiter.api.Test
@@ -382,6 +383,17 @@ class ColourSchemeTest {
             )
             assertTrue(luminance(lit) > luminance(rest), "lit card at ${accent.toString(16)} is not lighter")
             assertTrue(contrast(lit, rest) >= 1.30, "lit card at ${accent.toString(16)} is $lit, too near the rest")
+        }
+    }
+
+    /** The panel inside the card carries small text, so its tint is measured in both states of the card. */
+    @Test
+    fun theStatusPanelKeepsWhiteReadableAtEveryAccent() {
+        (pro.depworks.frostmost.ui.main.HOME_ACCENTS + pro.depworks.frostmost.ui.main.HOME_ACCENTS_DARK).forEach { accent ->
+            val card = pro.depworks.frostmost.ui.main.homeCardHighlight(androidx.compose.ui.graphics.Color(accent), true).container
+            val panel = colorOf(pro.depworks.frostmost.ui.main.heroPanelTint(lit = true).compositeOver(card))
+            val ratio = contrast(0xFFFFFFFF, panel)
+            assertTrue(ratio >= TEXT, "white on the lit panel of ${accent.toString(16)} is $ratio, needs $TEXT")
         }
     }
 

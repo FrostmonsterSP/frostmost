@@ -323,7 +323,7 @@ fun AppTheme(
                 Box(modifier = Modifier.fillMaxSize()) {
                     AppSnackbarBridge(controller = snackbarController)
                     content()
-                    AppSnackbarHost(hostState = snackbarController.hostState)
+                    AppSnackbarHost(hostState = snackbarController.hostState, atTop = snackbarController.atTop)
                 }
             }
         }

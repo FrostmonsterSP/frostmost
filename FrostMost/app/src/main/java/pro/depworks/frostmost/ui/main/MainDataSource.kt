@@ -1,5 +1,6 @@
 package pro.depworks.frostmost.ui.main
 
+import pro.depworks.frostmost.core.StartFailure
 import pro.depworks.frostmost.dto.AppUpdateOffer
 import pro.depworks.frostmost.dto.SubscriptionImportResult
 import pro.depworks.frostmost.dto.SubscriptionUpdateResult
@@ -30,6 +31,8 @@ interface MainDataSource : Closeable {
 
     fun getSubscriptions(): List<SubscriptionCache>
     fun getSubscriptionItem(id: String): SubscriptionItem?
+    /** Stores the hash of the provider's message the user has opened. */
+    fun rememberReadAnnounce(groupId: String, hash: Int)
 
     fun getServerGuidList(groupId: String): List<String>
     fun decodeServerConfig(guid: String): ProfileItem?
@@ -82,6 +85,11 @@ interface MainDataSource : Closeable {
      * daemon received it, so a flag raised for the restart can be dropped.
      */
     fun restartService(onResult: (handled: Boolean) -> Unit)
+    /** Requests a start in the current run mode; the reason when it could not even be requested, else null. */
+    fun startService(attemptId: String): StartFailure?
+    fun stopService()
+    /** How long a change of subscription can be undone: longer when an accessibility service asks for it. */
+    fun switchUndoMillis(): Long
     fun sendMsg2Service(msgId: Int, content: String)
     fun sendMsg2TestService(msg: TestServiceMessage, requestId: String? = null)
     fun cancelAllPing()

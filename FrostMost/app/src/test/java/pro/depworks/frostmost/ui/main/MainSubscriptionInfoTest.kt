@@ -1,6 +1,8 @@
 package pro.depworks.frostmost.ui.main
 
 import pro.depworks.frostmost.dto.entities.SubscriptionUsageInfo
+import pro.depworks.frostmost.extension.toTrafficString
+import pro.depworks.frostmost.extension.trafficParts
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -31,6 +33,23 @@ class MainSubscriptionInfoTest {
         val model = buildSubscriptionInfoUiModel(SubscriptionUsageInfo(download = 2000, total = 1000), now)
         assertEquals(1f, model.trafficFraction!!, 0.0001f)
         assertTrue(model.trafficLow)
+        assertEquals(0L, model.remainingBytes)
+    }
+
+    @Test
+    fun theCardCountsWhatIsLeft() {
+        val model = buildSubscriptionInfoUiModel(SubscriptionUsageInfo(upload = 100, download = 300, total = 1000), now)
+        assertEquals(600L, model.remainingBytes)
+    }
+
+    @Test
+    fun unitsAreCountedAsBeforeWhateverTheirNames() {
+        assertEquals(0.0 to 0, 0L.trafficParts())
+        assertEquals(1.0 to 2, (1024L * 1024).trafficParts())
+        assertEquals(100.0 to 3, (100L * 1024 * 1024 * 1024).trafficParts())
+        assertEquals("1.0 MB", (1024L * 1024).toTrafficString().replace(',', '.'))
+        // Nothing is larger than the last unit.
+        assertEquals(5, Long.MAX_VALUE.trafficParts().second)
     }
 
     @Test

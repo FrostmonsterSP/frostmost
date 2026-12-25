@@ -70,11 +70,6 @@ import pro.depworks.frostmost.ui.compose.HomeMotionEnterSpec
 
 private val RailWidth = 80.dp
 private val PanelWidth = 280.dp
-private val BrandGlyph = 32.dp
-private val MenuGlyph = 20.dp
-
-/** The width of [BrandMark]. */
-internal val BRAND_MARK_WIDTH = BrandGlyph + MenuGlyph + FrostSpacing.s * 3
 
 // Share the menu's order and grouping. Commands without a destination belong to screen headers.
 internal val railPrimary: List<MainDestination?> = listOf(null) + menuModalGroups()
@@ -90,7 +85,7 @@ internal fun FrostRailHost(
     connection: HomeConnection,
     page: FrostSurfaceColors,
     accent: Color,
-    onAccent: Boolean,
+    undoMillis: Long,
     onAction: (MainAction) -> Unit,
     onNavigate: (MainDestination?) -> Unit,
     content: @Composable () -> Unit,
@@ -98,11 +93,11 @@ internal fun FrostRailHost(
     var open by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(wide) { if (!wide) open = false }
     val expanded = wide && open
-    val brand = remember { FocusRequester() }
+    val menu = remember { FocusRequester() }
     val current = remember { FocusRequester() }
     val dismiss: () -> Unit = {
         open = false
-        brand.requestFocus()
+        menu.requestFocus()
     }
     val startInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
     Box(Modifier.fillMaxSize()) {
@@ -152,11 +147,11 @@ internal fun FrostRailHost(
                         verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
                     ) {
                         Row(
-                            Modifier.padding(start = FrostSpacing.xxs),
+                            Modifier.padding(start = (RailWidth - FrostSpacing.touchTarget) / 2),
                             horizontalArrangement = Arrangement.spacedBy(FrostSpacing.m),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            BrandMark(onAccent, Modifier.focusRequester(brand), expanded) {
+                            MenuButton(page, Modifier.focusRequester(menu), expanded) {
                                 if (expanded) dismiss() else open = true
                             }
                             if (expanded) {
@@ -194,7 +189,7 @@ internal fun FrostRailHost(
                             }
                         }
                         if (selected != null) {
-                            RailPower(connection, accent, expanded, Modifier.align(Alignment.CenterHorizontally)) {
+                            RailPower(connection, accent, undoMillis, expanded, Modifier.align(Alignment.CenterHorizontally)) {
                                 onAction(MainAction.ToggleService)
                             }
                         }
@@ -251,6 +246,7 @@ private fun RailItem(
 private fun RailPower(
     connection: HomeConnection,
     accent: Color,
+    undoMillis: Long,
     expanded: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
@@ -260,7 +256,13 @@ private fun RailPower(
     val description = if (server.isNullOrBlank()) status else stringResource(R.string.rail_server_status, server, status)
     val action = stringResource(
         R.string.rail_vpn_action,
-        stringResource(if (connection.isRunning) R.string.home_power_off else R.string.home_power_on),
+        stringResource(
+            when (homeTap(connection.status)) {
+                HomeTap.TURN_ON -> R.string.home_power_on
+                HomeTap.TURN_OFF -> R.string.home_power_off
+                HomeTap.CANCEL -> R.string.home_power_cancel
+            },
+        ),
     )
     val colors = FrostSurfaceColors(accent, readableHomeText(ACCENT_ON_PAGE, accent))
     RailButton(
@@ -271,7 +273,6 @@ private fun RailPower(
         },
         shape = FrostRadius.pill,
         onClick = onClick,
-        enabled = connection.powerEnabled,
     ) {
         Row(
             Modifier.clearAndSetSemantics {},
@@ -279,10 +280,9 @@ private fun RailPower(
             horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
         ) {
             FrostPowerControl(
-                isRunning = connection.isRunning,
-                enabled = connection.powerEnabled,
-                busy = connection.isConnecting,
-                pressed = false,
+                status = connection.status,
+                accent = accent,
+                undoMillis = undoMillis,
                 compact = true,
             )
             if (expanded) {
@@ -298,9 +298,10 @@ private fun RailPower(
     }
 }
 
+/** The menu glyph alone; the brand has its place in the picture. [expanded] is null where it opens a window. */
 @Composable
-internal fun BrandMark(
-    onAccent: Boolean,
+internal fun MenuButton(
+    colors: FrostSurfaceColors,
     modifier: Modifier = Modifier,
     expanded: Boolean? = null,
     onClick: () -> Unit,
@@ -316,11 +317,9 @@ internal fun BrandMark(
         true -> R.string.rail_collapse
         false -> R.string.rail_expand
     })
-    val scheme = MaterialTheme.colorScheme
-    val colors = homePlateColors(onAccent, FrostSurfaceColors(scheme.primaryContainer, scheme.onPrimaryContainer))
     RailButton(
         colors = colors,
-        modifier = modifier.height(FrostSpacing.touchTarget).semantics {
+        modifier = modifier.size(FrostSpacing.touchTarget).semantics {
             contentDescription = name
             if (state != null) stateDescription = state
         },
@@ -328,22 +327,11 @@ internal fun BrandMark(
         onClick = onClick,
         onClickLabel = action,
     ) {
-        Row(
-            Modifier.align(Alignment.Center).padding(horizontal = FrostSpacing.s),
-            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                painterResource(if (onAccent) R.drawable.ic_brand_mark_on_accent else R.drawable.ic_brand_mark),
-                contentDescription = null,
-                modifier = Modifier.size(BrandGlyph),
-            )
-            Icon(painterResource(R.drawable.ic_menu_24dp), null, Modifier.size(MenuGlyph))
-        }
+        Icon(painterResource(R.drawable.ic_menu_24dp), null, Modifier.align(Alignment.Center).size(24.dp))
     }
 }
 
-/** A button of the rail or the brand button: a ring marks the focus, and Space activates it like Enter. */
+/** A button of the rail or the menu button: a ring marks the focus, and Space activates it like Enter. */
 @Composable
 private fun RailButton(
     colors: FrostSurfaceColors,

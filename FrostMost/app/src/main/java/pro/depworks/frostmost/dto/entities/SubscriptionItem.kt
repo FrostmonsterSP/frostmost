@@ -17,5 +17,7 @@ data class SubscriptionItem(
     var usageInfo: SubscriptionUsageInfo? = null,
     /** GUID of the server the user picked in this subscription; null until one is chosen. */
     var selectedGuid: String? = null,
+    /** Hash of the provider's message the user has opened; another text is unread again. */
+    var readAnnounceHash: Int? = null,
 )
 

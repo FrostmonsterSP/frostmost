@@ -1,6 +1,14 @@
 package pro.depworks.frostmost.ui.main
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,16 +16,24 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -29,9 +45,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.ui.compose.FrostRadius
-import pro.depworks.frostmost.ui.compose.FrostSurface
-import pro.depworks.frostmost.ui.compose.FrostSurfaceColors
 import pro.depworks.frostmost.ui.compose.FrostSpacing
+import pro.depworks.frostmost.ui.compose.HOME_MOTION_MAX_MS
+import pro.depworks.frostmost.ui.compose.HomeMotionEmphasisColorSpec
+import pro.depworks.frostmost.ui.compose.homeMotionSpringSpec
+import kotlinx.coroutines.currentCoroutineContext
 
 /** Diameter of the round power control. */
 internal val POWER_DIAMETER = 56.dp
@@ -39,92 +57,118 @@ internal val POWER_DIAMETER = 56.dp
 /** The glyph inside it. Well inside the circle, so it can never touch or clip the edge. */
 private val POWER_GLYPH = 24.dp
 
-/** Ring thickness of the idle circle: thin enough to read as a state, not as a second button. */
-private val POWER_RING = 1.dp
+private val RING_IDLE = 1.6.dp
+private val RING_ACTIVE = 3.dp
+
+/** The ring of a state that needs the user; light tones, as the ring lies on a saturated accent. */
+private val RING_WARNING = Color(0xFFF7DFA8)
+private val RING_DANGER = Color(0xFFF9C9C4)
+
+private const val RING_TURN_MS = 1_100
+private const val WAVE_MS = 700
+
+/** How much of the ring a state draws, 0..1. [HomeStatus.SWITCHING] counts down instead. */
+internal fun powerRingShare(status: HomeStatus): Float = when (status) {
+    HomeStatus.DISCONNECTED, HomeStatus.CONNECTED, HomeStatus.SWITCHING -> 1f
+    HomeStatus.CONNECTING, HomeStatus.RECOVERING -> 0.26f
+    HomeStatus.CHECKING -> 0.72f
+    HomeStatus.UNREACHABLE -> 0.78f
+    HomeStatus.FAILED, HomeStatus.LOST, HomeStatus.NEEDS_PERMISSION -> 0.34f
+}
+
+/** The states in which something is being waited for; only these draw frames without end. */
+internal fun powerRingTurns(status: HomeStatus): Boolean =
+    status == HomeStatus.CONNECTING || status == HomeStatus.CHECKING || status == HomeStatus.RECOVERING
 
 /**
- * The round power control inside the hero card: an *indicator*, never a target.
+ * The round power control: an *indicator*, never a target. The whole card, or the button of the rail, is the
+ * one toggle; this circle shows the state the way a switch does and is hidden from TalkBack.
  *
- * The whole card is the one toggle (see the hero card in `HomeSubscriptionPager.kt`); this circle
- * shows the state the way a switch shows it and carries no clickable of its own, so the same gesture
- * cannot fire twice and TalkBack reaches one node for the card rather than two for one action. On a
- * card that is not the shown one it is inert, like the rest of that card.
- *
- * It draws one glyph and nothing else: the "Turn on"/"Turn off" caption that used to fit inside it
- * did not, and repeated what the status panel beside it says in the user's own language. That glyph
- * is the same in every state — the circle's plate, its ring and the glyph's tone carry the state, so
- * connecting does not swap the drawing for another one.
- *
- * **Why the plate is the accent instead of white.** The button used to be a white (or a translucent
- * white) plate on the accent card. That is a filled control inside a filled control: it competed
- * with the card for the eye, and — the reason it was a bug rather than a preference — it put the
- * glyph through `LocalContentColor`, which the plate had set to `colorScheme.primary`. In the dark
- * theme that primary is a pale blue, so a pale glyph sat on a pale plate, and the "in flight" state
- * dimmed the plate to 0.85 white *and* kept that same pale glyph. Measured on a device, the lock
- * read as a blob in both the busy and the idle state.
- *
- * The plate is therefore the *accent's own* colour, inset from a ring drawn in the card's
- * `on-accent`: the ring is what makes a control that is exactly as bright as the card behind it
- * still read as a control (WCAG 1.4.11, measured 6.15:1 at the worst accent). The glyph is
- * `on-accent` too — white on the accent, the same pair the card's title uses, so it is the measured
- * 4.5:1+ pair rather than a scheme tone chosen for a surface this circle is not drawn on.
- *
- * The glyph itself is always a plain power symbol, not the fork's padlock. The padlock said "大山 is
- * open" in one state and "locked" in the other, but the open one is drawn as an outline whose inner
- * sub-path is *not* reversed, so the un-lockable body fills solid and the shackle turns into a
- * blob at any size below 32dp. A power symbol has one closed path, reads at 24dp, and is what the
- * control actually does.
- *
- * [pressed] is the card's press, passed in from card coordinates: a child cannot see a press that
- * lands on its parent, and the circle is half of what that press should animate.
+ * On a working connection it is a white disc with the glyph in the [accent]. Otherwise only the ring is drawn,
+ * in the accent's own foreground: a full thin one at rest, a turning part while something is waited for, a
+ * standing part when the link is broken, and the time left to undo a change of subscription ([undoMillis]).
  */
 @Composable
 internal fun FrostPowerControl(
-    isRunning: Boolean,
-    enabled: Boolean,
-    busy: Boolean,
-    pressed: Boolean,
-    active: Boolean = true,
+    status: HomeStatus,
+    accent: Color,
+    undoMillis: Long,
+    modifier: Modifier = Modifier,
+    pressed: Boolean = false,
     compact: Boolean = false,
 ) {
-    // The glyph's tone, one value for every state of the circle:
-    //  * running   — the circle is the inverse surface, so the glyph is its on-colour;
-    //  * otherwise  — the circle is the accent itself, so the glyph is `on-accent`;
-    //  * not the shown card, or a start already in flight — the same pair, dimmed. It is still a
-    //    control that says what it would do, so it is dimmed rather than emptied out.
     val diameter = if (compact) FrostSpacing.touchTarget else POWER_DIAMETER
-    val idle = active && (enabled || busy)
-    val glyph = when {
-        isRunning -> MaterialTheme.colorScheme.inverseOnSurface
-        idle -> ACCENT_ON_PAGE
-        else -> ACCENT_ON_PAGE_MUTED
+    val lit = status.isLit
+    val plate by animateColorAsState(
+        if (lit) ACCENT_ON_PAGE else ACCENT_ON_PAGE.copy(alpha = 0f), HomeMotionEmphasisColorSpec, label = "powerPlate",
+    )
+    val glyph by animateColorAsState(if (lit) accent else ACCENT_ON_PAGE, HomeMotionEmphasisColorSpec, label = "powerGlyph")
+    val ring by animateColorAsState(
+        when (status) {
+            HomeStatus.UNREACHABLE -> RING_WARNING
+            HomeStatus.FAILED, HomeStatus.LOST, HomeStatus.NEEDS_PERMISSION -> RING_DANGER
+            else -> ACCENT_ON_PAGE
+        },
+        HomeMotionEmphasisColorSpec, label = "powerRing",
+    )
+    val share by animateFloatAsState(powerRingShare(status), tween(HOME_MOTION_MAX_MS), label = "powerShare")
+    val scale by animateFloatAsState(if (pressed) 0.94f else 1f, homeMotionSpringSpec(), label = "powerPress")
+
+    val left = remember { Animatable(1f) }
+    LaunchedEffect(status) {
+        left.snapTo(1f)
+        if (status != HomeStatus.SWITCHING) return@LaunchedEffect
+        // It counts real time, so the animation speed of the system must not change it.
+        val speed = currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f
+        if (speed > 0f) left.animateTo(0f, tween((undoMillis / speed).toInt(), easing = LinearEasing))
     }
-    // The ring is what makes a circle painted exactly as bright as the card behind it still read as
-    // a control (WCAG 1.4.11). Running drops it: the plate itself has become the contrast.
-    val ring = when {
-        isRunning -> Color.Transparent
-        active && (busy || pressed) -> ACCENT_ON_PAGE
-        else -> ACCENT_ON_PAGE_MUTED
-    }
-    FrostSurface(
-        colors = FrostSurfaceColors(
-            if (isRunning) MaterialTheme.colorScheme.inverseSurface else Color.Transparent,
-            glyph,
-        ),
-        shape = CircleShape,
-        border = if (ring == Color.Transparent) null else BorderStroke(POWER_RING, ring),
-        modifier = Modifier.size(diameter),
-    ) {
-        Box(Modifier.size(diameter), contentAlignment = Alignment.Center) {
-            Icon(
-                painterResource(R.drawable.ic_power_24dp),
-                contentDescription = null,
-                tint = LocalContentColor.current,
-                // A fixed square, well inside the circle: the glyph can never be stretched to the
-                // plate's width or clipped by its edge, whatever the card's own size does.
-                modifier = Modifier.size(POWER_GLYPH),
-            )
+    val wave = remember { Animatable(1f) }
+    val seen = remember { arrayOf(status) }
+    LaunchedEffect(status) {
+        val came = seen[0] != status
+        seen[0] = status
+        if (came && lit) {
+            wave.snapTo(0f)
+            wave.animateTo(1f, tween(WAVE_MS))
         }
+    }
+    val turn = if (powerRingTurns(status)) {
+        rememberInfiniteTransition(label = "powerTurn").animateFloat(
+            0f, 360f, infiniteRepeatable(tween(RING_TURN_MS, easing = LinearEasing), RepeatMode.Restart), label = "powerTurn",
+        )
+    } else {
+        null
+    }
+
+    Box(
+        modifier
+            .size(diameter)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .drawBehind {
+                val spread = wave.value
+                if (spread < 1f) {
+                    drawCircle(
+                        ACCENT_ON_PAGE.copy(alpha = 0.8f * (1f - spread)), size.minDimension / 2 * (1f + 1.1f * spread),
+                        style = Stroke(FrostSpacing.xxs.toPx()),
+                    )
+                }
+                drawCircle(plate)
+                val width = (if (status == HomeStatus.DISCONNECTED) RING_IDLE else RING_ACTIVE).toPx()
+                val sweep = 360f * if (status == HomeStatus.SWITCHING) left.value else share
+                drawArc(
+                    color = ring,
+                    startAngle = -90f + (turn?.value ?: 0f),
+                    sweepAngle = sweep,
+                    useCenter = false,
+                    topLeft = Offset(width / 2, width / 2),
+                    size = Size(size.width - width, size.height - width),
+                    style = Stroke(width, cap = StrokeCap.Round),
+                )
+            }
+            .clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(R.drawable.ic_power_24dp), null, Modifier.size(POWER_GLYPH), tint = glyph)
     }
 }
 
@@ -137,26 +181,12 @@ internal fun configureChipWidth(fit: HomeTextFit): Dp = CONFIGURE_GLYPH + FrostS
     fit.width(stringResource(R.string.home_configure), MaterialTheme.typography.labelSmall)
 
 /**
- * "Configure" affordance inside the hero card, beside the subscription name: quiet, always reachable.
+ * "Configure" inside the hero card, beside the subscription name: quiet, always reachable. Its own click
+ * consumes the press before the card's toggle sees it, and its own semantics keep it a second TalkBack node.
  *
- * It lives inside the plate because it configures that very card; parked outside it, it read as a
- * fragment that had fallen off the card. Staying an inside child does not risk turning the VPN on:
- * a child's own clickable consumes the press before the parent `toggleable` receives it, so the
- * card's toggle never fires for a tap that lands here.
- *
- * [clearAndSetSemantics] is what keeps it a second TalkBack node: the card merges its descendants
- * into one toggle reading, and without this the chip would be swallowed by that merge and its name
- * would never be announced. The colour is the card's own foreground, so the chip stays white on the
- * accent instead of taking a scheme colour measured against a neutral surface.
- *
- * **Why it may be drawn disabled.** The chip is laid out on every hero card, including the previews
- * beside the shown one, because its width is what the subscription name gives up in the header row:
- * mounting it only on the shown card made the name wrap one line earlier there, which changed the
- * header height and made the whole plate jump as the pager moved. A disabled chip keeps that space
- * and draws the same box, but the caller dims it to nothing (`alpha(0f)`) — so it must also stop
- * being a target: with [enabled] `false` there is no [clickable], no click, no role and no
- * focusable semantics node, which `alpha` alone would not do (a transparent clickable still eats
- * touches and would swallow the pager's swipe).
+ * It is laid out on every card, the previews included, because its width is what the name gives up: without it
+ * the name of a preview would wrap elsewhere and the card would change height while the pager moves. Not
+ * [enabled] it is neither a click nor a focus stop, and the caller makes it invisible.
  */
 @Composable
 internal fun ConfigureChip(
@@ -167,27 +197,17 @@ internal fun ConfigureChip(
     enabled: Boolean = true,
     /** Without it the glyph stands alone; the accessible name stays. */
     labelled: Boolean = true,
-    /**
-     * Draw the chip's plate against the top of its 48dp box instead of centring it in it.
-     *
-     * The box is a touch target, not a visual: a 11sp label is ~20dp tall, so a centred plate sits
-     * about 14dp below where the caller aligned it. Beside a one-line title that is invisible, but
-     * beside a title allowed to wrap it lands on the second line — measured on a device, the title
-     * occupied y 364–506 and the chip's label rendered at y 375–501, overlapping it. Callers that
-     * put this chip next to multi-line text set this so the plate follows the first line.
-     */
-    alignToFirstLine: Boolean = false,
 ) {
     val label = stringResource(R.string.home_configure_named, name)
     val text = stringResource(R.string.home_configure)
     Box(
         modifier
-            // The chip is one line of 11sp text beside a 14dp glyph, so it is ~20dp tall in itself.
-            // It still has to be a 48dp target; the extra height is the target, not the plate.
+            // One line of small text is about 20 dp tall; the rest of the box is the touch target.
             .heightIn(min = FrostSpacing.touchTarget)
             .then(
                 if (enabled) {
                     Modifier
+                        .clip(FrostRadius.chip)
                         .clickable(onClickLabel = label, role = Role.Button, onClick = onConfigure)
                         .clearAndSetSemantics {
                             contentDescription = label
@@ -198,16 +218,13 @@ internal fun ConfigureChip(
                             }
                         }
                 } else {
-                    // Nothing to click and nothing to focus: the plate is a preview, not a target.
                     Modifier.clearAndSetSemantics {}
                 },
             ),
-        contentAlignment = if (alignToFirstLine) Alignment.TopEnd else Alignment.Center,
+        contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier
-                .clip(FrostRadius.chip)
-                .padding(horizontal = FrostSpacing.m, vertical = FrostSpacing.s),
+            Modifier.padding(horizontal = FrostSpacing.m),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(FrostSpacing.xs),
         ) {
@@ -217,13 +234,7 @@ internal fun ConfigureChip(
                 tint = color,
                 modifier = Modifier.size(if (labelled) CONFIGURE_GLYPH else 24.dp),
             )
-            if (labelled) {
-                Text(
-                    text,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = color,
-                )
-            }
+            if (labelled) Text(text, style = MaterialTheme.typography.labelSmall, color = color)
         }
     }
 }

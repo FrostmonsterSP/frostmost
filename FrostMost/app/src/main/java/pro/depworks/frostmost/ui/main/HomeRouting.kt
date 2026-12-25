@@ -21,8 +21,16 @@ internal data class HomeRuleChoice(val type: RoutingType?) {
     val enabled: Boolean get() = type != null
 }
 
-internal fun routingChoices(preset: RoutingType?, presetLoaded: Boolean): List<HomeRuleChoice> =
+/** A preset made for a country other than the one this app is mostly used in. */
+internal fun isOtherCountry(preset: RoutingType?): Boolean =
+    preset != null && preset != RoutingType.WHITE_RUSSIA && preset != RoutingType.GLOBAL
+
+internal fun routingChoices(
+    preset: RoutingType?,
+    presetLoaded: Boolean,
+    allCountries: Boolean = true,
+): List<HomeRuleChoice> =
     buildList {
         if (routingSummaryKey(preset, presetLoaded) == RoutingSummary.Custom) add(HomeRuleChoice(null))
-        RULE_PRESETS.forEach { add(HomeRuleChoice(it)) }
+        RULE_PRESETS.filter { allCountries || !isOtherCountry(it) }.forEach { add(HomeRuleChoice(it)) }
     }

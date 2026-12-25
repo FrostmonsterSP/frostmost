@@ -3,6 +3,7 @@ package pro.depworks.frostmost.ui.main
 import androidx.compose.ui.unit.dp
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import pro.depworks.frostmost.ui.compose.FrostWindowClass
@@ -36,13 +37,14 @@ class HomeWindowTest {
     }
 
     @Test
-    fun onlyAWideWindowTooLowForTheColumnPutsTheBlocksBesideTheCard() {
-        assertTrue(homeBesideCard(wide = true, columnHeight = 401, pageHeight = 400))
-        assertFalse(homeBesideCard(wide = true, columnHeight = 400, pageHeight = 400))
+    fun onlyAWideWindowTooLowForTheColumnAndThePicturePutsTheBlocksBesideTheCard() {
+        fun beside(wide: Boolean, column: Int) = homeBesideCard(wide, column, pictureRoom = 112, pageHeight = 400)
+        assertTrue(beside(wide = true, column = 289))
+        assertFalse(beside(wide = true, column = 288))
         // Not measured yet.
-        assertFalse(homeBesideCard(wide = true, columnHeight = 0, pageHeight = 400))
-        // An upright window scrolls instead.
-        assertFalse(homeBesideCard(wide = false, columnHeight = 900, pageHeight = 400))
+        assertFalse(beside(wide = true, column = 0))
+        // An upright window gives up other things instead.
+        assertFalse(beside(wide = false, column = 900))
     }
 
     @Test
@@ -63,9 +65,36 @@ class HomeWindowTest {
     }
 
     @Test
-    fun theRowsAreCompactOnlyInAPageThatWouldScroll() {
-        assertTrue(homeRowsCompact(neededHeight = 401, pageHeight = 400))
-        assertFalse(homeRowsCompact(neededHeight = 400, pageHeight = 400))
+    fun thingsGiveWayInTheirOrderUntilOnlyTheScaleIsLeft() {
+        val steps = generateSequence(HomeFit()) { it.next(blocksTight = true, cardTight = true) }.toList()
+        assertEquals(
+            listOf(
+                HomeFit(),
+                HomeFit(rowsCompact = true),
+                HomeFit(rowsCompact = true, card = HomeCardSqueeze.CONFIGURE),
+                HomeFit(rowsCompact = true, card = HomeCardSqueeze.FIGURE),
+                HomeFit(rowsCompact = true, card = HomeCardSqueeze.FIGURE, bareActions = true),
+            ),
+            steps,
+        )
+    }
+
+    @Test
+    fun onlyTheTightHalfGivesWay() {
+        assertEquals(HomeFit(card = HomeCardSqueeze.CONFIGURE), HomeFit().next(blocksTight = false, cardTight = true))
+        val blocks = HomeFit().next(blocksTight = true, cardTight = false)!!.next(blocksTight = true, cardTight = false)
+        assertEquals(HomeFit(rowsCompact = true, bareActions = true), blocks)
+        assertNull(HomeFit(card = HomeCardSqueeze.FIGURE).next(blocksTight = false, cardTight = true))
+    }
+
+    @Test
+    fun thePictureTakesTheFreePlaceUpToItsShareOfThePage() {
+        assertEquals(0.dp, homePictureHeight(39.dp, page = 640.dp))
+        assertEquals(36.dp, homePictureHeight(40.dp, page = 360.dp))
+        assertEquals(190.dp, homePictureHeight(200.dp, page = 640.dp))
+        assertEquals(260.dp, homePictureHeight(500.dp, page = 640.dp))
+        assertEquals(380.dp, homePictureHeight(700.dp, page = 1000.dp))
+        assertEquals(440.dp, homePictureHeight(900.dp, page = 1300.dp))
     }
 
     @Test

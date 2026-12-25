@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntSize
 
 /**
- * The motion vocabulary of the fork: four durations and four specs, nothing else.
+ * The motion vocabulary of the fork: five durations and their specs, nothing else.
  *
  * Every spec goes through androidx.compose.animation.core, so the system "remove animations"
  * setting (Settings.Global.animator_duration_scale, surfaced to Compose as MotionDurationScale)
@@ -27,8 +27,14 @@ internal const val HOME_MOTION_STANDARD_MS: Int = 180
 /** 240 ms: a change that moves something the user is looking at. */
 internal const val HOME_MOTION_EMPHASIS_MS: Int = 240
 
-/** 320 ms: the longest length allowed; reserved for the connection card switching. */
+/** 320 ms: the longest structural change; reserved for the connection card switching. */
 internal const val HOME_MOTION_MAX_MS: Int = 320
+
+/**
+ * 560 ms: an event of the connection itself, i.e. the page filling with the accent, the figures and the light
+ * under a finger. Not for changes of the layout.
+ */
+internal const val HOME_MOTION_EVENT_MS: Int = 560
 
 /** Size and position changes of a section as it opens or closes; fed to `animateContentSize`. */
 internal val HomeMotionEnterSpec: FiniteAnimationSpec<IntSize> =

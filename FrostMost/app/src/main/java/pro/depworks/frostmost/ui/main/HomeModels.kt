@@ -3,6 +3,8 @@ package pro.depworks.frostmost.ui.main
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import pro.depworks.frostmost.core.LostReason
+import pro.depworks.frostmost.core.StartFailure
 import pro.depworks.frostmost.dto.GroupMapItem
 import pro.depworks.frostmost.dto.entities.SubscriptionCache
 import pro.depworks.frostmost.ui.compose.FrostSurfaceColors
@@ -23,23 +25,28 @@ internal data class HomeCard(
     val info: SubscriptionInfoUiModel?,
     val isManual: Boolean,
     val announce: String?,
+    /** Whether the user has not opened this [announce] yet; it only matters while the page has no room for it. */
+    val announceUnread: Boolean = false,
     /** Index into [HOME_ACCENTS]. */
     val accent: Int,
 )
 
 internal enum class HomeAction { UPDATE, CABINET, SUPPORT }
 
-sealed interface HomeIssue {
-    /** Update of group [groupId] failed; shown only on that group's card. [lastUpdated] is -1 when unknown. */
-    data class UpdateFailed(val groupId: String, val lastUpdated: Long) : HomeIssue
+/** Why there is no connection. It lives until the next start, another server or a connection made elsewhere. */
+sealed interface ConnectionIssue {
     /** The VPN did not start; nothing is known about the server. */
-    data object StartFailed : HomeIssue
-    /** The connection is up, but the check through the server failed. */
-    data object ServerUnreachable : HomeIssue
-    data object Expired : HomeIssue
-    data object TrafficExhausted : HomeIssue
-    data object VpnPermissionDenied : HomeIssue
+    data class StartFailed(val reason: StartFailure) : ConnectionIssue
+    /** The VPN was up and went down without the user asking for it. */
+    data class Lost(val reason: LostReason) : ConnectionIssue
+    data object PermissionDenied : ConnectionIssue
 }
+
+/** Update of group [groupId] failed; it concerns only that group's card. [lastUpdated] is -1 when unknown. */
+data class UpdateFailed(val groupId: String, val lastUpdated: Long)
+
+/** The update the user asked for from the card of [groupId]; [done] stays for a moment after a success. */
+data class UpdateProgress(val groupId: String, val done: Boolean)
 
 /** Selection older versions stored for their "All" group; it never becomes a card. */
 private const val ALL_GROUP_ID = ""
@@ -52,12 +59,14 @@ internal fun buildHomeCards(
     .filter { it.id != ALL_GROUP_ID }
     .mapIndexed { index, group ->
         val isManual = urls[group.id].isNullOrEmpty()
+        val announce = if (isManual) null else group.usageInfo?.announce?.takeIf { it.isNotBlank() }
         HomeCard(
             id = group.id,
             name = group.remarks,
             info = if (isManual) null else group.usageInfo?.let { buildSubscriptionInfoUiModel(it, nowMillis) },
             isManual = isManual,
-            announce = if (isManual) null else group.usageInfo?.announce,
+            announce = announce,
+            announceUnread = announce != null && announce.hashCode() != group.readAnnounceHash,
             accent = accentFor(index),
         )
     }
@@ -72,53 +81,122 @@ internal fun homeActions(card: HomeCard): List<HomeAction> {
     }
 }
 
+/** The quota is used up: the subscription will not work until the user pays, whatever the server says. */
+internal val HomeCard.trafficExhausted: Boolean
+    get() = info?.trafficFraction?.let { it >= 1f } == true
+
 /**
- * Transient issue wins; otherwise Expired (traffic does not help once expired), then TrafficExhausted.
- * A failed update belongs to its group: on another card it is ignored. Connection issues are global.
+ * Actions that solve a problem of this card: "Update" after a failed update, and the account, else support,
+ * for a subscription that ended. Only actions the row shows are named, so a manual card has none.
  */
-internal fun resolveHomeIssue(card: HomeCard, transient: HomeIssue?): HomeIssue? {
-    if (transient != null && !(transient is HomeIssue.UpdateFailed && transient.groupId != card.id)) return transient
-    val info = card.info ?: return null
-    return when {
-        info.expired -> HomeIssue.Expired
-        info.trafficFraction != null && info.trafficFraction >= 1f -> HomeIssue.TrafficExhausted
-        else -> null
-    }
+internal fun highlightedActions(card: HomeCard, updateFailed: Boolean): Set<HomeAction> {
+    val shown = homeActions(card)
+    return buildSet {
+        if (updateFailed) add(HomeAction.UPDATE)
+        if (card.info?.expired == true || card.trafficExhausted) {
+            listOf(HomeAction.CABINET, HomeAction.SUPPORT).firstOrNull { it in shown }?.let(::add)
+        }
+    }.intersect(shown.toSet())
 }
-
-/** Cabinet, else support, else nothing for account issues; connection issues have their own strip action. */
-internal fun highlightedAction(card: HomeCard, issue: HomeIssue?): HomeAction? = when (issue) {
-    is HomeIssue.UpdateFailed -> HomeAction.UPDATE
-    HomeIssue.Expired, HomeIssue.TrafficExhausted -> when {
-        card.info?.webPageUrl != null -> HomeAction.CABINET
-        card.info?.supportUrl != null -> HomeAction.SUPPORT
-        else -> null
-    }
-    HomeIssue.StartFailed, HomeIssue.ServerUnreachable, HomeIssue.VpnPermissionDenied, null -> null
-}
-
-/** Highlight only an action the row actually shows: [highlightedAction] names UPDATE even for a manual card. */
-internal fun visibleHighlight(card: HomeCard, issue: HomeIssue?): HomeAction? =
-    highlightedAction(card, issue)?.takeIf { it in homeActions(card) }
 
 /** Status line of the card; locale-neutral, formatted by the UI. */
-internal enum class HomeStatus { DISCONNECTED, CONNECTING, SWITCHING, CONNECTED, FAILED }
+internal enum class HomeStatus {
+    DISCONNECTED,
+    CONNECTING,
+
+    /** The core is up, but the server has not answered yet: the page must not promise a connection. */
+    CHECKING,
+    CONNECTED,
+    UNREACHABLE,
+    RECOVERING,
+    SWITCHING,
+    FAILED,
+    NEEDS_PERMISSION,
+    LOST,
+}
 
 /**
- * An open undo window wins, then a start or restart in flight, then the running state, then a failed
- * start. An unreachable server does not change the status: the VPN stays on, and the strip tells the rest.
+ * An open undo window wins, then a start or restart in flight, then a recovery, then what is known about
+ * the server of a running core. The reasons of a stopped one come last.
  */
 internal fun homeStatus(
     isRunning: Boolean,
     isConnecting: Boolean,
+    isRecovering: Boolean,
     undoPending: Boolean,
-    issue: HomeIssue?,
+    check: ServerCheck,
+    issue: ConnectionIssue?,
 ): HomeStatus = when {
     undoPending -> HomeStatus.SWITCHING
     isConnecting -> HomeStatus.CONNECTING
-    isRunning -> HomeStatus.CONNECTED
-    issue == HomeIssue.StartFailed -> HomeStatus.FAILED
-    else -> HomeStatus.DISCONNECTED
+    isRecovering -> HomeStatus.RECOVERING
+    isRunning -> when (check) {
+        ServerCheck.CHECKING -> HomeStatus.CHECKING
+        ServerCheck.FAILED -> HomeStatus.UNREACHABLE
+        ServerCheck.UNKNOWN, ServerCheck.OK -> HomeStatus.CONNECTED
+    }
+    else -> when (issue) {
+        ConnectionIssue.PermissionDenied -> HomeStatus.NEEDS_PERMISSION
+        is ConnectionIssue.StartFailed -> HomeStatus.FAILED
+        is ConnectionIssue.Lost -> HomeStatus.LOST
+        null -> HomeStatus.DISCONNECTED
+    }
+}
+
+/** The page and the card take the accent only for a connection that works. */
+internal val HomeStatus.isLit: Boolean get() = this == HomeStatus.CONNECTED
+
+/** What a tap on the card does. */
+internal enum class HomeTap { TURN_ON, TURN_OFF, CANCEL }
+
+internal fun homeTap(status: HomeStatus): HomeTap = when (status) {
+    HomeStatus.CONNECTING -> HomeTap.CANCEL
+    HomeStatus.DISCONNECTED, HomeStatus.FAILED, HomeStatus.NEEDS_PERMISSION, HomeStatus.LOST -> HomeTap.TURN_ON
+    HomeStatus.CHECKING, HomeStatus.CONNECTED, HomeStatus.UNREACHABLE, HomeStatus.RECOVERING, HomeStatus.SWITCHING ->
+        HomeTap.TURN_OFF
+}
+
+/** Whether the card's single toggle node reports itself as on: anything that a tap would end. */
+internal fun homeSwitchOn(status: HomeStatus): Boolean = homeTap(status) != HomeTap.TURN_ON
+
+/** What the line under the status does. It names the server unless the state has something better to offer. */
+internal enum class HomeLine { SERVERS, CANCEL, UNDO, OTHER_SERVER, NETWORK_CHANGED, REASON, ALLOW }
+
+internal fun homeLine(status: HomeStatus): HomeLine = when (status) {
+    HomeStatus.DISCONNECTED, HomeStatus.CHECKING, HomeStatus.CONNECTED -> HomeLine.SERVERS
+    HomeStatus.CONNECTING -> HomeLine.CANCEL
+    HomeStatus.UNREACHABLE -> HomeLine.OTHER_SERVER
+    HomeStatus.RECOVERING -> HomeLine.NETWORK_CHANGED
+    HomeStatus.SWITCHING -> HomeLine.UNDO
+    HomeStatus.FAILED, HomeStatus.LOST -> HomeLine.REASON
+    HomeStatus.NEEDS_PERMISSION -> HomeLine.ALLOW
+}
+
+/** Which apps use the VPN; the storage keys are the ones of the per-app screen. */
+sealed interface HomeApps {
+    data object All : HomeApps
+    data class Bypass(val count: Int) : HomeApps
+    data class Only(val count: Int) : HomeApps
+    /** A mode is chosen, but no app: the VPN then takes everything. */
+    data class NoneSelected(val bypass: Boolean) : HomeApps
+}
+
+internal val HomeApps.mode: HomeAppsMode
+    get() = when (this) {
+        HomeApps.All -> HomeAppsMode.ALL
+        is HomeApps.Bypass -> HomeAppsMode.BYPASS
+        is HomeApps.Only -> HomeAppsMode.ONLY
+        is HomeApps.NoneSelected -> if (bypass) HomeAppsMode.BYPASS else HomeAppsMode.ONLY
+    }
+
+/** The three modes the user chooses from. */
+enum class HomeAppsMode { ALL, BYPASS, ONLY }
+
+internal fun homeApps(perApp: Boolean, bypass: Boolean, count: Int): HomeApps = when {
+    !perApp -> HomeApps.All
+    count == 0 -> HomeApps.NoneSelected(bypass)
+    bypass -> HomeApps.Bypass(count)
+    else -> HomeApps.Only(count)
 }
 
 /**
@@ -145,8 +223,8 @@ internal fun resolveHomeGroup(groupIds: List<String>, current: String, selectedS
 internal fun subscriptionUrls(subscriptions: List<SubscriptionCache>): Map<String, String> =
     subscriptions.associate { it.guid to it.subscription.url }
 
-/** Last successful update for the "not updated" strip; null when unknown (-1 on "update all"), so no bogus date is shown. */
-internal fun updateFailedDate(issue: HomeIssue.UpdateFailed): Long? = issue.lastUpdated.takeIf { it > 0L }
+/** Last successful update for the "not updated" note; null when unknown (-1 on "update all"), so no bogus date is shown. */
+internal fun updateFailedDate(issue: UpdateFailed): Long? = issue.lastUpdated.takeIf { it > 0L }
 
 /** A remembered choice can follow a replacement GUID after a refresh. Unremembered groups follow display order. */
 internal fun resolveServerForSubscription(
@@ -358,64 +436,21 @@ private fun hasHomeTextContrast(text: Color, background: Color): Boolean {
     return (maxOf(foreground, container) + 0.05f) / (minOf(foreground, container) + 0.05f) >= 4.5f
 }
 
-/**
- * Whether the hero card's power target can start a connection now. A start from "off" is already in
- * flight ([powerEnabled] false), and a second start would queue a duplicate behind the first.
- *
- * This is the guard the whole-card tap goes through. The card is one focusable node, so the UI
- * cannot hide the second tap the way a disabled button would hide it; the action itself has to be
- * the one that refuses it.
- */
-internal fun canStartFromOff(isRunning: Boolean, connecting: Boolean, powerEnabled: Boolean): Boolean =
-    isRunning || (powerEnabled && !connecting)
-
-/**
- * Whether the card's single toggle node reports itself as on: a VPN that is running, or one being
- * started or switched. `HomeStatus.CONNECTED` alone would drop the on-state during a switch.
- */
-internal fun heroSwitchOn(isRunning: Boolean, switching: Boolean): Boolean = isRunning || switching
-
-/**
- * Whether the round power control still acts on its own. It does not any more: the whole card is
- * the only toggle target, and the circle only shows the state. Kept as a named constant so the
- * next reader does not re-attach a click to it while adding sense to the control.
- *
- * The region below the state panel is not covered either: its status label travels in a chip with
- * its own background, so it needs no tap handling of its own.
- */
-internal const val HERO_POWER_IS_INDICATOR_ONLY = true
-
 /** What the hero card shows about the connection; built by the screen from the UI state. */
 internal data class HomeConnection(
     val status: HomeStatus,
     /** Selected server name and, when connected and measured, its delay; null when no server is resolved. */
     val serverName: String?,
     val delayMillis: Long?,
-    val isRunning: Boolean,
-    /** A start from "off" is in flight: the card cannot start a second one, so it waits for the result. */
-    val powerEnabled: Boolean,
-    /**
-     * A start is in flight. [status] already reads CONNECTING for it, but the status also reflects
-     * an undo window, so the refusal of a repeat start reads this field
-     * instead of inferring it.
-     */
-    val isConnecting: Boolean,
 )
 
 /**
  * The connection a card that is not the shown one reports: it knows nothing about the running VPN,
- * so it must not claim any of it. A preview reads "off", cannot start or stop anything, and carries
+ * so it must not claim any of it. A preview reads "off" and carries
  * no server line of its own — showing the *shown* subscription's server under another
  * subscription's name was the one wrong reading this pager could produce.
  */
-internal fun HomeConnection.disconnected(serverName: String?): HomeConnection = HomeConnection(
-    status = HomeStatus.DISCONNECTED,
-    serverName = serverName,
-    delayMillis = null,
-    isRunning = false,
-    powerEnabled = false,
-    isConnecting = false,
-)
+internal val PREVIEW_CONNECTION = HomeConnection(HomeStatus.DISCONNECTED, serverName = null, delayMillis = null)
 
 /** String resource naming a routing preset; null is the "custom rules" state. */
 @androidx.annotation.StringRes
@@ -426,4 +461,15 @@ internal fun routingPresetLabelRes(preset: pro.depworks.frostmost.enums.RoutingT
     pro.depworks.frostmost.enums.RoutingType.WHITE -> pro.depworks.frostmost.R.string.home_rules_china_white
     pro.depworks.frostmost.enums.RoutingType.BLACK -> pro.depworks.frostmost.R.string.home_rules_china_black
     null -> pro.depworks.frostmost.R.string.home_rules_custom
+}
+
+/** What a preset means for the user; null for own rules and for presets whose name says it. */
+@androidx.annotation.StringRes
+internal fun routingPresetNoteRes(preset: pro.depworks.frostmost.enums.RoutingType?): Int? = when (preset) {
+    pro.depworks.frostmost.enums.RoutingType.GLOBAL -> pro.depworks.frostmost.R.string.home_rules_global_note
+    pro.depworks.frostmost.enums.RoutingType.WHITE_RUSSIA -> pro.depworks.frostmost.R.string.home_rules_russia_note
+    pro.depworks.frostmost.enums.RoutingType.WHITE_IRAN -> pro.depworks.frostmost.R.string.home_rules_iran_note
+    pro.depworks.frostmost.enums.RoutingType.WHITE -> pro.depworks.frostmost.R.string.home_rules_china_white_note
+    pro.depworks.frostmost.enums.RoutingType.BLACK -> pro.depworks.frostmost.R.string.home_rules_china_black_note
+    null -> null
 }

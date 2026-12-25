@@ -1,5 +1,9 @@
 package pro.depworks.frostmost.ui.main
 
+import java.time.Instant
+import pro.depworks.frostmost.R
+import pro.depworks.frostmost.core.LostReason
+import pro.depworks.frostmost.core.StartFailure
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
@@ -84,21 +88,22 @@ class HomeModelsTest {
         assertEquals(emptyList<HomeAction>(), homeActions(card(isManual = true)))
     }
 
-    @Test fun issuePriorityAndHighlightFallback() {
-        assertEquals(HomeIssue.ServerUnreachable, resolveHomeIssue(expired(), HomeIssue.ServerUnreachable))
-        assertEquals(HomeIssue.Expired, resolveHomeIssue(expired(), null))
-        assertEquals(HomeIssue.Expired, resolveHomeIssue(card(expired = true, exhausted = true), null))
-        assertEquals(HomeIssue.TrafficExhausted, resolveHomeIssue(card(exhausted = true), null))
-        assertNull(resolveHomeIssue(card(), null))
-        assertNull(resolveHomeIssue(card(isManual = true), null))
-        assertEquals(HomeAction.CABINET, highlightedAction(card(web = "w", support = "s"), HomeIssue.Expired))
-        assertEquals(HomeAction.SUPPORT, highlightedAction(card(support = "s"), HomeIssue.Expired))
-        assertNull(highlightedAction(card(), HomeIssue.Expired))
-        assertEquals(HomeAction.UPDATE, highlightedAction(card(), HomeIssue.UpdateFailed("g", 1L)))
-        assertNull(highlightedAction(card(web = "w"), HomeIssue.ServerUnreachable))
-        assertNull(highlightedAction(card(web = "w"), HomeIssue.VpnPermissionDenied))
-        assertNull(highlightedAction(card(web = "w"), HomeIssue.StartFailed))
-        assertNull(highlightedAction(card(), null))
+    @Test fun theActionThatSolvesAProblemIsHighlighted() {
+        val both = card(web = "w", support = "s", expired = true)
+        assertEquals(setOf(HomeAction.CABINET), highlightedActions(both, updateFailed = false))
+        assertEquals(setOf(HomeAction.CABINET, HomeAction.UPDATE), highlightedActions(both, updateFailed = true))
+        assertEquals(setOf(HomeAction.SUPPORT), highlightedActions(card(support = "s", exhausted = true), false))
+        // Nothing to point at, and nothing to complain about.
+        assertEquals(emptySet<HomeAction>(), highlightedActions(card(expired = true), false))
+        assertEquals(emptySet<HomeAction>(), highlightedActions(card(web = "w", support = "s"), false))
+        assertEquals(setOf(HomeAction.UPDATE), highlightedActions(card(), updateFailed = true))
+        assertEquals(emptySet<HomeAction>(), highlightedActions(card(isManual = true), updateFailed = true))
+    }
+
+    @Test fun trafficIsExhaustedOnlyAgainstAQuota() {
+        assertTrue(card(exhausted = true).trafficExhausted)
+        assertFalse(card().trafficExhausted)
+        assertFalse(card(isManual = true).trafficExhausted)
     }
 
     @Test fun rememberedServerFallsBackToFirst() {
@@ -219,32 +224,111 @@ class HomeModelsTest {
 
     // ---------- Home screen helpers ----------
 
-    @Test fun visibleHighlightDropsActionsTheRowDoesNotShow() {
-        val manual = card(isManual = true)
-        assertEquals(HomeAction.UPDATE, highlightedAction(manual, HomeIssue.UpdateFailed("g", 5L)))
-        assertNull(visibleHighlight(manual, HomeIssue.UpdateFailed("g", 5L)))
-        assertEquals(HomeAction.UPDATE, visibleHighlight(card(), HomeIssue.UpdateFailed("g", 5L)))
-        assertEquals(HomeAction.CABINET, visibleHighlight(card(web = "w", expired = true), HomeIssue.Expired))
-        assertEquals(HomeAction.SUPPORT, visibleHighlight(card(support = "s", exhausted = true), HomeIssue.TrafficExhausted))
-        assertNull(visibleHighlight(card(), HomeIssue.Expired))
-        assertNull(visibleHighlight(card(web = "w"), null))
-        assertNull(visibleHighlight(card(web = "w"), HomeIssue.ServerUnreachable))
-    }
+    private fun status(
+        running: Boolean = false,
+        connecting: Boolean = false,
+        recovering: Boolean = false,
+        undo: Boolean = false,
+        check: ServerCheck = ServerCheck.UNKNOWN,
+        issue: ConnectionIssue? = null,
+    ) = homeStatus(running, connecting, recovering, undo, check, issue)
 
     @Test fun homeStatusOrder() {
-        assertEquals(HomeStatus.DISCONNECTED, homeStatus(false, false, false, null))
-        assertEquals(HomeStatus.CONNECTED, homeStatus(true, false, false, null))
-        assertEquals(HomeStatus.CONNECTING, homeStatus(false, true, false, null))
-        assertEquals(HomeStatus.CONNECTING, homeStatus(true, true, false, null))
-        assertEquals(HomeStatus.SWITCHING, homeStatus(true, true, true, null))
-        assertEquals(HomeStatus.SWITCHING, homeStatus(true, false, true, null))
-        assertEquals(HomeStatus.FAILED, homeStatus(false, false, false, HomeIssue.StartFailed))
-        // A failed check says nothing about the VPN itself: it stays on and reads so.
-        assertEquals(HomeStatus.CONNECTED, homeStatus(true, false, false, HomeIssue.ServerUnreachable))
-        assertEquals(HomeStatus.CONNECTING, homeStatus(true, true, false, HomeIssue.ServerUnreachable))
-        assertEquals(HomeStatus.SWITCHING, homeStatus(true, false, true, HomeIssue.ServerUnreachable))
-        assertEquals(HomeStatus.CONNECTED, homeStatus(true, false, false, HomeIssue.UpdateFailed("g", 1L)))
-        assertEquals(HomeStatus.DISCONNECTED, homeStatus(false, false, false, HomeIssue.VpnPermissionDenied))
+        val failed = ConnectionIssue.StartFailed(StartFailure.CORE_FAILED)
+        assertEquals(HomeStatus.DISCONNECTED, status())
+        assertEquals(HomeStatus.CONNECTING, status(connecting = true))
+        assertEquals(HomeStatus.CONNECTING, status(running = true, connecting = true, check = ServerCheck.FAILED))
+        assertEquals(HomeStatus.SWITCHING, status(running = true, connecting = true, undo = true))
+        assertEquals(HomeStatus.SWITCHING, status(running = true, undo = true, check = ServerCheck.FAILED))
+        assertEquals(HomeStatus.RECOVERING, status(running = true, recovering = true, check = ServerCheck.OK))
+        assertEquals(HomeStatus.CHECKING, status(running = true, check = ServerCheck.CHECKING))
+        assertEquals(HomeStatus.CONNECTED, status(running = true, check = ServerCheck.OK))
+        // An app opened over a running VPN must not flash a check.
+        assertEquals(HomeStatus.CONNECTED, status(running = true, check = ServerCheck.UNKNOWN))
+        assertEquals(HomeStatus.UNREACHABLE, status(running = true, check = ServerCheck.FAILED))
+        assertEquals(HomeStatus.FAILED, status(issue = failed))
+        assertEquals(HomeStatus.NEEDS_PERMISSION, status(issue = ConnectionIssue.PermissionDenied))
+        assertEquals(HomeStatus.LOST, status(issue = ConnectionIssue.Lost(LostReason.REVOKED)))
+        // A running core has outlived the reason.
+        assertEquals(HomeStatus.CONNECTED, status(running = true, issue = failed))
+    }
+
+    @Test fun onlyAnAnsweringServerLightsThePage() {
+        assertEquals(listOf(HomeStatus.CONNECTED), HomeStatus.entries.filter { it.isLit })
+    }
+
+    @Test fun aTapOnTheCardDoesWhatItsStateSays() {
+        val on = setOf(HomeStatus.DISCONNECTED, HomeStatus.FAILED, HomeStatus.LOST, HomeStatus.NEEDS_PERMISSION)
+        HomeStatus.entries.forEach { status ->
+            val expected = when (status) {
+                in on -> HomeTap.TURN_ON
+                HomeStatus.CONNECTING -> HomeTap.CANCEL
+                else -> HomeTap.TURN_OFF
+            }
+            assertEquals(expected, homeTap(status), status.name)
+            assertEquals(status !in on, homeSwitchOn(status), status.name)
+        }
+    }
+
+    @Test fun theLineOffersWhatTheStateNeeds() {
+        assertEquals(
+            listOf(
+                HomeLine.SERVERS, HomeLine.CANCEL, HomeLine.SERVERS, HomeLine.SERVERS, HomeLine.OTHER_SERVER,
+                HomeLine.NETWORK_CHANGED, HomeLine.UNDO, HomeLine.REASON, HomeLine.ALLOW, HomeLine.REASON,
+            ),
+            HomeStatus.entries.map(::homeLine),
+        )
+    }
+
+    @Test fun theAppsRowNamesTheModeAndItsSize() {
+        assertEquals(HomeApps.All, homeApps(perApp = false, bypass = true, count = 5))
+        assertEquals(HomeApps.Bypass(5), homeApps(perApp = true, bypass = true, count = 5))
+        assertEquals(HomeApps.Only(3), homeApps(perApp = true, bypass = false, count = 3))
+        assertEquals(HomeApps.NoneSelected(bypass = true), homeApps(perApp = true, bypass = true, count = 0))
+        // The window keeps the mark on the chosen mode, the empty list included.
+        assertEquals(HomeAppsMode.ALL, HomeApps.All.mode)
+        assertEquals(HomeAppsMode.BYPASS, HomeApps.NoneSelected(bypass = true).mode)
+        assertEquals(HomeAppsMode.ONLY, HomeApps.NoneSelected(bypass = false).mode)
+        assertEquals(HomeAppsMode.ONLY, HomeApps.Only(3).mode)
+    }
+
+    @Test fun anOpenedMessageIsReadUntilItsTextChanges() {
+        fun unread(text: String?, hash: Int?) = buildHomeCards(
+            listOf(GroupMapItem("s", "S", usageInfo = SubscriptionUsageInfo(announce = text), readAnnounceHash = hash)),
+            mapOf("s" to "https://x"), 0L,
+        ).single().announceUnread
+        assertTrue(unread("works", null))
+        assertFalse(unread("works", "works".hashCode()))
+        assertTrue(unread("works again", "works".hashCode()))
+        assertFalse(unread(null, null))
+        assertFalse(unread(" ", null))
+    }
+
+    @Test fun theUpdateButtonTellsTheResultItself() {
+        assertEquals(R.string.home_action_update, homeUpdateLabelRes(failed = false, progress = null))
+        assertEquals(R.string.home_import_retry, homeUpdateLabelRes(failed = true, progress = null))
+        assertEquals(R.string.home_action_updating, homeUpdateLabelRes(true, UpdateProgress("g", done = false)))
+        assertEquals(R.string.home_action_updated, homeUpdateLabelRes(false, UpdateProgress("g", done = true)))
+    }
+
+    @Test fun theReasonDecidesWhatToOfferFirst() {
+        fun remedy(reason: StartFailure, canUpdate: Boolean = true) =
+            issueRemedy(ConnectionIssue.StartFailed(reason), canUpdate)
+        assertEquals(IssueRemedy.CHOOSE_SERVER, remedy(StartFailure.NO_SERVER))
+        assertEquals(IssueRemedy.UPDATE_AND_RETRY, remedy(StartFailure.CONFIG_INVALID))
+        // A manual group has nothing to update.
+        assertEquals(IssueRemedy.RETRY, remedy(StartFailure.CONFIG_INVALID, canUpdate = false))
+        assertEquals(IssueRemedy.RETRY, remedy(StartFailure.TIMEOUT))
+        assertEquals(IssueRemedy.TURN_ON, issueRemedy(ConnectionIssue.Lost(LostReason.REVOKED), true))
+    }
+
+    @Test fun theReportForSupportHoldsOnlyTheVersionTheModeAndTheReason() {
+        assertEquals(
+            "FrostMost 1.0.2\nAndroid 14 (API 34)\nMode: VPN\nReason: START/CONFIG_INVALID\nTime: 1970-01-01T00:00:00Z",
+            issueReport(
+                ConnectionIssue.StartFailed(StartFailure.CONFIG_INVALID), "1.0.2", "14", 34, "VPN", Instant.EPOCH,
+            ),
+        )
     }
 
     @Test fun displayedCardFallsBackWhenSelectionIsNotACard() {
@@ -270,9 +354,9 @@ class HomeModelsTest {
     }
 
     @Test fun updateFailedDateHidesUnknown() {
-        assertEquals(1234L, updateFailedDate(HomeIssue.UpdateFailed("g", 1234L)))
-        assertNull(updateFailedDate(HomeIssue.UpdateFailed("g", -1L)))
-        assertNull(updateFailedDate(HomeIssue.UpdateFailed("g", 0L)))
+        assertEquals(1234L, updateFailedDate(UpdateFailed("g", 1234L)))
+        assertNull(updateFailedDate(UpdateFailed("g", -1L)))
+        assertNull(updateFailedDate(UpdateFailed("g", 0L)))
     }
 
     @Test fun whiteTextReadableOnOverlayOverEveryAccent() {
@@ -303,20 +387,6 @@ class HomeModelsTest {
         assertEquals(HOME_ACCENTS_DARK[0], accentColor(-HOME_ACCENTS_DARK.size, dark = true))
         // A position (what buildHomeCards stores now) also stays in range for any group count.
         (0 until HOME_ACCENTS.size * 2).forEach { assertTrue(accentFor(it) in HOME_ACCENTS.indices) }
-    }
-
-    @Test fun failedUpdateShowsOnlyOnItsOwnCard() {
-        val a = card().copy(id = "a")
-        val bExpired = card(expired = true).copy(id = "b")
-        val failedA = HomeIssue.UpdateFailed("a", 5L)
-        assertEquals(failedA, resolveHomeIssue(a, failedA))
-        // B keeps its own account issue and is not highlighted for A's failure.
-        assertEquals(HomeIssue.Expired, resolveHomeIssue(bExpired, failedA))
-        assertNull(resolveHomeIssue(card().copy(id = "b"), failedA))
-        assertNull(visibleHighlight(card().copy(id = "b"), resolveHomeIssue(card().copy(id = "b"), failedA)))
-        // Connection issues stay global.
-        assertEquals(HomeIssue.ServerUnreachable, resolveHomeIssue(bExpired, HomeIssue.ServerUnreachable))
-        assertEquals(HomeIssue.VpnPermissionDenied, resolveHomeIssue(bExpired, HomeIssue.VpnPermissionDenied))
     }
 
     @Test fun homeGroupResolvesAllAndMissingToARealGroup() {
@@ -548,54 +618,14 @@ class HomeModelsTest {
         }
     }
 
-    @Test fun heroSwitchStaysOnThroughAStartAndASwitch() {
-        assertFalse(heroSwitchOn(isRunning = false, switching = false))
-        assertTrue(heroSwitchOn(isRunning = true, switching = false))
-        // A switch keeps the VPN up, so the card must not flicker to "off" mid-gesture.
-        assertTrue(heroSwitchOn(isRunning = true, switching = true))
-        assertTrue(heroSwitchOn(isRunning = false, switching = true))
-    }
-
-    @Test fun repeatStartIsRefusedWhileTheFirstIsInFlight() {
-        // Idle and off: the tap may start.
-        assertTrue(canStartFromOff(isRunning = false, connecting = false, powerEnabled = true))
-        // The screen reports the start in flight through both flags; a second tap must not queue.
-        assertFalse(canStartFromOff(isRunning = false, connecting = true, powerEnabled = false))
-        // One flag alone is enough to refuse: the guard is not a single-source accident.
-        assertFalse(canStartFromOff(isRunning = false, connecting = true, powerEnabled = true))
-        assertFalse(canStartFromOff(isRunning = false, connecting = false, powerEnabled = false))
-    }
-
-    @Test fun runningConnectionCanAlwaysBeStopped() {
-        // Stopping is never a queued action, so nothing refuses it; the hero must stay reachable.
-        assertTrue(canStartFromOff(isRunning = true, connecting = false, powerEnabled = true))
-    }
-
     /**
      * A card that is not the shown one is a preview. It must not borrow the running VPN's state: a
      * neighbour painted "connected", or carrying the shown subscription's server under its own name,
      * is the one wrong reading the swipe pager can produce.
      */
     @Test fun aPreviewCardReportsNoConnection() {
-        val running = HomeConnection(
-            status = HomeStatus.CONNECTED,
-            serverName = "NED I PRYAMOY TLS",
-            delayMillis = 53L,
-            isRunning = true,
-            powerEnabled = true,
-            isConnecting = false,
-        )
-        val preview = running.disconnected(serverName = null)
-        assertEquals(HomeStatus.DISCONNECTED, preview.status)
-        assertFalse(preview.isRunning)
-        assertFalse(preview.isConnecting)
-        assertEquals(null, preview.serverName)
-        assertEquals(null, preview.delayMillis)
-        // A preview cannot start anything: the guard refuses whatever the card's own flag says.
-        assertFalse(preview.powerEnabled)
-        assertFalse(canStartFromOff(preview.isRunning, preview.isConnecting, preview.powerEnabled))
-        // The shown card is untouched by the conversion.
-        assertTrue(running.isRunning)
-        assertEquals(HomeStatus.CONNECTED, running.status)
+        assertEquals(HomeStatus.DISCONNECTED, PREVIEW_CONNECTION.status)
+        assertNull(PREVIEW_CONNECTION.serverName)
+        assertNull(PREVIEW_CONNECTION.delayMillis)
     }
 }

@@ -34,11 +34,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,28 +45,27 @@ import pro.depworks.frostmost.R
 import pro.depworks.frostmost.enums.RoutingType
 import pro.depworks.frostmost.ui.compose.FrostChoiceModal
 import pro.depworks.frostmost.ui.compose.FrostModal
-import pro.depworks.frostmost.ui.compose.FrostModalGroup
-import pro.depworks.frostmost.ui.compose.FrostModalItem
 import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostSurface
 import pro.depworks.frostmost.ui.compose.FrostSurfaceColors
+import pro.depworks.frostmost.ui.compose.FrostSearchField
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostTextButton
 import pro.depworks.frostmost.ui.compose.frostCardColors
-import pro.depworks.frostmost.ui.compose.frostInnerColors
+import pro.depworks.frostmost.ui.compose.FrostActionModal
 
 /** The width from which the two rows stand side by side without wrapping, at the normal text size. */
-private val HOME_PAIRED_ROWS_WIDTH = 640.dp
+private val HOME_PAIRED_ROWS_WIDTH = 480.dp
 
 /**
- * "Rules" and "Apps with bypass", side by side where the width allows it. The page never scrolls, so
- * the rows are plain eager content. In a page too low for them they are [compact]: two small buttons in one line.
+ * "Rules" and "Apps", side by side where the width allows it. The page never scrolls, so the rows are plain
+ * eager content. In a page too low for them they are [compact]: two tiles in one line, each with its value.
  */
 @Composable
 internal fun HomeConfigurationList(
     compact: Boolean,
     groupId: String,
-    onOpenBypassApps: () -> Unit,
+    onOpenApps: () -> Unit,
     routingAvailable: Boolean,
     preset: RoutingType?,
     presetLoaded: Boolean,
@@ -93,46 +91,37 @@ internal fun HomeConfigurationList(
     if (choosingRules && routingAvailable) {
         RulesWindow(preset, presetLoaded, onAction, onAddOwnRules, onDismiss = { choosingRules = false })
     }
+    var choosingApps by rememberSaveable { mutableStateOf(false) }
+    if (choosingApps) {
+        AppsWindow(uiState.apps, onAction, onOpenApps, onDismiss = { choosingApps = false })
+    }
     val rulesTitle = stringResource(R.string.home_rules)
     val rulesValue = when {
         !routingAvailable -> stringResource(R.string.home_rules_no_subscription)
         !presetLoaded -> stringResource(R.string.home_rules_choose)
         else -> stringResource(routingPresetLabelRes(preset))
     }
-    val bypassTitle = stringResource(R.string.home_bypass_apps)
-    val bypassValue = stringResource(if (uiState.appBypassEnabled) R.string.home_bypass_on else R.string.home_bypass_off)
-    val bypassOpen = stringResource(R.string.home_bypass_settings)
+    val appsTitle = stringResource(R.string.home_apps)
+    val appsValue = appsValue(uiState.apps)
     if (compact) {
-        val bypassShort = stringResource(R.string.home_bypass_short)
         val fit = rememberHomeTextFit()
-        val style = MaterialTheme.typography.labelMedium
-        val longest = maxOf(fit.width(rulesTitle, style), fit.width(bypassShort, style))
+        val titles = listOf(rulesTitle, appsTitle)
+        val values = listOf(rulesValue, appsValue)
+        val titleFull = MaterialTheme.typography.labelLarge
+        val valueFull = MaterialTheme.typography.labelMedium
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val cell = (maxWidth - FrostSpacing.s) / 2
-            val labelled = homeLabelsFit() && longest + ACTION_GLYPH + FrostSpacing.xs + FrostSpacing.m * 2 <= cell
-            val plate = homePlateColors(onAccent)
+            val room = (maxWidth - FrostSpacing.s) / 2 - FrostSpacing.m * 2
+            val titleStyle = remember(fit, titles, titleFull, room) { fit.shrunk(titles, titleFull, room) } ?: titleFull
+            val valueStyle = remember(fit, values, valueFull, room) { fit.shrunk(values, valueFull, room) }
             Row(horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s)) {
-                // The values have no room here and are only spoken.
-                RowActionButton(
-                    label = rulesTitle,
-                    iconRes = R.drawable.ic_routing_24dp,
-                    onClick = { choosingRules = true },
-                    stacked = false,
-                    labelled = labelled,
-                    modifier = Modifier.weight(1f).semantics { stateDescription = rulesValue },
-                    colors = if (routingAvailable) plate else plate.copy(content = sectionMuted(onAccent)),
+                CompactRow(
+                    rulesTitle, rulesValue, titleStyle, valueStyle,
+                    onOpen = { choosingRules = true }, onAccent = onAccent, modifier = Modifier.weight(1f),
                     enabled = routingAvailable,
                 )
-                RowActionButton(
-                    label = bypassShort,
-                    iconRes = R.drawable.ic_per_apps_24dp,
-                    onClick = onOpenBypassApps,
-                    stacked = false,
-                    labelled = labelled,
-                    modifier = Modifier.weight(1f).semantics { stateDescription = bypassValue },
-                    colors = plate,
-                    name = bypassTitle,
-                    onClickLabel = bypassOpen,
+                CompactRow(
+                    appsTitle, appsValue, titleStyle, valueStyle,
+                    onOpen = { choosingApps = true }, onAccent = onAccent, modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -149,13 +138,11 @@ internal fun HomeConfigurationList(
             enabled = routingAvailable,
         )
     }
-    val bypass = @Composable { modifier: Modifier, width: Dp ->
-        // It opens a screen, so it states its value in words: a switch would promise a toggle.
+    val apps = @Composable { modifier: Modifier, width: Dp ->
         SectionRow(
-            title = bypassTitle,
-            value = bypassValue,
-            openLabel = bypassOpen,
-            onOpen = onOpenBypassApps,
+            title = appsTitle,
+            value = appsValue,
+            onOpen = { choosingApps = true },
             onAccent = onAccent,
             modifier = modifier,
             width = width,
@@ -171,13 +158,58 @@ internal fun HomeConfigurationList(
             ) {
                 val half = (this@BoxWithConstraints.maxWidth - FrostSpacing.s) / 2
                 rules(Modifier.weight(1f).fillMaxHeight(), half)
-                bypass(Modifier.weight(1f).fillMaxHeight(), half)
+                apps(Modifier.weight(1f).fillMaxHeight(), half)
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(homeGap(FrostSpacing.s, FrostSpacing.xs))) {
                 rules(Modifier.fillMaxWidth(), this@BoxWithConstraints.maxWidth)
-                bypass(Modifier.fillMaxWidth(), this@BoxWithConstraints.maxWidth)
+                apps(Modifier.fillMaxWidth(), this@BoxWithConstraints.maxWidth)
             }
+        }
+    }
+}
+
+/** The value of the "Apps" row. */
+@Composable
+private fun appsValue(apps: HomeApps): String = when (apps) {
+    HomeApps.All -> stringResource(R.string.home_apps_all)
+    is HomeApps.Bypass -> stringResource(R.string.home_apps_bypass_count, apps.count)
+    is HomeApps.Only -> stringResource(R.string.home_apps_only_count, apps.count)
+    is HomeApps.NoneSelected -> stringResource(R.string.home_apps_none)
+}
+
+/**
+ * A row of a page too low for [SectionRow]: the name over the value, both in [titleStyle] and [valueStyle] that
+ * fit the pair. A value that does not fit at all is only spoken.
+ */
+@Composable
+private fun CompactRow(
+    title: String,
+    value: String,
+    titleStyle: TextStyle,
+    valueStyle: TextStyle?,
+    onOpen: () -> Unit,
+    onAccent: Boolean,
+    modifier: Modifier,
+    enabled: Boolean = true,
+) {
+    val muted = sectionMuted(onAccent)
+    FrostSurface(
+        colors = homePlateColors(onAccent),
+        shape = FrostRadius.tile,
+        onClick = onOpen,
+        enabled = enabled,
+        modifier = modifier.semantics { if (valueStyle == null) stateDescription = value },
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = FrostSpacing.touchTarget)
+                .padding(horizontal = FrostSpacing.m, vertical = FrostSpacing.xs),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(title, style = titleStyle, color = if (enabled) LocalContentColor.current else muted, maxLines = 1)
+            if (valueStyle != null) Text(value, style = valueStyle, color = muted, maxLines = 1)
         }
     }
 }
@@ -199,7 +231,6 @@ private fun SectionRow(
     onAccent: Boolean,
     modifier: Modifier,
     width: Dp,
-    openLabel: String? = null,
     enabled: Boolean = true,
 ) {
     val muted = sectionMuted(onAccent)
@@ -212,7 +243,6 @@ private fun SectionRow(
     FrostSurface(
         colors = homePlateColors(onAccent),
         onClick = onOpen,
-        onClickLabel = openLabel,
         enabled = enabled,
         modifier = modifier,
     ) {
@@ -273,15 +303,21 @@ private fun RulesWindow(
     onAddOwnRules: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    // The presets of other countries concern few users here, so they wait behind one item.
+    var allCountries by rememberSaveable { mutableStateOf(isOtherCountry(preset)) }
     FrostChoiceModal(
         title = stringResource(R.string.home_rules),
-        options = routingChoices(preset, presetLoaded),
+        options = routingChoices(preset, presetLoaded, allCountries),
         optionLabel = { stringResource(routingPresetLabelRes(it.type)) },
+        optionNote = { choice -> routingPresetNoteRes(choice.type)?.let { stringResource(it) } },
         selected = if (presetLoaded) HomeRuleChoice(preset) else null,
         optionEnabled = { it.enabled },
         onSelected = { choice -> choice.type?.let { onAction(MainAction.ApplyRoutingPreset(it)) } },
         onDismiss = onDismiss,
         footer = {
+            if (!allCountries) {
+                FrostTextButton(label = stringResource(R.string.home_rules_other), onClick = { allCountries = true })
+            }
             FrostTextButton(label = stringResource(R.string.home_rules_add_own), onClick = {
                 onDismiss()
                 onAddOwnRules()
@@ -290,9 +326,45 @@ private fun RulesWindow(
     )
 }
 
+/** Which apps use the VPN: one of three modes, and the way to the list the last two work with. */
+@Composable
+private fun AppsWindow(apps: HomeApps, onAction: (MainAction) -> Unit, onOpenApps: () -> Unit, onDismiss: () -> Unit) {
+    FrostChoiceModal(
+        title = stringResource(R.string.home_apps),
+        options = HomeAppsMode.entries,
+        optionLabel = {
+            stringResource(
+                when (it) {
+                    HomeAppsMode.ALL -> R.string.home_apps_all
+                    HomeAppsMode.BYPASS -> R.string.home_apps_bypass
+                    HomeAppsMode.ONLY -> R.string.home_apps_only
+                },
+            )
+        },
+        optionNote = {
+            stringResource(
+                when (it) {
+                    HomeAppsMode.ALL -> R.string.home_apps_all_note
+                    HomeAppsMode.BYPASS -> R.string.home_apps_bypass_note
+                    HomeAppsMode.ONLY -> R.string.home_apps_only_note
+                },
+            )
+        },
+        selected = apps.mode,
+        onSelected = { onAction(MainAction.ApplyAppsMode(it)) },
+        onDismiss = onDismiss,
+        footer = {
+            FrostTextButton(label = stringResource(R.string.home_apps_choose), onClick = {
+                onDismiss()
+                onOpenApps()
+            })
+        },
+    )
+}
+
 /**
- * The servers window: the search on top, then the servers of [groupId], then the list commands.
- * A query replaces the list and the commands with its matches. Choosing a server closes the window,
+ * The servers window: the search and the check on top, then the servers of [groupId]. The other commands, the
+ * destructive ones among them, are behind "⋯". A query replaces the list with its matches. Choosing a server closes the window,
  * like choosing a preset closes "Rules".
  */
 @Composable
@@ -304,6 +376,8 @@ internal fun ServersWindow(
     isRunning: Boolean,
     dialogs: HomeDialogs,
     onAction: (MainAction) -> Unit,
+    /** The last update of this group failed, so the list is an older one. */
+    staleSince: UpdateFailed?,
     onDismiss: () -> Unit,
 ) {
     var query by rememberSaveable(groupId) { mutableStateOf("") }
@@ -313,8 +387,38 @@ internal fun ServersWindow(
         onDismiss = onDismiss,
         keepsInput = query.isNotEmpty(),
     ) {
-        SearchTextField(query, { query = it }, Modifier.fillMaxWidth())
+        var commands by rememberSaveable { mutableStateOf(false) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FrostSpacing.xs)) {
+            FrostSearchField(query, { query = it }, stringResource(R.string.home_search_servers), Modifier.weight(1f))
+            IconButton(onClick = { commands = true }) {
+                Icon(
+                    painterResource(R.drawable.ic_more_vert_24dp),
+                    contentDescription = stringResource(R.string.home_servers_menu),
+                )
+            }
+        }
+        if (commands) {
+            FrostActionModal(
+                title = stringResource(R.string.home_servers_menu),
+                actions = serversCommands(isTesting, isRunning),
+                labelRes = { it.labelRes },
+                danger = { it.isDanger },
+                onSelected = { action ->
+                    onDismiss()
+                    dialogs.onMenu(action, groupId)
+                },
+                onDismiss = { commands = false },
+            )
+        }
         if (query.isBlank()) {
+            if (staleSince != null) {
+                Text(
+                    updateFailedDate(staleSince)?.let { stringResource(R.string.home_servers_stale_on, formatHomeDate(it)) }
+                        ?: stringResource(R.string.home_servers_stale),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (group.rows.isEmpty()) {
                 Text(
                     stringResource(R.string.home_servers_empty),
@@ -322,24 +426,12 @@ internal fun ServersWindow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
+                val check = if (isTesting) MainMoreMenuAction.StopTesting else MainMoreMenuAction.TestAllRealPing
+                FrostTextButton(
+                    label = stringResource(if (isTesting) R.string.home_check_stop else R.string.home_check_all),
+                    onClick = { dialogs.onMenu(check, groupId) },
+                )
                 ServerList(groupId, group.rows, selectedGuid, dialogs, onAction, onDismiss)
-            }
-            serversModalGroups(isTesting).forEach { commands ->
-                FrostModalGroup(stringResource(commands.titleRes)) {
-                    commands.items.forEach { action ->
-                        val enabled = isServersActionEnabled(action, isRunning)
-                        FrostModalItem(
-                            stringResource(action.labelRes),
-                            danger = action.isDanger,
-                            enabled = enabled,
-                            note = if (enabled) null else stringResource(R.string.home_restart_off),
-                            onClick = {
-                                onDismiss()
-                                dialogs.onMenu(action, groupId)
-                            },
-                        )
-                    }
-                }
             }
         } else {
             // A new query must never briefly offer a result from the preceding one.
@@ -392,78 +484,6 @@ private fun ServerList(
                 },
                 onOpenMenu = onDismiss,
             )
-        }
-    }
-}
-
-/**
- * A single-line search input on the section's inner surface. It carries a visible leading glyph and
- * a clear action, so it is discoverable without knowing the icon.
- */
-@Composable
-private fun SearchTextField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    modifier: Modifier,
-) {
-    val label = stringResource(R.string.home_search_servers)
-    FrostSurface(
-        colors = frostInnerColors(),
-        modifier = modifier,
-        shape = FrostRadius.chip,
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = FrostSpacing.touchTarget)
-                .padding(horizontal = FrostSpacing.m),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_search_24dp),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = sectionMuted(false),
-            )
-            androidx.compose.foundation.text.BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { contentDescription = label },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                    color = LocalContentColor.current,
-                ),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(LocalContentColor.current),
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                    imeAction = androidx.compose.ui.text.input.ImeAction.Search,
-                ),
-                decorationBox = { inner ->
-                    if (query.isEmpty()) {
-                        Text(
-                            label,
-                            modifier = Modifier.clearAndSetSemantics {},
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = sectionMuted(false),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    inner()
-                },
-            )
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(
-                        // A cross, not a bin: above a list of servers a bin reads as "delete them".
-                        painterResource(R.drawable.ic_close_24dp),
-                        contentDescription = stringResource(R.string.home_search_clear),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
         }
     }
 }

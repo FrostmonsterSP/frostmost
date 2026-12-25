@@ -552,6 +552,10 @@ fun <T> FrostChoiceModal(
     selected: T?,
     onSelected: (T) -> Unit,
     onDismiss: () -> Unit,
+    /** A second line that says what the option means. */
+    optionNote: @Composable (T) -> String? = { null },
+    /** A small decorative preview at the end of the option. */
+    optionPicture: @Composable (T) -> Unit = {},
     optionEnabled: (T) -> Boolean = { true },
     footer: (@Composable FrostModalScope.() -> Unit)? = null,
 ) {
@@ -567,6 +571,8 @@ fun <T> FrostChoiceModal(
             options.forEachIndexed { index, option ->
                 ChoiceRow(
                     label = optionLabel(option),
+                    note = optionNote(option),
+                    picture = { optionPicture(option) },
                     selected = option == selected,
                     enabled = optionEnabled(option),
                     onClick = { onSelected(option); onDismiss() },
@@ -615,6 +621,8 @@ fun FrostQrModal(bitmap: Bitmap?, onDismiss: () -> Unit) {
 @Composable
 private fun ChoiceRow(
     label: String,
+    note: String?,
+    picture: @Composable () -> Unit,
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -647,14 +655,17 @@ private fun ChoiceRow(
                     unselectedColor = MaterialTheme.colorScheme.outline,
                 ),
             )
-            Text(
-                label,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (enabled) colors.content else colors.muted(),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (enabled) colors.content else colors.muted(),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = colors.muted())
+            }
+            picture()
         }
     }
 }

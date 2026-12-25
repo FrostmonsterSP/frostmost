@@ -47,4 +47,19 @@ class HomeRoutingTest {
             assertEquals(RoutingSummary.Preset, routingSummaryKey(type, presetLoaded = true), type.name)
         }
     }
+
+    @Test fun otherCountriesAreHiddenUntilAsked() {
+        val short = routingChoices(RoutingType.WHITE_RUSSIA, presetLoaded = true, allCountries = false)
+        assertEquals(
+            listOf(RoutingType.WHITE_RUSSIA, RoutingType.GLOBAL).toSet(),
+            short.map { it.type }.toSet(),
+        )
+        assertEquals(RULE_PRESETS, routingChoices(RoutingType.WHITE_RUSSIA, true, allCountries = true).map { it.type })
+    }
+
+    @Test fun customRulesStayInTheShortList() {
+        val short = routingChoices(preset = null, presetLoaded = true, allCountries = false)
+        assertEquals(null, short.first().type)
+        assertEquals(3, short.size)
+    }
 }

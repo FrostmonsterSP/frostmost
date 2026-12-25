@@ -36,8 +36,6 @@
     <string name="notification_action_reconnect">Reconnect</string>
     <string name="toast_services_start">Starting service</string>
     <string name="toast_services_stop">Stopping service</string>
-    <string name="toast_services_success">Service started successfully</string>
-    <string name="toast_services_failure">Failed to start service</string>
 
     <!--ServerActivity-->
     <string name="title_server">Config</string>
@@ -178,7 +176,7 @@
     <string name="msg_downloading_content">Downloading content</string>
     <string name="menu_item_export_proxy_app">Export to Clipboard</string>
     <string name="menu_item_import_proxy_app">Import from Clipboard</string>
-    <string name="per_app_proxy_settings">Per-app settings</string>
+    <string name="per_app_proxy_settings">Apps</string>
     <string name="per_app_proxy_settings_enable">Enable per-app</string>
     <string name="app_picker_unknown_app">Unknown app (UID not recognized)</string>
 
@@ -592,11 +590,6 @@
     <!-- Home screen -->
     <string name="home_add">Add</string>
     <string name="home_menu">Menu</string>
-    <string name="home_bypass_apps">Apps bypassing VPN</string>
-    <string name="home_bypass_short">Bypass</string>
-    <string name="home_bypass_on">Enabled</string>
-    <string name="home_bypass_off">Disabled</string>
-    <string name="home_bypass_settings">Open app bypass settings</string>
     <string name="split_subscription_url">App bypass list URL</string>
     <string name="split_subscription_update">Update bypass list</string>
     <string name="split_subscription_error">Could not load the app list. Check its HTTPS address and contents.</string>
@@ -611,13 +604,13 @@
     <string name="home_traffic_unlimited">%1$s, no limit</string>
     <string name="home_traffic_unknown">Traffic unknown</string>
     <string name="home_expire_until">until %1$s</string>
-    <string name="home_expired_on">expired on %1$s</string>
+    <string name="home_expired_on">expired %1$s</string>
     <string name="home_expire_none">no expiry</string>
     <string name="home_power_on">Turn on</string>
     <string name="home_power_off">Turn off</string>
     <string name="home_status_disconnected">Disconnected</string>
     <string name="home_status_connecting">Connecting…</string>
-    <string name="home_status_switching">Switching</string>
+    <string name="home_status_switching">Switching…</string>
     <string name="home_status_connected">Connected</string>
     <string name="home_status_failed">Couldn’t connect</string>
     <string name="home_server_none">No server selected</string>
@@ -625,15 +618,6 @@
     <string name="home_action_updating">Updating…</string>
     <string name="home_action_cabinet">Account</string>
     <string name="home_action_support">Support</string>
-    <string name="home_issue_update_failed_on">Not updated, showing servers from %1$s</string>
-    <string name="home_issue_update_failed">Not updated, showing the previous servers</string>
-    <string name="home_issue_start">VPN didn’t start. Try again or pick another server</string>
-    <string name="home_issue_server">Server not responding, try another one</string>
-    <string name="home_issue_server_action">Another server</string>
-    <string name="home_issue_expired">The subscription has expired, the VPN may not work. Renew it in your account</string>
-    <string name="home_issue_traffic">Traffic is used up. Top up the subscription in your account</string>
-    <string name="home_issue_permission">Without Android’s permission the VPN won’t turn on</string>
-    <string name="home_issue_permission_action">Allow</string>
     <string name="home_announce_title">Provider message</string>
     <string name="home_announce_open">Open</string>
     <string name="home_rules">Rules</string>
@@ -661,8 +645,59 @@
     <string name="home_check">Check</string>
     <string name="home_restart_off">VPN is off, there is nothing to restart</string>
     <string name="home_check_stop">Stop</string>
-    <string name="home_switching_to">Switching to “%1$s”</string>
     <string name="home_undo">Undo</string>
+    <string name="home_card_vpn">VPN, %1$s</string>
+    <string name="home_subscription_choose">Choose a subscription</string>
+    <string name="home_server_named">Server %1$s</string>
+    <string name="home_power_cancel">Cancel connecting</string>
+    <string name="home_status_checking">Checking server…</string>
+    <string name="home_status_unreachable">Server not responding</string>
+    <string name="home_status_recovering">Reconnecting…</string>
+    <string name="home_status_permission">Permission needed</string>
+    <string name="home_status_lost">VPN disconnected</string>
+    <string name="home_line_cancel">Tap to cancel</string>
+    <string name="home_line_other_server">Choose another server</string>
+    <string name="home_line_network">Network changed</string>
+    <string name="home_line_reason">Why and what to do</string>
+    <string name="home_line_allow">Allow VPN</string>
+    <string name="home_traffic_left_of">left of %1$s</string>
+    <string name="home_traffic_used_unlimited">used, no limit</string>
+    <string name="home_traffic_exhausted">no data left</string>
+    <string name="home_announce_new">New</string>
+    <string name="home_action_updated">Done</string>
+    <string name="home_reason_title_start">VPN didn\'t start</string>
+    <string name="home_reason_no_server">No server is chosen.</string>
+    <string name="home_reason_config">The settings of this server can\'t be read. The provider may have changed them. Update the subscription. If that doesn\'t help, choose another server.</string>
+    <string name="home_reason_core">The connection to this server didn\'t start. Try again or choose another server.</string>
+    <string name="home_reason_interface">Android didn\'t let the app create a VPN connection. Turn off other VPN apps and try again.</string>
+    <string name="home_reason_timeout">Connecting took too long. Check the internet, try again or choose another server.</string>
+    <string name="home_reason_unknown">VPN didn\'t start. Try again or choose another server.</string>
+    <string name="home_reason_update_retry">Update and try again</string>
+    <string name="home_reason_restart">Turn on again</string>
+    <string name="home_reason_copy">Copy a report for support</string>
+    <string name="home_permission_title">Android will ask for permission</string>
+    <string name="home_permission_text">FrostMost will create a VPN connection on this device and send traffic through it. VPN can\'t turn on without Android\'s permission.</string>
+    <string name="home_permission_continue">Continue</string>
+    <string name="home_apps">Apps</string>
+    <string name="home_apps_all">All through VPN</string>
+    <string name="home_apps_all_note">Every app uses the VPN</string>
+    <string name="home_apps_bypass">Chosen ones bypass VPN</string>
+    <string name="home_apps_bypass_note">The chosen apps go online directly, for example banks</string>
+    <string name="home_apps_only">Only chosen ones through VPN</string>
+    <string name="home_apps_only_note">All other apps go online directly</string>
+    <string name="home_apps_bypass_count">%1$d bypass VPN</string>
+    <string name="home_apps_only_count">Only %1$d through VPN</string>
+    <string name="home_apps_none">No apps selected</string>
+    <string name="home_apps_choose">Choose apps</string>
+    <string name="home_rules_other">Other countries</string>
+    <string name="home_rules_russia_note">Russian sites open directly and see your usual address. The rest go through VPN</string>
+    <string name="home_rules_global_note">All sites see the address of the server</string>
+    <string name="home_rules_iran_note">Iranian sites open directly, the rest go through VPN</string>
+    <string name="home_rules_china_white_note">Chinese sites open directly, the rest go through VPN</string>
+    <string name="home_rules_china_black_note">Only sites blocked in China go through VPN</string>
+    <string name="home_check_all">Check all</string>
+    <string name="home_servers_stale_on">The subscription wasn\'t updated. These servers are from %1$s</string>
+    <string name="home_servers_stale">The subscription wasn\'t updated. These are the previous servers</string>
     <string name="home_empty">No groups yet</string>
     <string name="home_empty_hint">Servers are here, but no group holds them. Add a link to see a subscription card.</string>
     <string name="home_update_all">Update all subscriptions</string>
@@ -691,8 +726,6 @@
     <string name="home_split_applied">Bypass list applied: %1$d apps, %2$d skipped</string>
     <string name="home_split_failed">Failed to apply bypass list</string>
     <string name="home_link_confirm">Add the subscription “%1$s”?</string>
-    <string name="home_traffic_unlimited_short">No limit</string>
-    <string name="home_traffic_of_short">of %1$s</string>
     <string name="home_manual_group">Manual group</string>
 
     <!-- Section titles of the server editors (FrostMost rebuild) -->
@@ -761,4 +794,13 @@
     <string name="per_app_import_replace">Replace selected apps</string>
     <string name="per_app_import_note">Apps in the list: %1$d. The bypass mode stays as it is.</string>
     <string name="per_app_import_failed">The clipboard has no app list</string>
+    <!-- Units of traffic, from bytes to petabytes; the order is used by trafficAmount. -->
+    <string-array name="traffic_units">
+        <item>B</item>
+        <item>KB</item>
+        <item>MB</item>
+        <item>GB</item>
+        <item>TB</item>
+        <item>PB</item>
+    </string-array>
 </resources>

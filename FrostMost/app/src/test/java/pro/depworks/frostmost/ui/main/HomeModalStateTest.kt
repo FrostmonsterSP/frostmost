@@ -63,4 +63,17 @@ class HomeModalStateTest {
         assertNull(restored.removeTarget)
         assertNull(restored.serverGuid)
     }
+
+    @Test fun serversMenuLeavesOutTheCheckWhichHasItsOwnButton() {
+        listOf(true, false).forEach { testing ->
+            val commands = serversCommands(isTesting = testing, isRunning = true)
+            assertFalse(MainMoreMenuAction.TestAllRealPing in commands)
+            assertFalse(MainMoreMenuAction.StopTesting in commands)
+        }
+    }
+
+    @Test fun serversMenuOffersARestartOnlyToARunningVpn() {
+        assertTrue(MainMoreMenuAction.RestartService in serversCommands(isTesting = false, isRunning = true))
+        assertFalse(MainMoreMenuAction.RestartService in serversCommands(isTesting = false, isRunning = false))
+    }
 }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.lifecycle.lifecycleScope
 import pro.depworks.frostmost.FrostMostApplication
 import pro.depworks.frostmost.AppConfig
+import pro.depworks.frostmost.BuildConfig
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.core.LauncherManager
 import pro.depworks.frostmost.dto.entities.ProfileItem
@@ -53,6 +54,7 @@ import pro.depworks.frostmost.util.Utils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 
 class MainActivity : HelperBaseComponentActivity() {
 
@@ -74,11 +76,14 @@ class MainActivity : HelperBaseComponentActivity() {
         MainViewModel.Factory(application, MainRepository(application as FrostMostApplication))
     }
 
-    private val requestVpnPermission =
+    private val vpnPermission =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            if (it.resultCode == RESULT_OK) startV2Ray()
+            if (it.resultCode == RESULT_OK) requestNotificationsThenStart()
             else mainViewModel.onAction(MainAction.VpnPermissionDenied)
         }
+
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { startV2Ray() }
 
     private val sectionStores: SectionStores by viewModels()
     private var navigator: FrostNavigator? = null
@@ -103,12 +108,12 @@ class MainActivity : HelperBaseComponentActivity() {
 
         // Only a fresh launch: after recreation the extra was already handled (and cleared).
         if (savedInstanceState == null) handleImportLink(intent)
-        checkAndRequestPermission(PermissionType.POST_NOTIFICATIONS) {}
     }
 
     override fun onStart() {
         super.onStart()
         mainViewModel.onAction(MainAction.RefreshAppUpdate)
+        mainViewModel.onAction(MainAction.RecheckServer)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -167,6 +172,8 @@ class MainActivity : HelperBaseComponentActivity() {
                     is MainAction.ShareClipboard -> shareToClipboard(action.guid)
                     is MainAction.ShareFullContent -> shareFullContentAsync(action.guid)
                     is MainAction.OpenSubscriptionLink -> openSubscriptionLink(action.url)
+                    MainAction.RequestVpnPermission -> requestVpnPermission()
+                    is MainAction.CopyIssueReport -> copyIssueReport(action.issue)
                     MainAction.StartAppUpdate -> {
                         mainViewModel.onAction(action)
                         navigator?.open(CheckUpdateActivity.installIntent(this), MainDestination.CheckUpdate)
@@ -219,21 +226,51 @@ class MainActivity : HelperBaseComponentActivity() {
     }
 
     private fun handleFabAction() {
-        if (mainViewModel.uiState.value.isRunning) {
-            mainViewModel.userStopped()
-            LauncherManager.stopService(this)
-        } else {
-            requestServiceStart()
-        }
+        val state = mainViewModel.uiState.value
+        if (state.isRunning || state.isConnecting) mainViewModel.stopConnecting() else requestServiceStart()
     }
 
     private fun requestServiceStart() {
-        if (!SettingsManager.isVpnMode()) {
+        if (state().selectedGuid.isNullOrEmpty()) {
+            mainViewModel.reportNoServer()
+            return
+        }
+        // Android's own question does not say what the VPN is for, so the app does it first.
+        if (SettingsManager.isVpnMode() && VpnService.prepare(this) != null) {
+            mainViewModel.onAction(MainAction.ExplainVpnPermission)
+        } else {
+            requestNotificationsThenStart()
+        }
+    }
+
+    private fun state(): MainUiState = mainViewModel.uiState.value
+
+    private fun requestVpnPermission() {
+        mainViewModel.onAction(MainAction.DismissVpnExplanation)
+        val intent = VpnService.prepare(this)
+        if (intent == null) requestNotificationsThenStart() else vpnPermission.launch(intent)
+    }
+
+    /**
+     * The notification of the running VPN is the first one that matters, so this is where the app asks.
+     * It asks once and starts whatever the answer: Android runs the service without the permission too.
+     */
+    private fun requestNotificationsThenStart() {
+        val ask = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !MmkvManager.decodeSettingsBool(AppConfig.PREF_NOTIFICATIONS_ASKED)
+        if (!ask) {
             startV2Ray()
             return
         }
-        val intent = VpnService.prepare(this)
-        if (intent == null) startV2Ray() else requestVpnPermission.launch(intent)
+        MmkvManager.encodeSettings(AppConfig.PREF_NOTIFICATIONS_ASKED, true)
+        notificationPermission.launch(PermissionType.POST_NOTIFICATIONS.getPermission())
+    }
+
+    /** Reads nothing that could identify the subscription, so the text can go to any support chat. */
+    private fun copyIssueReport(issue: ConnectionIssue) {
+        val mode = MmkvManager.decodeSettingsString(AppConfig.PREF_MODE) ?: AppConfig.VPN
+        Utils.setClipboard(this, issueReport(issue, BuildConfig.VERSION_NAME, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, mode, Instant.now()))
+        toastSuccess(R.string.toast_success)
     }
 
     private fun handleLayoutTestClick() {
@@ -243,16 +280,11 @@ class MainActivity : HelperBaseComponentActivity() {
     }
 
     private fun startV2Ray() {
-        if (mainViewModel.uiState.value.selectedGuid.isNullOrEmpty()) {
-            toast(R.string.title_file_chooser)
-            return
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN
         ) {
             checkAndRequestPermission(PermissionType.ACCESS_LOCAL_NETWORK) {}
         }
-        mainViewModel.beginConnecting()
-        if (LauncherManager.startService(this) != null) mainViewModel.startRejected()
+        mainViewModel.startConnecting()
     }
 
     private fun importManually(createConfigType: Int) {

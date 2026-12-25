@@ -77,6 +77,12 @@ internal fun serversModalGroups(isTesting: Boolean): List<HomeModalGroup<MainMor
     HomeModalGroup(R.string.modal_group_service_restart, listOf(MainMoreMenuAction.RestartService)),
 )
 
+/** The same commands as one list for "⋯": the check has its own button, and a restart needs a running VPN. */
+internal fun serversCommands(isTesting: Boolean, isRunning: Boolean): List<MainMoreMenuAction> =
+    serversModalGroups(isTesting).flatMap { it.items }.filter {
+        it != MainMoreMenuAction.TestAllRealPing && it != MainMoreMenuAction.StopTesting && isServersActionEnabled(it, isRunning)
+    }
+
 /** One server's window: sharing, then the profile itself. A composite profile has no link to share. */
 internal fun serverModalGroups(isComplexProfile: Boolean): List<HomeModalGroup<ServerMenuAction>> {
     val actions = serverMenuActions(isComplexProfile = isComplexProfile, includeManagementActions = true)

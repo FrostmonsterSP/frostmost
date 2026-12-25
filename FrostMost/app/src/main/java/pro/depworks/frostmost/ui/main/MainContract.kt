@@ -27,13 +27,27 @@ data class MainUiState(
     val status: MainStatus = MainStatus.Disconnected,
     val locateTarget: LocateTarget? = null,
     val confirmRemove: Boolean = true,
-    val appBypassEnabled: Boolean = false,
+    /** Which apps use the VPN. */
+    val apps: HomeApps = HomeApps.All,
+    /** The stored choice of the picture; read through `resolveScene`. */
+    val homeScene: String? = null,
     val shareQRCodeBitmap: android.graphics.Bitmap? = null,
     /** Group id of a switch made while connected that can still be undone; null when none. */
     val undoTargetId: String? = null,
-    val homeIssue: HomeIssue? = null,
+    /** Why there is no connection; null while there is one or nobody asked for it. */
+    val connectionIssue: ConnectionIssue? = null,
+    /** The last failed update, shown only on the card of its group. */
+    val updateIssue: UpdateFailed? = null,
+    val updateProgress: UpdateProgress? = null,
+    /** How long a change of subscription can be undone, so that the card can count it down. */
+    val undoMillis: Long = HomeSwitchModel.SWITCH_UNDO_MS,
     /** True from the user's start request until the service reports success or failure. */
     val isConnecting: Boolean = false,
+    /** The core restarts after a network change; [isRunning] stays true meanwhile. */
+    val isRecovering: Boolean = false,
+    val serverCheck: ServerCheck = ServerCheck.UNKNOWN,
+    /** The window that says why Android is about to ask for the VPN permission. */
+    val vpnExplanation: Boolean = false,
     /** Subscription URL per group id, from the same load as [groups]; empty for a manual group. */
     val subscriptionUrls: Map<String, String> = emptyMap(),
     /** Routing preset the current rules equal; null means custom rules (or not loaded yet, see [routingPresetLoaded]). */
@@ -84,6 +98,8 @@ sealed interface MainAction {
     data object SortByTestResults : MainAction
     data object UpdateSubscriptions : MainAction
     data class UpdateGroupSubscription(val groupId: String) : MainAction
+    /** The update button of a card: it shows the progress and the result itself. */
+    data class UpdateCard(val groupId: String) : MainAction
     data object ExportAll : MainAction
 
     data object ImportQRcode : MainAction
@@ -128,7 +144,20 @@ sealed interface MainAction {
     data class SwitchSubscription(val groupId: String, val fromId: String) : MainAction
     data object UndoSwitch : MainAction
     data object VpnPermissionDenied : MainAction
-    data object ClearHomeIssue : MainAction
+    /** Opens the window that explains the VPN permission; [RequestVpnPermission] shows Android's own question. */
+    data object ExplainVpnPermission : MainAction
+    data object DismissVpnExplanation : MainAction
+    data object RequestVpnPermission : MainAction
+    /** Updates the shown subscription and starts again when that worked. */
+    data object UpdateAndRetry : MainAction
+    /** Copies what support needs to know about [issue]; it names no server and no address. */
+    data class CopyIssueReport(val issue: ConnectionIssue) : MainAction
+    /** The app came to the foreground: a server that did not respond is asked again. */
+    data object RecheckServer : MainAction
+    /** The provider's message of [groupId] was opened. */
+    data class ReadMessage(val groupId: String) : MainAction
+    /** Which apps use the VPN; a running one restarts to apply it. */
+    data class ApplyAppsMode(val mode: HomeAppsMode) : MainAction
 
     /** The app came to the foreground: reads the offer again, as the notification may have been answered. */
     data object RefreshAppUpdate : MainAction

@@ -22,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -31,7 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.entities.SubscriptionUsageInfo
-import pro.depworks.frostmost.extension.toTrafficString
+import pro.depworks.frostmost.extension.trafficParts
 import pro.depworks.frostmost.handler.SubscriptionInfoParser
 import pro.depworks.frostmost.util.Utils
 import java.time.Instant
@@ -56,11 +58,22 @@ internal data class SubscriptionInfoUiModel(
     val supportUrl: String?,
     val webPageUrl: String?,
 ) {
+    /** What is left of the quota; an overuse leaves nothing. It has no meaning without a quota. */
+    val remainingBytes: Long get() = (totalBytes - usedBytes).coerceAtLeast(0L)
+
     val trafficLow: Boolean get() = trafficFraction != null && trafficFraction >= TRAFFIC_WARNING_FRACTION
 
     companion object {
         const val TRAFFIC_WARNING_FRACTION = 0.9f
     }
+}
+
+/** An amount of traffic in the units of the language of the interface. */
+@Composable
+internal fun trafficAmount(bytes: Long): String {
+    val (size, unit) = bytes.trafficParts()
+    val locale = LocalConfiguration.current.locales[0]
+    return String.format(locale, "%.1f\u00A0%s", size, stringArrayResource(R.array.traffic_units)[unit])
 }
 
 internal fun buildSubscriptionInfoUiModel(

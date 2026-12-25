@@ -16,7 +16,8 @@ import kotlinx.coroutines.launch
  */
 class PendingSwitch(
     private val scope: CoroutineScope,
-    private val delayMillis: Long = 3_000,
+    /** Read at every start: a screen reader needs a longer window than the eyes do. */
+    private val delayMillis: () -> Long = { 3_000 },
     private val onCommit: (String) -> Unit,
 ) {
     private val _pendingId = MutableStateFlow<String?>(null)
@@ -28,7 +29,7 @@ class PendingSwitch(
         job?.cancel()
         _pendingId.value = targetId
         job = scope.launch {
-            delay(delayMillis)
+            delay(delayMillis())
             // No suspension point from here on: a cancel() cannot interleave with the commit.
             _pendingId.value = null
             job = null
@@ -49,22 +50,18 @@ class PendingSwitch(
  */
 internal fun isServerUnreachable(delayMillis: Long): Boolean = delayMillis <= 0
 
-/** Issues that describe the current connection attempt and go stale when the connection or server changes. */
-internal fun HomeIssue?.isConnectionIssue(): Boolean =
-    this == HomeIssue.StartFailed || this == HomeIssue.ServerUnreachable || this == HomeIssue.VpnPermissionDenied
-
 /**
- * A failed update raises [HomeIssue.UpdateFailed] for [groupId]. A successful one clears only a failed
+ * A failed update raises [UpdateFailed] for [groupId]. A successful one clears only a failed
  * update of the same group, or any failed update when [allGroups] (update all) succeeded.
  */
 internal fun subscriptionUpdateIssue(
     groupId: String,
     failure: pro.depworks.frostmost.dto.SubscriptionFailure?,
     lastUpdated: Long,
-    current: HomeIssue?,
+    current: UpdateFailed?,
     allGroups: Boolean = false,
-): HomeIssue? = when {
-    failure != null -> HomeIssue.UpdateFailed(groupId, lastUpdated)
-    current is HomeIssue.UpdateFailed && (allGroups || current.groupId == groupId) -> null
+): UpdateFailed? = when {
+    failure != null -> UpdateFailed(groupId, lastUpdated)
+    current != null && (allGroups || current.groupId == groupId) -> null
     else -> current
 }

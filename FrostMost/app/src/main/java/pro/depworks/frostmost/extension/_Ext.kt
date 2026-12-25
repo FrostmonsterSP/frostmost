@@ -25,14 +25,21 @@ fun Long.toSpeedString(): String = this.toTrafficString() + "/s"
  * @return The traffic string.
  */
 fun Long.toTrafficString(): String {
-    val units = arrayOf("B", "KB", "MB", "GB", "TB", "PB")
+    val (size, unit) = trafficParts()
+    return String.format(Locale.getDefault(), "%.1f %s", size, TRAFFIC_UNITS[unit])
+}
+
+private val TRAFFIC_UNITS = arrayOf("B", "KB", "MB", "GB", "TB", "PB")
+
+/** The amount and the index of its unit, from bytes at 0 to petabytes at 5. */
+internal fun Long.trafficParts(): Pair<Double, Int> {
     var size = this.toDouble()
-    var unitIndex = 0
-    while (size >= THRESHOLD && unitIndex < units.size - 1) {
+    var unit = 0
+    while (size >= THRESHOLD && unit < TRAFFIC_UNITS.size - 1) {
         size /= DIVISOR
-        unitIndex++
+        unit++
     }
-    return String.format(Locale.getDefault(), "%.1f %s", size, units[unitIndex])
+    return size to unit
 }
 
 val URI.idnHost: String

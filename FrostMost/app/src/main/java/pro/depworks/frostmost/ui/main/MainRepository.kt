@@ -4,9 +4,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
+import android.view.accessibility.AccessibilityManager
 import androidx.core.content.ContextCompat
 import pro.depworks.frostmost.FrostMostApplication
 import pro.depworks.frostmost.AppConfig
+import pro.depworks.frostmost.core.LauncherManager
+import pro.depworks.frostmost.core.LostReason
+import pro.depworks.frostmost.core.StartFailure
 import pro.depworks.frostmost.dto.AppUpdateOffer
 import pro.depworks.frostmost.dto.ConnectionTestResult
 import pro.depworks.frostmost.dto.RealPingResult
@@ -58,8 +63,17 @@ class MainRepository(
             val event = when (safeIntent.getIntExtra("key", 0)) {
                 AppConfig.MSG_STATE_RUNNING -> MainServiceEvent.StateRunning
                 AppConfig.MSG_STATE_NOT_RUNNING -> MainServiceEvent.StateNotRunning
-                AppConfig.MSG_STATE_START_SUCCESS -> MainServiceEvent.StateStartSuccess
-                AppConfig.MSG_STATE_START_FAILURE -> MainServiceEvent.StateStartFailure()
+                AppConfig.MSG_STATE_START_SUCCESS -> MainServiceEvent.StateStartSuccess(requestId.ifEmpty { null })
+                AppConfig.MSG_STATE_START_FAILURE -> MainServiceEvent.StateStartFailure(
+                    requestId.ifEmpty { null },
+                    StartFailure.fromCode(safeIntent.getStringExtra("content")),
+                )
+
+                AppConfig.MSG_STATE_RELOADING -> MainServiceEvent.StateReloading
+                AppConfig.MSG_STATE_RELOADED -> MainServiceEvent.StateReloaded
+                AppConfig.MSG_STATE_LOST -> MainServiceEvent.StateLost(
+                    LostReason.fromCode(safeIntent.getStringExtra("content"))
+                )
 
                 AppConfig.MSG_STATE_STOP_SUCCESS -> MainServiceEvent.StateStopSuccess
                 AppConfig.MSG_MEASURE_DELAY_RESULT -> safeIntent
@@ -141,6 +155,11 @@ class MainRepository(
 
     override fun getSubscriptionItem(id: String): SubscriptionItem? =
         MmkvManager.decodeSubscription(id)
+
+    override fun rememberReadAnnounce(groupId: String, hash: Int) {
+        val item = MmkvManager.decodeSubscription(groupId) ?: return
+        MmkvManager.encodeSubscription(groupId, item.copy(readAnnounceHash = hash))
+    }
 
     override fun getServerGuidList(groupId: String): List<String> =
         if (groupId.isEmpty()) {
@@ -226,6 +245,18 @@ class MainRepository(
 
     override fun restartService(onResult: (handled: Boolean) -> Unit) =
         MessageHelper.sendMsg2ServiceForResult(app, AppConfig.MSG_STATE_RESTART, "", onResult)
+
+    override fun startService(attemptId: String): StartFailure? = LauncherManager.requestStart(app, attemptId)
+
+    override fun stopService() = LauncherManager.stopService(app)
+
+    override fun switchUndoMillis(): Long {
+        val usual = HomeSwitchModel.SWITCH_UNDO_MS
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return usual
+        val manager = app.getSystemService(AccessibilityManager::class.java) ?: return usual
+        val flags = AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS
+        return manager.getRecommendedTimeoutMillis(usual.toInt(), flags).toLong().coerceAtLeast(usual)
+    }
 
     override fun sendMsg2Service(msgId: Int, content: String) =
         MessageHelper.sendMsg2Service(app, msgId, content)

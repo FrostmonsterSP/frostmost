@@ -9,6 +9,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
+
+/** The smallest text a label of the home screen is drawn with before it leaves the page. */
+private const val SMALLEST_LABEL = 9.5f
+private const val LABEL_STEP = 0.5f
 
 /**
  * Whether a text of the home screen fits whole. A block that has no room drops its least important part or
@@ -22,12 +27,32 @@ internal class HomeTextFit(private val measurer: TextMeasurer, private val densi
         (measurer.measure(text, style, softWrap = false, maxLines = 1).size.width + 1).toDp()
     }
 
+    /** The height of [text] in [width], cut at [maxLines] like the text on the page. */
+    fun height(text: String, style: TextStyle, width: Dp, maxLines: Int): Dp = with(density) {
+        measurer.measure(text, style, constraints = limit(width), maxLines = maxLines).size.height.toDp()
+    }
+
     /** Whether [text] fits [width] in [maxLines] lines without a cut or a break inside a word. */
     fun whole(text: String, style: TextStyle, width: Dp, maxLines: Int): Boolean {
         if (text.split(' ').any { width(it, style) > width }) return false
-        val constraints = Constraints(maxWidth = with(density) { width.roundToPx() }.coerceAtLeast(0))
-        return measurer.measure(text, style, constraints = constraints).lineCount <= maxLines
+        return measurer.measure(text, style, constraints = limit(width)).lineCount <= maxLines
     }
+
+    /**
+     * [style], made smaller until each of [texts] fits [width] in [maxLines] lines, or null when even the smallest
+     * does not. One style for the whole set: neighbours of different sizes read as different kinds of label.
+     */
+    fun shrunk(texts: List<String>, style: TextStyle, width: Dp, maxLines: Int = 1): TextStyle? {
+        var current = style
+        while (texts.any { if (maxLines == 1) width(it, current) > width else !whole(it, current, width, maxLines) }) {
+            val next = current.fontSize.value - LABEL_STEP
+            if (next < SMALLEST_LABEL) return null
+            current = current.copy(fontSize = next.sp)
+        }
+        return current
+    }
+
+    private fun limit(width: Dp) = Constraints(maxWidth = with(density) { width.roundToPx() }.coerceAtLeast(0))
 }
 
 @Composable

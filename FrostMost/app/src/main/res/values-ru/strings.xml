@@ -36,8 +36,6 @@
     <string name="notification_action_reconnect">Переподключить</string>
     <string name="toast_services_start">Запуск служб</string>
     <string name="toast_services_stop">Остановка служб</string>
-    <string name="toast_services_success">Службы успешно запущены</string>
-    <string name="toast_services_failure">Сбой при запуске служб</string>
 
     <!--ServerActivity-->
     <string name="title_server">Профиль</string>
@@ -178,7 +176,7 @@
     <string name="msg_downloading_content">Загрузка данных</string>
     <string name="menu_item_export_proxy_app">Экспорт в буфер обмена</string>
     <string name="menu_item_import_proxy_app">Импорт из буфера обмена</string>
-    <string name="per_app_proxy_settings">Выбор приложений</string>
+    <string name="per_app_proxy_settings">Приложения</string>
     <string name="per_app_proxy_settings_enable">Использовать выбор</string>
     <string name="app_picker_unknown_app">Неизвестное приложение (неопознанный UID)</string>
 
@@ -595,11 +593,6 @@
     <!-- Home screen -->
     <string name="home_add">Добавить</string>
     <string name="home_menu">Меню</string>
-    <string name="home_bypass_apps">Приложения с обходом</string>
-    <string name="home_bypass_short">Обход</string>
-    <string name="home_bypass_on">Включено</string>
-    <string name="home_bypass_off">Выключено</string>
-    <string name="home_bypass_settings">Открыть настройки обхода приложений</string>
     <string name="split_subscription_url">Адрес списка приложений для обхода VPN</string>
     <string name="split_subscription_update">Обновить список обхода</string>
     <string name="split_subscription_error">Не удалось загрузить список приложений. Проверьте HTTPS-адрес и содержимое.</string>
@@ -614,29 +607,20 @@
     <string name="home_traffic_unlimited">%1$s, без лимита</string>
     <string name="home_traffic_unknown">Трафик неизвестен</string>
     <string name="home_expire_until">до %1$s</string>
-    <string name="home_expired_on">срок истёк %1$s</string>
+    <string name="home_expired_on">истёк %1$s</string>
     <string name="home_expire_none">срока нет</string>
     <string name="home_power_on">Включить</string>
     <string name="home_power_off">Выключить</string>
     <string name="home_status_disconnected">Отключено</string>
     <string name="home_status_connecting">Подключаюсь…</string>
-    <string name="home_status_switching">Переключаюсь</string>
+    <string name="home_status_switching">Переключаю…</string>
     <string name="home_status_connected">Подключено</string>
-    <string name="home_status_failed">Не удалось подключиться</string>
+    <string name="home_status_failed">Не подключилось</string>
     <string name="home_server_none">Сервер не выбран</string>
     <string name="home_action_update">Обновить</string>
     <string name="home_action_updating">Обновляю…</string>
     <string name="home_action_cabinet">Кабинет</string>
     <string name="home_action_support">Поддержка</string>
-    <string name="home_issue_update_failed_on">Не обновилась, показаны серверы от %1$s</string>
-    <string name="home_issue_update_failed">Не обновилась, показаны прежние серверы</string>
-    <string name="home_issue_start">VPN не запустился. Повторите или выберите другой сервер</string>
-    <string name="home_issue_server">Сервер не отвечает, попробуйте другой</string>
-    <string name="home_issue_server_action">Другой сервер</string>
-    <string name="home_issue_expired">Срок подписки истёк, VPN может не работать. Продлите её в кабинете</string>
-    <string name="home_issue_traffic">Трафик закончился. Пополните подписку в кабинете</string>
-    <string name="home_issue_permission">Без разрешения Android VPN не включится</string>
-    <string name="home_issue_permission_action">Разрешить</string>
     <string name="home_announce_title">Сообщение провайдера</string>
     <string name="home_announce_open">Открыть</string>
     <string name="home_rules">Правила</string>
@@ -664,8 +648,59 @@
     <string name="home_check">Проверить</string>
     <string name="home_restart_off">VPN выключен, перезапускать нечего</string>
     <string name="home_check_stop">Остановить</string>
-    <string name="home_switching_to">Переключаюсь на «%1$s»</string>
     <string name="home_undo">Отменить</string>
+    <string name="home_card_vpn">VPN, %1$s</string>
+    <string name="home_subscription_choose">Выбрать подписку</string>
+    <string name="home_server_named">Сервер %1$s</string>
+    <string name="home_power_cancel">Отменить подключение</string>
+    <string name="home_status_checking">Проверяю сервер…</string>
+    <string name="home_status_unreachable">Сервер не отвечает</string>
+    <string name="home_status_recovering">Восстанавливаю…</string>
+    <string name="home_status_permission">Нужно разрешение</string>
+    <string name="home_status_lost">VPN отключился</string>
+    <string name="home_line_cancel">Нажмите, чтобы отменить</string>
+    <string name="home_line_other_server">Выбрать другой сервер</string>
+    <string name="home_line_network">Сменилась сеть</string>
+    <string name="home_line_reason">Почему и что делать</string>
+    <string name="home_line_allow">Разрешить VPN</string>
+    <string name="home_traffic_left_of">осталось из %1$s</string>
+    <string name="home_traffic_used_unlimited">израсходовано, без лимита</string>
+    <string name="home_traffic_exhausted">трафик закончился</string>
+    <string name="home_announce_new">Новое</string>
+    <string name="home_action_updated">Готово</string>
+    <string name="home_reason_title_start">VPN не запустился</string>
+    <string name="home_reason_no_server">Сервер не выбран.</string>
+    <string name="home_reason_config">Настройки этого сервера не читаются: возможно, провайдер их поменял. Обновите подписку. Если не поможет, выберите другой сервер.</string>
+    <string name="home_reason_core">Не удалось запустить подключение к этому серверу. Повторите или выберите другой сервер.</string>
+    <string name="home_reason_interface">Android не дал создать VPN-подключение. Отключите другие VPN-приложения и повторите.</string>
+    <string name="home_reason_timeout">Подключение заняло слишком много времени. Проверьте интернет, повторите или выберите другой сервер.</string>
+    <string name="home_reason_unknown">VPN не запустился. Повторите или выберите другой сервер.</string>
+    <string name="home_reason_update_retry">Обновить и повторить</string>
+    <string name="home_reason_restart">Включить снова</string>
+    <string name="home_reason_copy">Скопировать отчёт для поддержки</string>
+    <string name="home_permission_title">Android спросит разрешение</string>
+    <string name="home_permission_text">FrostMost создаст на устройстве VPN-подключение и направит через него трафик. Без разрешения Android VPN не включится.</string>
+    <string name="home_permission_continue">Продолжить</string>
+    <string name="home_apps">Приложения</string>
+    <string name="home_apps_all">Все через VPN</string>
+    <string name="home_apps_all_note">Каждое приложение идёт через VPN</string>
+    <string name="home_apps_bypass">Выбранные в обход</string>
+    <string name="home_apps_bypass_note">Выбранные приложения выходят в интернет напрямую, например банки</string>
+    <string name="home_apps_only">Только выбранные через VPN</string>
+    <string name="home_apps_only_note">Остальные приложения выходят в интернет напрямую</string>
+    <string name="home_apps_bypass_count">%1$d в обход</string>
+    <string name="home_apps_only_count">Только %1$d через VPN</string>
+    <string name="home_apps_none">Приложения не выбраны</string>
+    <string name="home_apps_choose">Выбрать приложения</string>
+    <string name="home_rules_other">Другие страны</string>
+    <string name="home_rules_russia_note">Российские сайты открываются напрямую и видят ваш обычный адрес. Остальные идут через VPN</string>
+    <string name="home_rules_global_note">Все сайты видят адрес сервера</string>
+    <string name="home_rules_iran_note">Иранские сайты открываются напрямую, остальные идут через VPN</string>
+    <string name="home_rules_china_white_note">Китайские сайты открываются напрямую, остальные идут через VPN</string>
+    <string name="home_rules_china_black_note">Через VPN идут только заблокированные в Китае сайты</string>
+    <string name="home_check_all">Проверить все</string>
+    <string name="home_servers_stale_on">Подписка не обновилась. Показаны серверы от %1$s</string>
+    <string name="home_servers_stale">Подписка не обновилась. Показаны прежние серверы</string>
     <string name="home_empty">Групп пока нет</string>
     <string name="home_empty_hint">Серверы есть, но ни одна группа их не содержит. Добавьте ссылку, чтобы появилась карта подписки.</string>
     <string name="home_update_all">Обновить все подписки</string>
@@ -694,8 +729,6 @@
     <string name="home_split_applied">Список обхода применён: %1$d приложений, %2$d пропущено</string>
     <string name="home_split_failed">Не удалось применить список обхода</string>
     <string name="home_link_confirm">Добавить подписку «%1$s»?</string>
-    <string name="home_traffic_unlimited_short">Без лимита</string>
-    <string name="home_traffic_of_short">из %1$s</string>
     <string name="home_manual_group">Ручная группа</string>
 
     <!-- Заголовки разделов редакторов серверов (пересборка FrostMost) -->
@@ -764,4 +797,13 @@
     <string name="per_app_import_replace">Заменить</string>
     <string name="per_app_import_note">Приложений в списке: %1$d. Режим обхода не изменится.</string>
     <string name="per_app_import_failed">В буфере обмена нет списка приложений</string>
+    <!-- Units of traffic, from bytes to petabytes; the order is used by trafficAmount. -->
+    <string-array name="traffic_units">
+        <item>Б</item>
+        <item>КБ</item>
+        <item>МБ</item>
+        <item>ГБ</item>
+        <item>ТБ</item>
+        <item>ПБ</item>
+    </string-array>
 </resources>

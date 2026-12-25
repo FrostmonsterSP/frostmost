@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.MaterialTheme
@@ -19,8 +20,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,6 +81,8 @@ class AppSnackbarController(
     val hostState: SnackbarHostState,
     private val scope: CoroutineScope,
 ) {
+    /** The page keeps its actions at the bottom edge, so messages stand below its top bar instead. */
+    var atTop by mutableStateOf(false)
     private var currentId = 0
     private var currentShowTime = 0L
 
@@ -153,11 +159,14 @@ private val ToastVerticalPad = 12.dp
 private const val ToastMaxLines = 8
 private const val ToastMaxWidthFraction = 0.75f
 private val ToastBottomOffset = 100.dp
+/** Below a top bar of one touch target. */
+private val ToastTopOffset = 72.dp
 private const val SnackbarThrottleMs = 2000L
 
 @Composable
 fun AppSnackbarHost(
     hostState: SnackbarHostState,
+    atTop: Boolean,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(modifier = modifier) {
@@ -186,8 +195,11 @@ fun AppSnackbarHost(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(bottom = ToastBottomOffset + navigationBarHeight),
-                contentAlignment = Alignment.BottomCenter
+                    .then(
+                        if (atTop) Modifier.statusBarsPadding().padding(top = ToastTopOffset)
+                        else Modifier.padding(bottom = ToastBottomOffset + navigationBarHeight)
+                    ),
+                contentAlignment = if (atTop) Alignment.TopCenter else Alignment.BottomCenter
             ) {
                 Surface(
                     modifier = Modifier

@@ -214,6 +214,12 @@ object AppConfig {
     const val MSG_SUB_UPDATE_START = 8
     const val MSG_SUB_UPDATE_CANCEL = 81
 
+    /** The picture of the home screen; the values are in HomeSceneModel.kt. */
+    const val PREF_HOME_SCENE = "pref_home_scene"
+
+    /** Android was asked for the notification permission once; it is not asked again at every start. */
+    const val PREF_NOTIFICATIONS_ASKED = "pref_notifications_asked"
+
     /** Notification channel IDs and names. */
     // Use a new ID because Android does not let an app raise an existing channel's importance.
     const val RAY_NG_CHANNEL_ID = "CORE_M_CH_ID_V2"
