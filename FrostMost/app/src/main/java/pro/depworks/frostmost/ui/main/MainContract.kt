@@ -154,7 +154,7 @@ sealed interface MainAction {
     data class CopyIssueReport(val issue: ConnectionIssue) : MainAction
     /** The app came to the foreground: a server that did not respond is asked again. */
     data object RecheckServer : MainAction
-    /** The provider's message of [groupId] was opened. */
+    /** The provider's message of [groupId] was closed or opened, so the page does not show it again. */
     data class ReadMessage(val groupId: String) : MainAction
     /** Which apps use the VPN; a running one restarts to apply it. */
     data class ApplyAppsMode(val mode: HomeAppsMode) : MainAction

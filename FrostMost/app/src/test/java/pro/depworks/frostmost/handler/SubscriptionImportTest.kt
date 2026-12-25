@@ -20,6 +20,16 @@ class SubscriptionImportTest {
     }
 
     @Test
+    fun aMessageClosedDuringAnUpdateStaysClosed() {
+        val updated = SubscriptionItem(remarks = "a", readAnnounceHash = null)
+        ProfileConfigManager.keepReadMessage(updated, SubscriptionItem(remarks = "a", readAnnounceHash = 7))
+        assertEquals(7, updated.readAnnounceHash)
+        // The subscription was deleted meanwhile: there is nothing to carry over.
+        ProfileConfigManager.keepReadMessage(updated, null)
+        assertEquals(7, updated.readAnnounceHash)
+    }
+
+    @Test
     fun titleReplacesOnlyAutomaticName() {
         assertEquals("Наш VPN", resolveImportedRemarks("import sub", " Наш VPN "))
         assertEquals("import sub", resolveImportedRemarks("import sub", " "))

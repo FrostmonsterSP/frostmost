@@ -457,6 +457,11 @@ object ProfileConfigManager {
         }
     }
 
+    /** Carries the answer to the provider's message from the [stored] subscription over to the [updated] one. */
+    internal fun keepReadMessage(updated: SubscriptionItem, stored: SubscriptionItem?) {
+        if (stored != null) updated.readAnnounceHash = stored.readAnnounceHash
+    }
+
     /**
      * Updates the configuration via a subscription.
      *
@@ -507,6 +512,8 @@ object ProfileConfigManager {
                 if (automaticName) {
                     it.subscription.remarks = resolveImportedRemarks(it.subscription.remarks, usageInfo?.title)
                 }
+                // The download takes seconds, and the provider's message may have been closed meanwhile.
+                keepReadMessage(it.subscription, MmkvManager.decodeSubscription(it.guid))
                 MmkvManager.encodeSubscription(it.guid, it.subscription)
                 SubscriptionUsageAlerts.report(
                     context = FrostMostApplication.application,

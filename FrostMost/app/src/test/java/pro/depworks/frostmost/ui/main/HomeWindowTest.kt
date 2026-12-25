@@ -70,10 +70,10 @@ class HomeWindowTest {
         assertEquals(
             listOf(
                 HomeFit(),
-                HomeFit(rowsCompact = true),
-                HomeFit(rowsCompact = true, card = HomeCardSqueeze.CONFIGURE),
-                HomeFit(rowsCompact = true, card = HomeCardSqueeze.FIGURE),
-                HomeFit(rowsCompact = true, card = HomeCardSqueeze.FIGURE, bareActions = true),
+                HomeFit(rowsLow = true),
+                HomeFit(rowsLow = true, card = HomeCardSqueeze.CONFIGURE),
+                HomeFit(rowsLow = true, card = HomeCardSqueeze.FIGURE),
+                HomeFit(rowsLow = true, card = HomeCardSqueeze.FIGURE, bareActions = true),
             ),
             steps,
         )
@@ -83,7 +83,7 @@ class HomeWindowTest {
     fun onlyTheTightHalfGivesWay() {
         assertEquals(HomeFit(card = HomeCardSqueeze.CONFIGURE), HomeFit().next(blocksTight = false, cardTight = true))
         val blocks = HomeFit().next(blocksTight = true, cardTight = false)!!.next(blocksTight = true, cardTight = false)
-        assertEquals(HomeFit(rowsCompact = true, bareActions = true), blocks)
+        assertEquals(HomeFit(rowsLow = true, bareActions = true), blocks)
         assertNull(HomeFit(card = HomeCardSqueeze.FIGURE).next(blocksTight = false, cardTight = true))
     }
 
@@ -99,9 +99,34 @@ class HomeWindowTest {
 
     @Test
     fun providerMessageIsShownOnlyWhole() {
-        assertTrue(providerMessageFits(messageHeight = 200, gap = 10, freeHeight = 210))
-        assertFalse(providerMessageFits(messageHeight = 200, gap = 10, freeHeight = 209))
-        assertFalse(providerMessageFits(messageHeight = 1, gap = 0, freeHeight = 0))
+        fun fits(message: Int, gap: Int, free: Int) = providerMessageFits(message, gap, free, pictureRoom = 0)
+        assertTrue(fits(200, 10, 210))
+        assertFalse(fits(200, 10, 209))
+        assertFalse(fits(1, 0, 0))
+    }
+
+    @Test
+    fun aMessageLeavesThePictureItsRoom() {
+        assertTrue(providerMessageFits(messageHeight = 100, gap = 10, freeHeight = 232, pictureRoom = 122))
+        assertFalse(providerMessageFits(messageHeight = 100, gap = 10, freeHeight = 231, pictureRoom = 122))
+        assertEquals(HOME_PICTURE_ROOM, homePictureHeight(HOME_PICTURE_BESIDE_MESSAGE, page = 640.dp))
+    }
+
+    @Test
+    fun aMessageLeavesOnlyAfterALongDragOrAFlingOutwards() {
+        fun target(offset: Float, velocity: Float = 0f) = messageSwipeTarget(offset, velocity, width = 300f, fling = 400f)
+        assertEquals(0f, target(0f))
+        assertEquals(0f, target(100f))
+        assertEquals(300f, target(101f))
+        assertEquals(-300f, target(-101f))
+        // A fling needs no distance.
+        assertEquals(300f, target(10f, velocity = 400f))
+        assertEquals(-300f, target(-10f, velocity = -400f))
+        // A fling back to the middle keeps the message, however far it was dragged.
+        assertEquals(0f, target(200f, velocity = -400f))
+        assertEquals(0f, target(-200f, velocity = 400f))
+        // Not measured yet.
+        assertEquals(0f, messageSwipeTarget(50f, 900f, width = 0f, fling = 400f))
     }
 
     @Test

@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.graphicsLayer
@@ -49,7 +50,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,6 +58,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -191,7 +192,7 @@ internal fun HomeScreen(
     val wide = windowSize.width > windowSize.height
     val atBottom = with(LocalDensity.current) { homeBlocksAtBottom(windowSize.width.toDp(), windowSize.height.toDp()) }
     // Written by the measured page: the card offers the message only while the page has no room for it.
-    var messageFits by remember(shownId, card?.announce) { mutableStateOf(true) }
+    var messageFits by remember(shownId, card?.pageMessage) { mutableStateOf(true) }
 
     var sheet by rememberSaveable { mutableStateOf<HomeSheet?>(null) }
     // A clipboard, QR or file result arrives after the Add sheet closed: reopen it with the text and its type.
@@ -311,6 +312,7 @@ internal fun HomeScreen(
                     onReadMessage = { onAction(MainAction.ReadMessage(it)) },
                     onPowerPlaced = { powerCentre.value = it },
                 )
+                val rowsFocus = remember { FocusRequester() }
                 HomePageLayout(
                     neutral = neutralPage.container,
                     filled = filled,
@@ -345,14 +347,18 @@ internal fun HomeScreen(
                         )
                     },
                     message = {
-                        card?.announce?.takeIf { it.isNotBlank() }?.let { text ->
-                            ProviderMessage(text, onAccent)
+                        card?.pageMessage?.let { text ->
+                            // A drag must not go on with another message.
+                            key(card.id, text) {
+                                ProviderMessage(text, onAccent, nextFocus = rowsFocus, onDismiss = { onAction(MainAction.ReadMessage(card.id)) })
+                            }
                         }
                     },
                     onMessageFits = { messageFits = it },
-                    rows = { compact ->
+                    rows = { low ->
                         HomeConfigurationList(
-                            compact = compact,
+                            low = low,
+                            focus = rowsFocus,
                             // The card on screen, so the list always matches it; with no card at all the
                             // stored selection is the only group there is to show.
                             groupId = displayedGroup,
@@ -381,7 +387,7 @@ internal fun HomeScreen(
                                 connection = connection,
                                 onAccent = onAccent,
                                 squeeze = squeeze,
-                                messageHidden = !messageFits,
+                                messageHidden = card.pageMessage == null || !messageFits,
                                 undoMillis = uiState.undoMillis,
                                 onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, card.id)) },
                                 actions = cardActions,
@@ -544,9 +550,12 @@ private val HOME_COLUMN_WIDTH = 720.dp
 internal fun homeBlocksAtBottom(width: Dp, height: Dp): Boolean =
     frostWindowClass(width) == FrostWindowClass.Compact && height >= width
 
-/** Whether a message of [messageHeight] and the [gap] below it fit whole in the [freeHeight] left by the other blocks. */
-internal fun providerMessageFits(messageHeight: Int, gap: Int, freeHeight: Int): Boolean =
-    messageHeight + gap <= freeHeight
+/**
+ * Whether a message of [messageHeight] and the [gap] below it fit whole in the [freeHeight] left by the other blocks
+ * without taking the [pictureRoom]; zero when no picture is shown.
+ */
+internal fun providerMessageFits(messageHeight: Int, gap: Int, freeHeight: Int, pictureRoom: Int): Boolean =
+    messageHeight + gap + pictureRoom <= freeHeight
 
 /** The narrowest card and the narrowest blocks that can stand beside each other without breaking a name. */
 private val HOME_BESIDE_WIDTH = 200.dp
@@ -568,8 +577,8 @@ internal fun homeBesideCard(wide: Boolean, columnHeight: Int, pictureRoom: Int, 
 
 /** What the page has given up so far to fit without a scroll. */
 internal data class HomeFit(
-    /** The two rows stand side by side and keep their texts. */
-    val rowsCompact: Boolean = false,
+    /** The values of "Rules" and "Apps" have no second line: one that needs it is only spoken. */
+    val rowsLow: Boolean = false,
     val card: HomeCardSqueeze = HomeCardSqueeze.NONE,
     /** The actions under the card are glyphs without labels. */
     val bareActions: Boolean = false,
@@ -579,7 +588,7 @@ internal data class HomeFit(
      * height gives way: [blocksTight] is about the rows and the actions, [cardTight] about the card.
      */
     fun next(blocksTight: Boolean, cardTight: Boolean): HomeFit? = when {
-        blocksTight && !rowsCompact -> copy(rowsCompact = true)
+        blocksTight && !rowsLow -> copy(rowsLow = true)
         cardTight && card != HomeCardSqueeze.entries.last() -> copy(card = HomeCardSqueeze.entries[card.ordinal + 1])
         blocksTight && !bareActions -> copy(bareActions = true)
         else -> null
@@ -589,13 +598,19 @@ internal data class HomeFit(
 private val PICTURE_LEAST = 40.dp
 private val PICTURE_MOST = 440.dp
 
+/** The gaps around a picture that is not squeezed. */
+private val PICTURE_AIR = 10.dp
+
+/** The place a message leaves, so that the picture beside it is never lower than [HOME_PICTURE_ROOM]. */
+internal val HOME_PICTURE_BESIDE_MESSAGE = HOME_PICTURE_ROOM + PICTURE_AIR
+
 /**
  * The height of the picture in a page of [page] height with [free] left by the blocks; zero for no picture.
  * It takes the free place, up to a share of the page, and is the first thing to give way.
  */
 internal fun homePictureHeight(free: Dp, page: Dp): Dp {
     if (free < PICTURE_LEAST) return 0.dp
-    val air = if (free < HOME_PICTURE_ROOM) FrostSpacing.xs else 10.dp
+    val air = if (free < HOME_PICTURE_ROOM) FrostSpacing.xs else PICTURE_AIR
     return minOf(free - air, PICTURE_MOST, maxOf(260.dp, page * 0.38f))
 }
 
@@ -636,8 +651,8 @@ private fun Modifier.floodedPage(neutral: Color, filled: Color, flood: () -> Flo
  * the [picture] above them. When [homeBesideCard] says so, the card takes the left half and everything else, in
  * the same order, the right one.
  *
- * The message is shown whole or not at all, because a cut one would hide the part that matters. [onMessageFits]
- * tells the card when to offer it behind its "i" instead. The picture gets what is left after it.
+ * The message is shown whole or not at all, because a cut one would hide the part that matters, and only while the
+ * picture keeps [HOME_PICTURE_BESIDE_MESSAGE]. [onMessageFits] tells the card when to offer it behind its "i" instead.
  *
  * There is no scroll: while the blocks are too tall the page gives up the next thing of [HomeFit], then its
  * scale. It never takes anything back before the window changes, so it cannot flip between two states. One layout
@@ -655,7 +670,7 @@ private fun HomePageLayout(
     message: @Composable () -> Unit,
     onMessageFits: (Boolean) -> Unit,
     picture: @Composable (beside: Boolean) -> Unit,
-    rows: @Composable (compact: Boolean) -> Unit,
+    rows: @Composable (low: Boolean) -> Unit,
     card: @Composable (HomeCardSqueeze) -> Unit,
     actions: @Composable (bare: Boolean) -> Unit,
 ) {
@@ -695,7 +710,7 @@ private fun HomePageLayout(
                     header,
                     message,
                     { picture(besideNow) },
-                    { block { rows(given.rowsCompact) } },
+                    { block { rows(given.rowsLow) } },
                     { block { card(given.card) } },
                     { block { actions(given.bareActions) } },
                     { Spacer(Modifier.navigationBarsPadding().padding(bottom = end)) },
@@ -736,7 +751,9 @@ private fun HomePageLayout(
 
                 val free = viewport - needed
                 val plate = slots[1].firstOrNull()?.measure(column)
-                val fits = plate == null || providerMessageFits(plate.height, gap, free)
+                val scene = slots[2].firstOrNull()
+                val kept = if (scene == null) 0 else with(density) { HOME_PICTURE_BESIDE_MESSAGE.roundToPx() }
+                val fits = plate == null || providerMessageFits(plate.height, gap, free, kept)
                 onMessageFits(fits)
                 val shown = plate?.takeIf { fits }
                 val rests = free - (shown?.let { it.height + gap } ?: 0)
@@ -744,7 +761,7 @@ private fun HomePageLayout(
 
                 // The scale of the page is about its blocks: the picture is measured in real dp.
                 val high = with(density) { homePictureHeight(rests.toDp(), pageHeight).roundToPx() }
-                val drawn = slots[2].firstOrNull()?.takeIf { high > 0 }
+                val drawn = scene?.takeIf { high > 0 }
                     ?.measure(Constraints.fixed(if (beside) column.maxWidth else width, high))
                 val air = FrostSpacing.xs.roundToPx()
                 val centred = !atBottom && !beside
@@ -763,23 +780,6 @@ private fun HomePageLayout(
                     }
                 }
             }
-        }
-    }
-}
-
-/** The plate of the provider's message; the page decides whether there is room for it. */
-@Composable
-private fun ProviderMessage(message: String, onAccent: Boolean) {
-    FrostSurface(
-        colors = homePlateColors(onAccent),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(FrostSpacing.l),
-            verticalArrangement = Arrangement.spacedBy(FrostSpacing.xs),
-        ) {
-            Text(stringResource(R.string.home_announce_title), style = MaterialTheme.typography.labelMedium)
-            SelectionContainer { Text(message, style = MaterialTheme.typography.bodyMedium) }
         }
     }
 }

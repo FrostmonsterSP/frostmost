@@ -645,6 +645,7 @@
     <string name="home_action_support">Поддержка</string>
     <string name="home_announce_title">Сообщение провайдера</string>
     <string name="home_announce_open">Открыть</string>
+    <string name="home_announce_close">Закрыть сообщение провайдера</string>
     <string name="home_rules">Правила</string>
     <string name="home_rules_choose">Выбрать правила</string>
     <string name="home_rules_custom">Свои правила</string>
