@@ -379,8 +379,8 @@ the file's timestamp before installing it.
   The applied selection enables bypass and must reach a running VPN through service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.0.1` (code 760). `develop` carries the unstable `1.0.2rc5+<sha>` (code 767). Release
-  `1.0.2` needs a code above the last `rc` (768 or higher); a hotfix of an older version needs a code below the one in
+- The latest release is `1.0.1` (code 760). `develop` carries the unstable `1.0.2rc6+<sha>` (code 768). Release
+  `1.0.2` needs a code above the last `rc` (769 or higher); a hotfix of an older version needs a code below the one in
   `develop`, or unstable builds are offered it.
 - The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.
   It compares `commitTime` and `versionCode` of the release's `update.json` (`ReleaseManifest`) with
@@ -390,8 +390,9 @@ the file's timestamp before installing it.
   updates it.
 - CI publishes every push to `master` as a stable release tagged with `versionName`, and every push to `develop`
   replaces the one release tagged `unstable` (`.github/scripts/publish-unstable.sh`; its test needs no network). Both
-  carry `update.json`; change its fields together with `ReleaseManifest`. Keep the release `1.0.2rc5+<sha>` until
-  `1.0.2` is published: builds up to `1.0.2rc4` do not know the tag `unstable` and update through it.
+  carry `update.json`; change its fields together with `ReleaseManifest`. Builds up to
+  `1.0.2rc4` do not know the tag `unstable`: they are offered only a release whose tag equals its `versionName`. `rc5`
+  was never published; if such a release is made for them, keep it until `1.0.2` is published.
 - The updater tries the local proxy before a direct connection, because the app is excluded from its own
   VPN; do not swap the order. `fork.releaseCertSha256` must match the release keystore. A debug build
   cannot be updated to a release: Android reports a package conflict.
