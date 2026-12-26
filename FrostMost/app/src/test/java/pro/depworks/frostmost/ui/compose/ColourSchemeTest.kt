@@ -1,9 +1,11 @@
 package pro.depworks.frostmost.ui.compose
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import org.junit.jupiter.api.Assertions.assertTrue
 import androidx.compose.ui.graphics.toArgb
 import org.junit.jupiter.api.Test
+import pro.depworks.frostmost.ui.main.messageDotColor
 import kotlin.math.pow
 
 /**
@@ -327,6 +329,27 @@ class ColourSchemeTest {
                 "plate on ${accent.toString(16)} is not lighter than the accent",
             )
             assertTrue(contrast(0xFFFFFFFF, plate) >= TEXT, "glyph on plate over ${accent.toString(16)}")
+        }
+    }
+
+    /** The dot of the bell was a warning chip everywhere: 1.12:1 on the light plate, so an unread message was not seen. */
+    @Test
+    fun theUnreadDotIsSeenOnBothPlates() {
+        val neutral = listOf(LightStatusPalette to 0xFFE6E4EA, LightStatusPalette to 0xFFEEEBED, DarkStatusPalette to 0xFF282729)
+        neutral.forEach { (status, plate) ->
+            val ratio = contrast(colorOf(messageDotColor(onAccent = false, status)), plate)
+            assertTrue(ratio >= NON_TEXT, "dot on ${plate.toString(16)} is $ratio")
+        }
+        val accents = listOf(
+            0xFF2447C8, 0xFF6B2A80, 0xFF0E6A70, 0xFF1F6B3A, 0xFF8C1D40, 0xFF7A4A00,
+            0xFF3556D6, 0xFF853197, 0xFF0C6E75, 0xFF1E6B3C, 0xFFA1254C, 0xFF8F5600,
+        )
+        accents.forEach { accent ->
+            val plate = Color.White.copy(alpha = 0.10f).compositeOver(Color(accent))
+            listOf(LightStatusPalette, DarkStatusPalette).forEach { status ->
+                val ratio = contrast(colorOf(messageDotColor(onAccent = true, status)), colorOf(plate))
+                assertTrue(ratio >= NON_TEXT, "dot on ${accent.toString(16)} is $ratio")
+            }
         }
     }
 

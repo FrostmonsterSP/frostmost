@@ -9,6 +9,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -18,15 +19,20 @@ import pro.depworks.frostmost.R
 import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostSurface
-import pro.depworks.frostmost.ui.compose.FrostSurfaceColors
 import pro.depworks.frostmost.ui.compose.LocalStatusColors
+import pro.depworks.frostmost.ui.compose.StatusColorsPalette
+import pro.depworks.frostmost.ui.compose.frostRaisedColors
+
+/** The dot lies on a neutral plate or on the accent page, and no one colour reads on both. */
+internal fun messageDotColor(onAccent: Boolean, status: StatusColorsPalette): Color =
+    if (onAccent) status.warning.chip else status.danger.onNeutral
 
 /** The bell of the top bar: the message of the shown subscription; a dot marks a text of it nobody has opened yet. */
 @Composable
-internal fun MessageBell(colors: FrostSurfaceColors, unread: Boolean, onClick: () -> Unit) {
+internal fun MessageBell(onAccent: Boolean, unread: Boolean, onClick: () -> Unit) {
     val fresh = stringResource(R.string.home_announce_new)
     FrostSurface(
-        colors = colors,
+        colors = homePlateColors(onAccent, frostRaisedColors()),
         modifier = Modifier
             .size(FrostSpacing.touchTarget)
             .semantics { if (unread) stateDescription = fresh },
@@ -46,7 +52,7 @@ internal fun MessageBell(colors: FrostSurfaceColors, unread: Boolean, onClick: (
                         .align(Alignment.TopEnd)
                         .padding(FrostSpacing.s)
                         .size(9.dp)
-                        .background(LocalStatusColors.current.warning.chip, CircleShape),
+                        .background(messageDotColor(onAccent, LocalStatusColors.current), CircleShape),
                 )
             }
         }

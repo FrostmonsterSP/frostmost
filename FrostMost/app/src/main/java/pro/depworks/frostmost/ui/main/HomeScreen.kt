@@ -480,7 +480,7 @@ private fun HomeTopBar(
             } else {
                 Spacer(Modifier.weight(1f))
             }
-            MessageBell(homePlateColors(onAccent, frostRaisedColors()), unread, onMessage)
+            MessageBell(onAccent, unread, onMessage)
             AddButton(onAccent = onAccent, labelled = labelled, onClick = onAdd)
         }
     }
