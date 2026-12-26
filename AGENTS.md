@@ -371,6 +371,8 @@ the file's timestamp before installing it.
 - The local proxy has a random login and password, created by a new installation (`ensureDefaultSettings`) and never by an
   update. Read them through `SettingsManager.getProxyCredentials`; opening the proxy to the LAN requires them. HEV with a
   pair refuses an inbound without one, so every inbound HEV connects to must carry it, custom JSON included.
+- The dynamic proxy port is chosen only where the daemon accepts a start (`CoreServiceManager.acceptStart`) and stored
+  for all processes. Never keep it in memory or refresh it elsewhere: the running core would be on another port.
 - New server subscriptions default to automatic updates every 120 minutes. An explicit user choice
   must survive save/load. The split-app URL is global, HTTPS-only, and supplies exact Android package
   names, one per line. A rejected or empty response must retain the previously applied selection.
