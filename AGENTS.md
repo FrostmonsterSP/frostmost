@@ -380,13 +380,15 @@ the file's timestamp before installing it.
   The applied selection enables bypass and must reach a running VPN through service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.0.1` (code 760). `develop` carries the unstable `1.0.2rc7+<sha>` (code 769). The
-  next release is `1.1`, not `1.0.2`; it needs a code above the last `rc` (770 or higher). A hotfix of an older version
+- The latest release is `1.0.1` (code 760). `develop` carries the unstable `1.1rc1+<sha>` (code 770). The
+  next release is `1.1`, not `1.0.2`; it needs a code above the last `rc` (771 or higher). A hotfix of an older version
   needs a code below the one in `develop`, or unstable builds are offered it.
 - The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.
   It compares `commitTime` and `versionCode` of the release's `update.json` (`ReleaseManifest`) with
   `BuildConfig.COMMIT_TIME` and `BASE_VERSION_CODE`. Do not bring back a comparison of version names, and do not use
   `BuildConfig.VERSION_CODE` here: it carries the ABI offset. A failed request is an error, never "no update".
+- "Not now" on an update offer lasts seven days (`AppUpdateReminder.storeRefusal`), then one more notification comes.
+  Do not make it permanent: a swiped notification would leave the user on the old version until the next release.
 - A copy installed by Google Play or an F-Droid client (`InstallSourceResolver`) must not read GitHub; its store
   updates it.
 - CI publishes every push to `master` as a stable release tagged with `versionName`, and every push to `develop`
