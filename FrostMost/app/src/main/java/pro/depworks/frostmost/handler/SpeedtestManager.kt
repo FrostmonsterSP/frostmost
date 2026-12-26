@@ -1,10 +1,6 @@
 package pro.depworks.frostmost.handler
 
 import pro.depworks.frostmost.AppConfig
-import pro.depworks.frostmost.dto.IPAPIInfo
-import pro.depworks.frostmost.dto.UrlContentRequest
-import pro.depworks.frostmost.util.HttpUtil
-import pro.depworks.frostmost.util.JsonUtil
 import pro.depworks.frostmost.util.LogUtil
 import java.io.IOException
 import java.net.InetSocketAddress
@@ -12,11 +8,6 @@ import java.net.Socket
 import java.net.UnknownHostException
 
 object SpeedtestManager {
-
-    data class RemoteEndpointInfo(
-        val country: String?,
-        val ipAddress: String?,
-    )
 
     /**
      * Measures the time taken to establish a TCP connection to a given URL and port.
@@ -51,44 +42,5 @@ object SpeedtestManager {
             }
         }
         return -1
-    }
-
-    fun getRemoteIPInfo(): RemoteEndpointInfo? {
-        val url = MmkvManager.decodeSettingsString(AppConfig.PREF_IP_API_URL)
-            .takeIf { !it.isNullOrBlank() } ?: AppConfig.IP_API_URL
-
-        val proxyUsername = SettingsManager.getSocksUsername()
-        val proxyPassword = SettingsManager.getSocksPassword()
-        val httpPort = SettingsManager.getHttpPort()
-        if (httpPort == 0) return null
-        val content = HttpUtil.getUrlContent(
-            UrlContentRequest(
-                url = url,
-                timeout = 5000,
-                httpPort = httpPort,
-                proxyUsername = proxyUsername,
-                proxyPassword = proxyPassword
-            )
-        ) ?: return null
-        val ipInfo = JsonUtil.fromJsonSafe(content, IPAPIInfo::class.java) ?: return null
-
-        val ip = listOf(
-            ipInfo.ip,
-            ipInfo.clientIp,
-            ipInfo.ip_addr,
-            ipInfo.query
-        ).firstOrNull { !it.isNullOrBlank() }
-
-        val country = listOf(
-            ipInfo.country_code,
-            ipInfo.country,
-            ipInfo.countryCode,
-            ipInfo.location?.country_code
-        ).firstOrNull { !it.isNullOrBlank() }
-
-        return RemoteEndpointInfo(
-            country = country,
-            ipAddress = ip,
-        )
     }
 }

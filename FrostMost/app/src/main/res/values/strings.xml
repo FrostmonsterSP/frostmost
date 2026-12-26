@@ -274,10 +274,7 @@
 
     <string name="title_pref_delay_test_url">Real delay test URL</string>
     <string name="summary_pref_delay_test_url" translatable="false">URL</string>
-    <string name="title_pref_real_ping_concurrency">Concurrent real-delay tests</string>
 
-    <string name="title_pref_ip_api_url">Current connection info test URL</string>
-    <string name="summary_pref_ip_api_url" translatable="false">URL</string>
 
     <string name="title_pref_proxy_sharing_enabled">Allow connections from the LAN</string>
     <string name="summary_pref_proxy_sharing_enabled">Other devices connect to the proxy by your IP address, with the login and password below. Enable it only in trusted networks</string>
@@ -605,7 +602,6 @@
     <string name="subscription_update_updating">Updating subscription: %1$s</string>
     <string name="subscription_update_progress">Testing %2$s: %1$s</string>
     <string name="connection_test_empty_message">no details available</string>
-    <string name="value_unknown">unknown</string>
     <string name="sub_info_open_support">Open support link</string>
     <string name="sub_info_open_page">Open subscription page</string>
     <string name="sub_info_traffic" translatable="false">%1$s / %2$s</string>

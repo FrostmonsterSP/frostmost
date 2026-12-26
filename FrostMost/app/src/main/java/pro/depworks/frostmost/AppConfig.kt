@@ -72,7 +72,6 @@ object AppConfig {
     const val PREF_DOMESTIC_DNS = "pref_domestic_dns"
     const val PREF_DNS_HOSTS = "pref_dns_hosts"
     const val PREF_DELAY_TEST_URL = "pref_delay_test_url"
-    const val PREF_IP_API_URL = "pref_ip_api_url"
     const val PREF_LOGLEVEL = "pref_core_loglevel"
     const val PREF_OUTBOUND_DOMAIN_RESOLVE_METHOD = "pref_outbound_domain_resolve_method"
     const val PREF_MODE = "pref_mode"
@@ -95,7 +94,6 @@ object AppConfig {
     const val PREF_AUTO_SORT_AFTER_TEST = "pref_auto_sort_after_test"
     const val PREF_SUBSCRIPTION_TRAFFIC_NOTIFICATION = "pref_subscription_traffic_notification"
     const val PREF_SUBSCRIPTION_EXPIRY_NOTIFICATION = "pref_subscription_expiry_notification"
-    const val PREF_REAL_PING_CONCURRENCY = "pref_real_ping_concurrency"
 
     /** Prefix of the per-subscription record of alerts already shown, keyed by subscription GUID. */
     const val PREF_SUBSCRIPTION_USAGE_ALERT_PREFIX = "pref_subscription_usage_alert_"
@@ -142,9 +140,6 @@ object AppConfig {
     const val OBSERVATORY_LEAST_LOAD_METHOD = "HEAD"
     const val OBSERVATORY_LEAST_LOAD_SAMPLING = "2"
     const val OBSERVATORY_LEAST_LOAD_TIMEOUT = "30s"
-
-    //    const val IP_API_URL = "https://speed.cloudflare.com/meta"
-    const val IP_API_URL = "https://api.ip.sb/geoip"
 
     /** DNS server addresses. */
     const val DNS_PROXY = "https://cloudflare-dns.com/dns-query"

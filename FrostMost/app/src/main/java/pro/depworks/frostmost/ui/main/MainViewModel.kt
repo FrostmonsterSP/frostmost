@@ -303,7 +303,7 @@ class MainViewModel(
     }
 
     private fun formatConnectionTestResult(result: ConnectionTestResult): String {
-        val status = if (result.delayMillis >= 0) {
+        return if (result.delayMillis >= 0) {
             val delay = dataSource.getString(R.string.server_test_delay_value, result.delayMillis)
             dataSource.getString(R.string.connection_test_available, delay)
         } else {
@@ -312,13 +312,6 @@ class MainViewModel(
             }
             dataSource.getString(R.string.connection_test_error, detail)
         }
-
-        if (result.delayMillis < 0 || (result.country == null && result.ipAddress == null)) {
-            return status
-        }
-
-        val unknown = dataSource.getString(R.string.value_unknown)
-        return "$status\n(${result.country ?: unknown}) ${result.ipAddress ?: unknown}"
     }
 
     // ---------- Public state accessors ----------

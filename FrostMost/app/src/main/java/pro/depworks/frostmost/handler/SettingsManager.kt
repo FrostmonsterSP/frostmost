@@ -486,15 +486,6 @@ object SettingsManager {
     }
 
     /**
-     * Get real ping concurrency.
-     * @return The number of concurrent real-ping tests (clamped to 1..64).
-     */
-    fun getRealPingConcurrency(): Int {
-        val value = MmkvManager.decodeSettingsString(AppConfig.PREF_REAL_PING_CONCURRENCY)?.toIntOrNull() ?: 16
-        return value.coerceIn(1, 128)
-    }
-
-    /**
      * Retrieves the currently selected VPN interface address configuration.
      * This method reads the user's preference for VPN interface addressing and returns
      * the corresponding configuration containing IPv4 and IPv6 addresses.
@@ -668,7 +659,6 @@ object SettingsManager {
         AppConfig.PREF_IPV6_ENABLED, AppConfig.PREF_PREFER_IPV6, AppConfig.PREF_REMOTE_DNS,
         AppConfig.PREF_DOMESTIC_DNS, AppConfig.PREF_DNS_HOSTS, AppConfig.PREF_LOGLEVEL,
         AppConfig.PREF_OUTBOUND_DOMAIN_RESOLVE_METHOD, AppConfig.PREF_IS_BOOTED, AppConfig.PREF_DELAY_TEST_URL,
-        AppConfig.PREF_REAL_PING_CONCURRENCY, AppConfig.PREF_IP_API_URL,
         AppConfig.PREF_SUBSCRIPTION_TRAFFIC_NOTIFICATION, AppConfig.PREF_SUBSCRIPTION_EXPIRY_NOTIFICATION,
     )
 
@@ -701,7 +691,6 @@ object SettingsManager {
         ensureDefaultValue(AppConfig.PREF_REMOTE_DNS, AppConfig.DNS_PROXY)
         ensureDefaultValue(AppConfig.PREF_DOMESTIC_DNS, AppConfig.DNS_DIRECT)
         ensureDefaultValue(AppConfig.PREF_DELAY_TEST_URL, AppConfig.DELAY_TEST_URL)
-        ensureDefaultValue(AppConfig.PREF_IP_API_URL, AppConfig.IP_API_URL)
         ensureDefaultValue(AppConfig.PREF_HEV_TUNNEL_RW_TIMEOUT, AppConfig.HEVTUN_RW_TIMEOUT)
         ensureDefaultValue(AppConfig.PREF_MUX_CONCURRENCY, "8")
         ensureDefaultValue(AppConfig.PREF_MUX_XUDP_CONCURRENCY, AppConfig.DEFAULT_MUX_XUDP_CONCURRENCY)
