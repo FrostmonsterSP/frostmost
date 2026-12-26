@@ -318,10 +318,10 @@ them, and do not write a new clickable-plus-background combination by hand.
   of the actions), and last the
   whole page is drawn smaller (`homeShrink`). A new block must fit through these steps; do not add a scroll.
 - Gaps shrink in a low window through `homeGap`; a new block on this page must use it.
-- The provider's message is never on the page. The "i" of the card, present whenever there is a message, opens it in a
-  modal; a dot marks a text nobody has opened (`readAnnounceHash`). An update that brings a new text posts one
-  notification per subscription (`ProviderMessageNotice`); the first download and an already read text are silent.
-  The space of the "i" is reserved on every card with a message.
+- The provider's message is never on the page. A bell in the top bar, present only while the shown subscription has a
+  message, opens it in a modal; a dot marks a text nobody has opened (`readAnnounceHash`). The card carries no control
+  for it. An update that brings a new text posts one notification per subscription (`ProviderMessageNotice`); the
+  first download and an already read text are silent.
 
 ## Group order and the card's rails (learned the hard way)
 
