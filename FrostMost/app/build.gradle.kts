@@ -179,6 +179,8 @@ android {
     }
 
     testOptions {
+        // The services read the strings and the assets of the app.
+        unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.useJUnitPlatform()
             // Treat Jupiter discovery warnings as failures: JUnit 4 failed on an invalid @Test
@@ -186,6 +188,8 @@ android {
             // The key is @API(status = EXPERIMENTAL) in JUnit 6; after a JUnit upgrade, check
             // that a temporary `@Test fun probe() = 1` still fails the unit test task.
             it.systemProperty("junit.platform.discovery.issue.severity.critical", "WARNING")
+            // A test never runs a command as root: src/test/bin holds a stand-in for `su`.
+            it.environment("PATH", "$projectDir/src/test/bin${File.pathSeparator}${System.getenv("PATH")}")
         }
     }
 
@@ -249,5 +253,9 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     testImplementation(libs.mockito.core)
     testImplementation(libs.mockito.kotlin)
+    // The tests of the services: Robolectric runs under JUnit 4 only.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.junit4)
+    testRuntimeOnly(libs.junit.vintage.engine)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 }
