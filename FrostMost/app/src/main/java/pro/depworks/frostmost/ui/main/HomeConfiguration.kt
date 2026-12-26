@@ -29,8 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -60,8 +58,6 @@ import pro.depworks.frostmost.ui.compose.FrostActionModal
 @Composable
 internal fun HomeConfigurationList(
     low: Boolean,
-    /** Takes the focus of a control above the rows that has gone; it lands on "Rules". */
-    focus: FocusRequester,
     groupId: String,
     onOpenApps: () -> Unit,
     routingAvailable: Boolean,
@@ -117,7 +113,7 @@ internal fun HomeConfigurationList(
             CompactButton(
                 rulesTitle, rulesValue, titleStyle, valueStyle,
                 onOpen = { choosingRules = true }, onAccent = onAccent,
-                modifier = Modifier.weight(1f).fillMaxHeight().focusRequester(focus),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
                 enabled = routingAvailable,
             )
             CompactButton(

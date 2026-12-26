@@ -24,10 +24,10 @@ import pro.depworks.frostmost.dto.entities.SubscriptionCache
 import pro.depworks.frostmost.dto.entities.SubscriptionItem
 import pro.depworks.frostmost.dto.entities.SubscriptionUsageInfo
 
-/** Closing the provider's message and opening it behind the "i" are the same action. */
+/** Opening the provider's message behind the "i" marks it read. */
 class MainViewModelReadMessageTest {
     @Test
-    fun aClosedMessageIsStoredForItsOwnSubscriptionOnly() = check("a") { data, state ->
+    fun anOpenedMessageIsStoredForItsOwnSubscriptionOnly() = check("a") { data, state ->
         assertEquals(listOf("text".hashCode(), null, null), state.groups.map { it.readAnnounceHash })
         verify(data).rememberReadAnnounce("a", "text".hashCode())
     }

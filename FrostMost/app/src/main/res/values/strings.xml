@@ -644,7 +644,6 @@
     <string name="home_action_support">Support</string>
     <string name="home_announce_title">Provider message</string>
     <string name="home_announce_open">Open</string>
-    <string name="home_announce_close">Close the provider message</string>
     <string name="home_rules">Rules</string>
     <string name="home_rules_choose">Choose rules</string>
     <string name="home_rules_custom">Custom rules</string>

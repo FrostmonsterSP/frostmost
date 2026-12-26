@@ -12,7 +12,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.graphicsLayer
@@ -58,7 +57,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -111,8 +109,7 @@ import pro.depworks.frostmost.ui.compose.frostRaisedColors
  * Home screen of the fork: which subscription, whether the VPN is on, and how to turn it on.
  * Durable state comes from [MainViewModel]; menus are local.
  *
- * One page for every window: the top bar, the provider's message right below it when it fits whole, the
- * picture, then the configuration rows, the card and its actions in one column. A phone held upright keeps that
+ * One page for every window: the top bar, the picture, then the configuration rows, the card and its actions in one column. A phone held upright keeps that
  * column at the bottom edge ([homeBlocksAtBottom]), any other window centres it together with the picture. In a
  * window too low for the column everything but the card moves to its side ([homeBesideCard]). The page never
  * scrolls: what gives way after that is the order of [HomeFit], and then the scale ([homeShrink]).
@@ -191,9 +188,6 @@ internal fun HomeScreen(
     val windowClass = with(LocalDensity.current) { frostWindowClass(windowSize.width.toDp()) }
     val wide = windowSize.width > windowSize.height
     val atBottom = with(LocalDensity.current) { homeBlocksAtBottom(windowSize.width.toDp(), windowSize.height.toDp()) }
-    // Written by the measured page: the card offers the message only while the page has no room for it.
-    var messageFits by remember(shownId, card?.pageMessage) { mutableStateOf(true) }
-
     var sheet by rememberSaveable { mutableStateOf<HomeSheet?>(null) }
     // A clipboard, QR or file result arrives after the Add sheet closed: reopen it with the text and its type.
     LaunchedEffect(uiState.importDraft) { if (uiState.importDraft != null) sheet = HomeSheet.Add }
@@ -312,7 +306,6 @@ internal fun HomeScreen(
                     onReadMessage = { onAction(MainAction.ReadMessage(it)) },
                     onPowerPlaced = { powerCentre.value = it },
                 )
-                val rowsFocus = remember { FocusRequester() }
                 HomePageLayout(
                     neutral = neutralPage.container,
                     filled = filled,
@@ -346,19 +339,9 @@ internal fun HomeScreen(
                             onMore = { sheet = HomeSheet.More },
                         )
                     },
-                    message = {
-                        card?.pageMessage?.let { text ->
-                            // A drag must not go on with another message.
-                            key(card.id, text) {
-                                ProviderMessage(text, onAccent, nextFocus = rowsFocus, onDismiss = { onAction(MainAction.ReadMessage(card.id)) })
-                            }
-                        }
-                    },
-                    onMessageFits = { messageFits = it },
                     rows = { low ->
                         HomeConfigurationList(
                             low = low,
-                            focus = rowsFocus,
                             // The card on screen, so the list always matches it; with no card at all the
                             // stored selection is the only group there is to show.
                             groupId = displayedGroup,
@@ -387,7 +370,6 @@ internal fun HomeScreen(
                                 connection = connection,
                                 onAccent = onAccent,
                                 squeeze = squeeze,
-                                messageHidden = card.pageMessage == null || !messageFits,
                                 undoMillis = uiState.undoMillis,
                                 onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, card.id)) },
                                 actions = cardActions,
@@ -550,13 +532,6 @@ private val HOME_COLUMN_WIDTH = 720.dp
 internal fun homeBlocksAtBottom(width: Dp, height: Dp): Boolean =
     frostWindowClass(width) == FrostWindowClass.Compact && height >= width
 
-/**
- * Whether a message of [messageHeight] and the [gap] below it fit whole in the [freeHeight] left by the other blocks
- * without taking the [pictureRoom]; zero when no picture is shown.
- */
-internal fun providerMessageFits(messageHeight: Int, gap: Int, freeHeight: Int, pictureRoom: Int): Boolean =
-    messageHeight + gap + pictureRoom <= freeHeight
-
 /** The narrowest card and the narrowest blocks that can stand beside each other without breaking a name. */
 private val HOME_BESIDE_WIDTH = 200.dp
 
@@ -601,9 +576,6 @@ private val PICTURE_MOST = 440.dp
 /** The gaps around a picture that is not squeezed. */
 private val PICTURE_AIR = 10.dp
 
-/** The place a message leaves, so that the picture beside it is never lower than [HOME_PICTURE_ROOM]. */
-internal val HOME_PICTURE_BESIDE_MESSAGE = HOME_PICTURE_ROOM + PICTURE_AIR
-
 /**
  * The height of the picture in a page of [page] height with [free] left by the blocks; zero for no picture.
  * It takes the free place, up to a share of the page, and is the first thing to give way.
@@ -646,13 +618,10 @@ private fun Modifier.floodedPage(neutral: Color, filled: Color, flood: () -> Flo
 }
 
 /**
- * The one page of the home screen: [header] over the whole width, [message] right below it, then [rows],
+ * The one page of the home screen: [header] over the whole width, then [rows],
  * [card] and [actions] in one column, at the bottom edge ([atBottom]) or in the middle of the rest together with
  * the [picture] above them. When [homeBesideCard] says so, the card takes the left half and everything else, in
  * the same order, the right one.
- *
- * The message is shown whole or not at all, because a cut one would hide the part that matters, and only while the
- * picture keeps [HOME_PICTURE_BESIDE_MESSAGE]. [onMessageFits] tells the card when to offer it behind its "i" instead.
  *
  * There is no scroll: while the blocks are too tall the page gives up the next thing of [HomeFit], then its
  * scale. It never takes anything back before the window changes, so it cannot flip between two states. One layout
@@ -667,8 +636,6 @@ private fun HomePageLayout(
     atBottom: Boolean,
     wide: Boolean,
     header: @Composable () -> Unit,
-    message: @Composable () -> Unit,
-    onMessageFits: (Boolean) -> Unit,
     picture: @Composable (beside: Boolean) -> Unit,
     rows: @Composable (low: Boolean) -> Unit,
     card: @Composable (HomeCardSqueeze) -> Unit,
@@ -708,7 +675,6 @@ private fun HomePageLayout(
             Layout(
                 contents = listOf(
                     header,
-                    message,
                     { picture(besideNow) },
                     { block { rows(given.rowsLow) } },
                     { block { card(given.card) } },
@@ -729,9 +695,9 @@ private fun HomePageLayout(
                 val bar = slots[0].first().measure(
                     Constraints.fixedWidth(if (beside) column.maxWidth + margin * 2 else width),
                 )
-                val hero = slots[4].first().measure(column)
-                val rest = listOf(slots[3].first().measure(column), slots[5].first().measure(column))
-                val bottom = slots[6].first().measure(Constraints()).height
+                val hero = slots[3].first().measure(column)
+                val rest = listOf(slots[2].first().measure(column), slots[4].first().measure(column))
+                val bottom = slots[5].first().measure(Constraints()).height
                 val group = (if (beside) rest else listOf(rest[0], hero, rest[1])).filter { it.height > 0 }
                 val groupHeight = group.sumOf { it.height } + gap * (group.size - 1).coerceAtLeast(0)
                 val needed = bar.height + groupHeight + bottom
@@ -750,29 +716,22 @@ private fun HomePageLayout(
                 }
 
                 val free = viewport - needed
-                val plate = slots[1].firstOrNull()?.measure(column)
-                val scene = slots[2].firstOrNull()
-                val kept = if (scene == null) 0 else with(density) { HOME_PICTURE_BESIDE_MESSAGE.roundToPx() }
-                val fits = plate == null || providerMessageFits(plate.height, gap, free, kept)
-                onMessageFits(fits)
-                val shown = plate?.takeIf { fits }
-                val rests = free - (shown?.let { it.height + gap } ?: 0)
+                val scene = slots[1].firstOrNull()
                 val left = if (beside) margin + column.maxWidth + gap else (width - column.maxWidth) / 2
 
                 // The scale of the page is about its blocks: the picture is measured in real dp.
-                val high = with(density) { homePictureHeight(rests.toDp(), pageHeight).roundToPx() }
+                val high = with(density) { homePictureHeight(free.toDp(), pageHeight).roundToPx() }
                 val drawn = scene?.takeIf { high > 0 }
                     ?.measure(Constraints.fixed(if (beside) column.maxWidth else width, high))
                 val air = FrostSpacing.xs.roundToPx()
                 val centred = !atBottom && !beside
-                val below = if (centred) (rests - if (drawn != null) high + air else 0).coerceAtLeast(0) / 2 else 0
+                val below = if (centred) (free - if (drawn != null) high + air else 0).coerceAtLeast(0) / 2 else 0
                 val groupTop = viewport - bottom - groupHeight - below
 
                 layout(width, viewport) {
                     drawn?.place(if (beside) left else 0, groupTop - air - high)
                     if (beside) hero.place(margin, (viewport - bottom - hero.height).coerceAtLeast(0))
                     bar.place(if (beside) left - margin else 0, 0)
-                    shown?.place(left, bar.height)
                     var y = groupTop
                     group.forEach {
                         it.place(left, y)

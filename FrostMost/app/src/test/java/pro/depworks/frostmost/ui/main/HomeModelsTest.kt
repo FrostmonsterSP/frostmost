@@ -304,19 +304,6 @@ class HomeModelsTest {
         assertFalse(unread(" ", null))
     }
 
-    @Test fun thePageShowsAMessageUntilItIsClosedOrRead() {
-        fun shown(text: String?, hash: Int?) = buildHomeCards(
-            listOf(GroupMapItem("s", "S", usageInfo = SubscriptionUsageInfo(announce = text), readAnnounceHash = hash)),
-            mapOf("s" to "https://x"), 0L,
-        ).single()
-        assertEquals("works", shown("works", null).pageMessage)
-        assertNull(shown("works", "works".hashCode()).pageMessage)
-        // The card still has the text for its "i".
-        assertEquals("works", shown("works", "works".hashCode()).announce)
-        assertEquals("works again", shown("works again", "works".hashCode()).pageMessage)
-        assertNull(shown(null, null).pageMessage)
-    }
-
     @Test fun theUpdateButtonTellsTheResultItself() {
         assertEquals(R.string.home_action_update, homeUpdateLabelRes(failed = false, progress = null))
         assertEquals(R.string.home_import_retry, homeUpdateLabelRes(failed = true, progress = null))

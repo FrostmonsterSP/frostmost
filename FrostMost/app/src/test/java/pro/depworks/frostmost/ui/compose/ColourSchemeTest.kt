@@ -415,23 +415,4 @@ class ColourSchemeTest {
             assertTrue(contrast(colorOf(fixed.onSurface), card) >= TEXT, "dark=$isDark: text on the card")
         }
     }
-
-    /** The provider's message lets the page show through, so its text is measured over the blend of the two. */
-    @Test
-    fun theProviderMessageIsReadableOverThePage() {
-        val own = listOf(
-            Triple(0xFFFFFFFF, 0xFFFCF8FA, 0xFF1C1B1F),
-            Triple(0xFF1C1B1F, 0xFF141317, 0xFFE5E1E6),
-        )
-        val system = listOf(
-            androidx.compose.material3.lightColorScheme().withCardStep(false),
-            androidx.compose.material3.darkColorScheme().withCardStep(true),
-        ).map { Triple(colorOf(it.surface), colorOf(it.background), colorOf(it.onSurface)) }
-        (own + system).forEach { (surface, page, text) ->
-            val plate = pro.depworks.frostmost.ui.main.messageContainer(androidx.compose.ui.graphics.Color(surface))
-            assertTrue(plate.alpha < 1f, "the plate is opaque")
-            val ratio = contrast(text, colorOf(plate.compositeOver(androidx.compose.ui.graphics.Color(page))))
-            assertTrue(ratio >= TEXT, "text on ${surface.toString(16)} over ${page.toString(16)} is $ratio, needs $TEXT")
-        }
-    }
 }
