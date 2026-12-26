@@ -147,8 +147,63 @@ jobs:
         name: universal-apk
         path: ${{ github.workspace }}/FrostMost/app/build/outputs/apk/*/release/*universal*.apk
 
+  # The unit tests and lint of both distributions, next to the build: a release waits for both jobs.
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v7
+      with:
+        submodules: 'recursive'
+        fetch-depth: '0'
+
+    - name: Setup Android SDK
+      uses: android-actions/setup-android@v4
+      with:
+        log-accepted-android-sdk-licenses: false
+        cmdline-tools-version: '14742923'
+        packages: 'platforms;android-37.0 build-tools;37.0.0 platform-tools'
+
+    - name: Fetch AndroidLibXrayLite tag
+      run: echo "CURRENT_TAG=$(git -C AndroidLibXrayLite describe --tags --abbrev=0)" >> "$GITHUB_ENV"
+
+    # The code compiles against it. The HEV libraries are only packaged, so they are not needed here.
+    - name: Download libv2ray
+      uses: robinraju/release-downloader@v1.13
+      with:
+        repository: '2dust/AndroidLibXrayLite'
+        tag: ${{ env.CURRENT_TAG }}
+        fileName: 'libv2ray.aar'
+        out-file-path: FrostMost/app/libs/
+
+    - name: Setup Java
+      uses: actions/setup-java@v6.1.0
+      with:
+        distribution: 'temurin'
+        java-version: '21'
+
+    # --continue: one run shows every failure of the four tasks.
+    - name: Run unit tests and lint
+      working-directory: FrostMost
+      run: |
+        echo "sdk.dir=${ANDROID_HOME}" > local.properties
+        chmod 755 gradlew
+        ./gradlew --continue \
+          :app:testPlaystoreDebugUnitTest :app:testFdroidDebugUnitTest \
+          :app:lintPlaystoreDebug :app:lintFdroidDebug
+
+    - name: Upload reports
+      if: ${{ failure() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: check-reports
+        path: |
+          FrostMost/app/build/reports/tests
+          FrostMost/app/build/reports/lint-results-*
+
   sign-and-release:
-    needs: build
+    needs: [build, check]
     runs-on: ubuntu-26.04
     # A push publishes from its branch: master to stable, develop to unstable. A manual run
     # publishes only when given a release_tag.
