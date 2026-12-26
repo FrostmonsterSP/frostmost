@@ -71,7 +71,9 @@ object LauncherManager {
         return null
     }
 
+    /** The user turns the connection off. It is recorded here as well: a dead daemon records nothing. */
     fun stopService(context: Context) {
+        MmkvManager.encodeSessionOn(false)
         //context.toast(R.string.toast_services_stop)
         MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_STOP, "")
     }

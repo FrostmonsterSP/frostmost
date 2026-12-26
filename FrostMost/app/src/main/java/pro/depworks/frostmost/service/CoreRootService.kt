@@ -8,6 +8,7 @@ import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.contracts.ServiceControl
 import pro.depworks.frostmost.core.CoreServiceManager
 import pro.depworks.frostmost.handler.AppLocaleManager
+import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.NotificationManager
 import pro.depworks.frostmost.root.RootProxyManager
 import pro.depworks.frostmost.util.LogUtil
@@ -55,6 +56,8 @@ class CoreRootService : Service(), ServiceControl {
         setupJob = CoroutineScope(Dispatchers.IO).launch {
             if (!RootProxyManager.start(this@CoreRootService)) {
                 LogUtil.e(AppConfig.TAG, "StartCore-Root: failed to start root mode, stopping")
+                // The core was up and recorded the session, but without the rules it carried nothing.
+                MmkvManager.encodeSessionOn(false)
                 stopService()
             }
         }

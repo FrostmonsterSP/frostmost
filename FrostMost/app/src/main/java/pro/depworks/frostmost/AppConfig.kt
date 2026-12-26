@@ -79,6 +79,7 @@ object AppConfig {
     const val PREF_ROOT_MODE_ENABLE = "pref_root_mode_enabled"
     const val PREF_ROOT_LAN_SHARING = "pref_root_lan_sharing"
     const val PREF_IS_BOOTED = "pref_is_booted"
+    const val PREF_SESSION_ON = "pref_session_on"
     const val PREF_CHECK_UPDATE_PRE_RELEASE = "pref_check_update_pre_release"
     const val PREF_APP_UPDATE_OFFER = "pref_app_update_offer"
     const val PREF_APP_UPDATE_NOTIFIED = "pref_app_update_notified"

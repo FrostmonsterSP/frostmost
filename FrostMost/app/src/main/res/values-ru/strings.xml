@@ -206,8 +206,8 @@
     <string name="title_vpn_settings">Настройки VPN</string>
     <string name="title_pref_per_app_proxy">Прокси для выбранных приложений</string>
     <string name="summary_pref_per_app_proxy">Основной: выбранное приложение соединяется через прокси, не выбранное — напрямую;\nОбход: выбранное приложение соединяется напрямую, не выбранное — через прокси.</string>
-    <string name="title_pref_is_booted">Автоподключение при загрузке устройства</string>
-    <string name="summary_pref_is_booted">Автоматически подключаться к выбранному серверу после загрузки устройства. Android может ограничивать запуск в фоне.</string>
+    <string name="title_pref_is_booted">Восстанавливать подключение после перезагрузки</string>
+    <string name="summary_pref_is_booted">Если подключение было включено, оно вернётся после перезагрузки устройства или обновления FrostMost. Отключённое останется отключённым. Android может ограничивать запуск в фоне.</string>
     <string name="title_system_vpn_settings">Системные настройки VPN</string>
     <string name="summary_system_vpn_settings">Открыть настройки VPN в Android для включения постоянного VPN-подключения, если устройство его поддерживает</string>
     <string name="toast_system_vpn_settings_unavailable">Системные настройки VPN недоступны.</string>

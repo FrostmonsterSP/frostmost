@@ -21,6 +21,7 @@ import pro.depworks.frostmost.enums.BrowserDialerMode
 import pro.depworks.frostmost.enums.VpnNotificationState
 import pro.depworks.frostmost.extension.delay
 import pro.depworks.frostmost.extension.isNotNullEmpty
+import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.NotificationManager
 import pro.depworks.frostmost.handler.SelectedProfileResolver
 import pro.depworks.frostmost.handler.SettingsManager
@@ -159,6 +160,7 @@ object CoreServiceManager {
     /** Tells the user that the VPN went down by itself. The caller stops the service afterwards. */
     fun reportLost(service: Service, reason: LostReason) {
         LogUtil.w(AppConfig.TAG, "${service.javaClass.simpleName}: VPN lost, reason=$reason")
+        MmkvManager.encodeSessionOn(false)
         MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_LOST, reason.name)
         NotificationManager.showLost(service, reason)
     }
@@ -242,6 +244,7 @@ object CoreServiceManager {
 
         currentVpnInterface = vpnInterface
         launchCore(service, vpnInterface, selection, VpnNotificationState.CONNECTING)
+        MmkvManager.encodeSessionOn(true)
         NotificationManager.showNotification(currentConfig, VpnNotificationState.CONNECTED)
         NotificationManager.cancelLost(service)
         MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "", startAttempt)
@@ -691,6 +694,9 @@ object CoreServiceManager {
 
                 AppConfig.MSG_STATE_STOP -> {
                     LogUtil.i(AppConfig.TAG, "StartCore-Manager: Stop service")
+                    // The notification sends this without LauncherManager, and a start that was still
+                    // running when the user cancelled it has recorded "on" since.
+                    MmkvManager.encodeSessionOn(false)
                     serviceControl.stopService()
                 }
 

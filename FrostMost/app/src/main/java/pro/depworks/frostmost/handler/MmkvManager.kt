@@ -14,6 +14,7 @@ import com.tencent.mmkv.MMKVLogLevel
 import com.tencent.mmkv.MMKVRecoverStrategic
 import pro.depworks.frostmost.AppConfig.DEFAULT_SUBSCRIPTION_ID
 import pro.depworks.frostmost.AppConfig.PREF_IS_BOOTED
+import pro.depworks.frostmost.AppConfig.PREF_SESSION_ON
 import pro.depworks.frostmost.AppConfig.PREF_ROUTING_RULESET
 import pro.depworks.frostmost.AppConfig.TAG
 import pro.depworks.frostmost.BuildConfig
@@ -1021,13 +1022,31 @@ object MmkvManager {
     }
 
     /**
-     * Decodes the start on boot setting.
-     *
-     * @return Whether to start on boot.
+     * Whether a connection that was on comes back after a reboot or an update of the app.
+     * On unless the user turned it off.
      */
     fun decodeStartOnBoot(): Boolean {
+        return decodeSettingsBool(PREF_IS_BOOTED, true)
+    }
+
+    /** True only when the user turned the setting on; its default does not count. */
+    fun hasChosenStartOnBoot(): Boolean {
         return decodeSettingsBool(PREF_IS_BOOTED, false)
     }
+
+    /**
+     * Records whether the connection is on, in any run mode. The service writes true once the core runs; false
+     * follows a stop by the user and a loss that was reported to them. A service killed by the system changes
+     * nothing, because the user did not turn it off.
+     *
+     * @param on The state, or null to forget it.
+     */
+    fun encodeSessionOn(on: Boolean?) {
+        if (on == null) removeSettings(arrayOf(PREF_SESSION_ON)) else encodeSettings(PREF_SESSION_ON, on.toString())
+    }
+
+    /** @return The recorded state, null when nothing was recorded on this device yet. */
+    fun decodeSessionOn(): Boolean? = decodeSettingsString(PREF_SESSION_ON)?.toBooleanStrictOrNull()
 
     //endregion
 
