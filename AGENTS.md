@@ -406,6 +406,8 @@ the file's timestamp before installing it.
   Do not make it permanent: a swiped notification would leave the user on the old version until the next release.
 - A copy installed by Google Play or an F-Droid client (`InstallSourceResolver`) must not read GitHub; its store
   updates it.
+- CI runs the unit tests and lint of both distributions (job `check`) next to the build; without either nothing is
+  published.
 - CI publishes every push to `master` as a stable release tagged with `versionName`, and every push to `develop`
   replaces the one release tagged `unstable` (`.github/scripts/publish-unstable.sh`; its test needs no network). Both
   carry `update.json`; change its fields together with `ReleaseManifest`. Builds up to
