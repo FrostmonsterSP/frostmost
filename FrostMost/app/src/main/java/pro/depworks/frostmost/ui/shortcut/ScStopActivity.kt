@@ -17,7 +17,7 @@ class ScStopActivity : BaseComponentActivity() {
     override fun ScreenContent() {
         LaunchedEffect(Unit) {
             moveTaskToBack(true)
-            if (CoreServiceManager.isRunning()) {
+            if (CoreServiceManager.isRunning() || CoreServiceManager.isStarting) {
                 LauncherManager.stopService(this@ScStopActivity)
             }
             finish()

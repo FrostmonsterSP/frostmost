@@ -7,31 +7,36 @@ import android.os.IBinder
 import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.contracts.ServiceControl
 import pro.depworks.frostmost.core.CoreServiceManager
+import pro.depworks.frostmost.core.StartDecision
 import pro.depworks.frostmost.handler.AppLocaleManager
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.NotificationManager
 import pro.depworks.frostmost.root.RootProxyManager
 import pro.depworks.frostmost.util.LogUtil
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import java.lang.ref.SoftReference
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Foreground service for the root (system-wide) run modes. Unlike [CoreVpnService] it
  * does not use Android VpnService — traffic is routed by iptables instead
  * (see [RootProxyManager]).
  *
- * The in-process core is started first (so its listener is up and the foreground
- * notification is posted promptly), then the root routing rules are installed off the
- * main thread. On teardown the rules are removed before the core stops.
+ * The in-process core is started first (so its listener is up), then the root routing rules
+ * are installed, all of it off the main thread. On teardown the rules are removed before the
+ * core stops.
  */
 class CoreRootService : Service(), ServiceControl {
 
-    private var setupJob: Job? = null
+    private companion object {
+        /** Android closes a foreground service whose onDestroy takes longer than 20 seconds. */
+        const val RULES_REMOVAL_TIMEOUT_MS = 10_000L
+    }
+
+    /** The installation of the rules has begun, so there may be some to remove. */
+    @Volatile
+    private var rulesRequested = false
+    private val rulesRemoved = CountDownLatch(1)
 
     override fun onCreate() {
         super.onCreate()
@@ -43,47 +48,43 @@ class CoreRootService : Service(), ServiceControl {
         NotificationManager.ensureForeground()
         LogUtil.i(AppConfig.TAG, "StartCore-Root: command received")
 
-        if (!CoreServiceManager.acceptStart(this, intent)) return START_STICKY
+        val decision = CoreServiceManager.acceptStart(this, intent, startId)
+        if (decision == StartDecision.START) CoreServiceManager.launchStart(this, onStarted = ::installRules)
+        return if (decision.sticky) START_STICKY else START_NOT_STICKY
+    }
 
-        // Start the in-process core first (this also posts the foreground notification),
-        // then install the root routing off the main thread.
-        if (!CoreServiceManager.startCoreLoop(null)) {
-            LogUtil.e(AppConfig.TAG, "StartCore-Root: core failed to start")
-            stopService()
-            return START_NOT_STICKY
-        }
-
-        setupJob = CoroutineScope(Dispatchers.IO).launch {
-            if (!RootProxyManager.start(this@CoreRootService)) {
-                LogUtil.e(AppConfig.TAG, "StartCore-Root: failed to start root mode, stopping")
-                // The core was up and recorded the session, but without the rules it carried nothing.
-                MmkvManager.encodeSessionOn(false)
-                stopService()
-            }
-        }
-
-        return START_STICKY
+    /** Runs as the last step of the start, so a stop waits for it before it removes the rules. */
+    private fun installRules(): Boolean {
+        rulesRequested = true
+        if (RootProxyManager.start(this)) return true
+        LogUtil.e(AppConfig.TAG, "StartCore-Root: failed to start root mode, stopping")
+        // The core was up and recorded the session, but without the rules it carried nothing.
+        MmkvManager.encodeSessionOn(false)
+        return false
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        // Wait for any in-flight async setup to finish before tearing down. The rules are
-        // installed off the main thread and can take seconds (the setup script waits for the
-        // tun to appear); if a stop arrives during that window, teardown would run first and
-        // the setup would then re-install the rules + tun pointing at a now-dead core,
-        // blackholing all traffic until the next start/stop cycle clears it.
-        runBlocking { setupJob?.cancelAndJoin() }
-        // Remove routing rules BEFORE stopping the core so traffic is never redirected
-        // to a dead listener. Synchronous on purpose — leaving rules behind breaks the net.
-        RootProxyManager.stop(this)
-        CoreServiceManager.stopCoreLoop()
+        val context = applicationContext
+        // The rules go BEFORE the core so that traffic is never redirected to a dead listener.
+        CoreServiceManager.stopCoreLoop(
+            timeoutMs = RULES_REMOVAL_TIMEOUT_MS,
+            beforeCore = {
+                try {
+                    RootProxyManager.stop(context)
+                } finally {
+                    rulesRemoved.countDown()
+                }
+            },
+        )
+        // Leak prevention: Android may kill the process as soon as the service is destroyed, and rules left
+        // behind would send all traffic to a core that is gone. The wait is bounded; the removal goes on after it.
+        if (rulesRequested && !rulesRemoved.await(RULES_REMOVAL_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+            LogUtil.w(AppConfig.TAG, "StartCore-Root: the rules are still being removed")
+        }
     }
 
     override fun getService(): Service = this
-
-    override fun startService() {
-        // do nothing
-    }
 
     override fun stopService() {
         stopSelf()

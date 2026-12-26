@@ -11,11 +11,6 @@ interface ServiceControl {
     fun getService(): Service
 
     /**
-     * Starts the service.
-     */
-    fun startService()
-
-    /**
      * Stops the service.
      */
     fun stopService()

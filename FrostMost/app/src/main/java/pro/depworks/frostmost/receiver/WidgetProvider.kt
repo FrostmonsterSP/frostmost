@@ -68,7 +68,7 @@ class WidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (AppConfig.BROADCAST_ACTION_WIDGET_CLICK == intent.action) {
-            if (CoreServiceManager.isRunning()) {
+            if (CoreServiceManager.isRunning() || CoreServiceManager.isStarting) {
                 LauncherManager.stopService(context)
             } else {
                 LauncherManager.startServiceFromToggle(context)
