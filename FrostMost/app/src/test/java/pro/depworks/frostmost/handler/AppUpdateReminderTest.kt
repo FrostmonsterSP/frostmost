@@ -23,7 +23,9 @@ class AppUpdateReminderTest : MmkvStorageTestCase() {
         dismissed: String? = null,
         accepted: String? = null,
         unstable: Boolean = false,
-    ) = AppUpdateReminder.visibleOffer(offer, source, installed, dismissed, accepted, unstable)
+        dismissedAt: Long = NOW,
+        now: Long = NOW,
+    ) = AppUpdateReminder.visibleOffer(offer, source, installed, dismissed, dismissedAt, now, accepted, unstable)
 
     @Test
     fun offersALaterBuildOnly() {
@@ -37,6 +39,38 @@ class AppUpdateReminderTest : MmkvStorageTestCase() {
     fun aRefusalHidesThatBuildButNotAnother() {
         assertNull(visible(offer, dismissed = offer.version))
         assertEquals(offer, visible(offer, dismissed = "1.0.2rc5+cccccccc"))
+    }
+
+    @Test
+    fun aRefusedBuildIsOfferedAgainAfterSevenDays() {
+        assertNull(visible(offer, dismissed = offer.version, now = NOW + SEVEN_DAYS - 1))
+        assertEquals(offer, visible(offer, dismissed = offer.version, now = NOW + SEVEN_DAYS))
+    }
+
+    /** A clock set back must not hide the offer for longer than the delay. */
+    @Test
+    fun aRefusalFromTheFutureHidesNothing() {
+        assertEquals(offer, visible(offer, dismissed = offer.version, now = NOW - 1))
+    }
+
+    /** Builds up to 1.0.2rc7 stored no time of the refusal. */
+    @Test
+    fun aRefusalWithoutATimeHasExpired() {
+        assertEquals(offer, visible(offer, dismissed = offer.version, dismissedAt = 0))
+    }
+
+    @Test
+    fun aRefusalIsStoredWithItsTimeAndAllowsAnotherNotification() {
+        settingsValues[AppConfig.PREF_APP_UPDATE_NOTIFIED] = offer.version
+        AppUpdateReminder.storeRefusal(offer.version, NOW)
+        assertEquals(offer.version, settingsValues[AppConfig.PREF_APP_UPDATE_DISMISSED])
+        assertEquals(NOW, MmkvManager.decodeSettingsLong(AppConfig.PREF_APP_UPDATE_DISMISSED_AT, 0))
+        assertTrue(
+            AppUpdateReminder.shouldNotify(
+                offer,
+                MmkvManager.decodeSettingsString(AppConfig.PREF_APP_UPDATE_NOTIFIED),
+            )
+        )
     }
 
     @Test
@@ -98,5 +132,10 @@ class AppUpdateReminderTest : MmkvStorageTestCase() {
     @Test
     fun theCommitIsNotShownToTheUser() {
         assertEquals("1.0.2rc5", offer.displayVersion)
+    }
+
+    private companion object {
+        const val NOW = 1_800_000_000_000L
+        const val SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000L
     }
 }

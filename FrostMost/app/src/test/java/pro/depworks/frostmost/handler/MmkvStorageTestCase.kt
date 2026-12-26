@@ -62,6 +62,13 @@ abstract class MmkvStorageTestCase {
             values[it.getArgument(0)] = it.getArgument(1)
             true
         }
+        whenever(storage.encode(any<String>(), any<Long>())).thenAnswer {
+            values[it.getArgument(0)] = it.getArgument<Long>(1).toString()
+            true
+        }
+        whenever(storage.decodeLong(any(), any())).thenAnswer {
+            values[it.getArgument<String>(0)]?.toLongOrNull() ?: it.getArgument<Long>(1)
+        }
         whenever(storage.allKeys()).thenAnswer { values.keys.toTypedArray() }
         whenever(storage.remove(any())).thenAnswer {
             values.remove(it.getArgument<String>(0))
