@@ -98,6 +98,7 @@ internal class SettingsSection(environment: SectionEnvironment) : SectionControl
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 viewModel.refreshSystemVpnSettingsAvailability()
                 viewModel.refreshHomeScene()
+                viewModel.refreshLanAddress()
             }
         }
     }
@@ -107,6 +108,11 @@ internal class SettingsSection(environment: SectionEnvironment) : SectionControl
         toastSuccess(R.string.settings_reset_done)
         // Last: another language recreates the activity.
         AppLocaleManager.setApplicationLanguage("auto")
+    }
+
+    private fun copyProxyAddress(address: String) {
+        Utils.setClipboard(this, address)
+        toastSuccess(R.string.toast_proxy_address_copied)
     }
 
     private fun openSystemVpnSettings() {
@@ -133,6 +139,7 @@ internal class SettingsSection(environment: SectionEnvironment) : SectionControl
                 onBackClick = { finish() },
                 onModeHelpClicked = { Utils.openUri(this, AppConfig.APP_WIKI_MODE) },
                 onSystemVpnSettingsClicked = ::openSystemVpnSettings,
+                onCopyProxyAddress = ::copyProxyAddress,
                 onReset = ::resetSettings,
             )
         }
@@ -146,6 +153,7 @@ fun SettingsScreen(
     onBackClick: () -> Unit,
     onModeHelpClicked: () -> Unit,
     onSystemVpnSettingsClicked: () -> Unit,
+    onCopyProxyAddress: (String) -> Unit,
     onReset: () -> Unit,
 ) {
     val scrollState = rememberScrollState()
@@ -154,7 +162,9 @@ fun SettingsScreen(
     val homeScene by viewModel.homeScene.collectAsStateWithLifecycle()
     var search by rememberSaveable { mutableStateOf("") }
     var expertExpanded by rememberSaveable { mutableStateOf(false) }
+    val lanAddress by viewModel.lanAddress.collectAsStateWithLifecycle()
     var confirmReset by rememberSaveable { mutableStateOf(false) }
+    var confirmNewCredentials by rememberSaveable { mutableStateOf(false) }
 
     var localDns by rememberMmkvBool(AppConfig.PREF_LOCAL_DNS_ENABLED, SettingsManager.localDnsDefault())
     var fakeDns by rememberMmkvBool(AppConfig.PREF_FAKE_DNS_ENABLED, false)
@@ -446,7 +456,17 @@ fun SettingsScreen(
                 summary = R.string.summary_pref_proxy_sharing_enabled,
                 checked = proxySharing,
                 enabled = effectiveLocalProxy,
-                onCheckedChange = { proxySharing = it },
+                onCheckedChange = { shared ->
+                    if (shared) {
+                        viewModel.allowProxySharing {
+                            socksUsername = it.username
+                            socksPassword = it.password
+                            proxySharing = true
+                        }
+                    } else {
+                        proxySharing = false
+                    }
+                },
             )
             switch(
                 title = R.string.title_pref_dynamic_socks_port,
@@ -462,19 +482,37 @@ fun SettingsScreen(
                 keyboardNumber = true,
                 onValueChanged = { socksPort = it },
             )
+            // With a dynamic port the address changes with every connection, so there is nothing to copy.
+            if (effectiveLocalProxy && !dynamicSocksPort) {
+                row(R.string.settings_proxy_address_copy) {
+                    val address = localProxyAddress(proxySharing, lanAddress, socksPort)
+                    SettingsMenuItem(
+                        title = stringResource(R.string.settings_proxy_address_copy),
+                        subtitle = address,
+                        onClick = { onCopyProxyAddress(address) },
+                    )
+                }
+            }
             edit(
                 title = R.string.title_pref_socks_username,
                 value = socksUsername,
                 enabled = effectiveLocalProxy,
-                onValueChanged = { socksUsername = it },
+                onValueChanged = { value ->
+                    viewModel.validateProxyCredential(value, proxySharing)?.let { socksUsername = it }
+                },
             )
             edit(
                 title = R.string.title_pref_socks_password,
                 value = socksPassword,
                 enabled = effectiveLocalProxy,
                 isPassword = true,
-                onValueChanged = { socksPassword = it },
+                onValueChanged = { value ->
+                    viewModel.validateProxyCredential(value, proxySharing)?.let { socksPassword = it }
+                },
             )
+            if (effectiveLocalProxy) {
+                menu(R.string.settings_proxy_credentials_renew) { confirmNewCredentials = true }
+            }
             switch(
                 title = R.string.title_pref_socks_enable_udp,
                 summary = R.string.summary_pref_socks_enable_udp,
@@ -741,6 +779,22 @@ fun SettingsScreen(
                 else -> SettingsGrid { found.forEach { SettingsSection(it) } }
             }
         }
+    }
+
+    if (confirmNewCredentials) {
+        FrostConfirmModal(
+            title = stringResource(R.string.settings_proxy_credentials_renew),
+            message = stringResource(R.string.settings_proxy_credentials_renew_confirm),
+            confirmLabel = stringResource(R.string.settings_proxy_credentials_renew_action),
+            onConfirm = {
+                confirmNewCredentials = false
+                viewModel.renewProxyCredentials {
+                    socksUsername = it.username
+                    socksPassword = it.password
+                }
+            },
+            onDismiss = { confirmNewCredentials = false },
+        )
     }
 
     if (confirmReset) {

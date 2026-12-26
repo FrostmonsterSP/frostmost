@@ -12,6 +12,7 @@ import com.tencent.mmkv.MMKV
 import com.tencent.mmkv.MMKVHandler
 import com.tencent.mmkv.MMKVLogLevel
 import com.tencent.mmkv.MMKVRecoverStrategic
+import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.AppConfig.DEFAULT_SUBSCRIPTION_ID
 import pro.depworks.frostmost.AppConfig.PREF_IS_BOOTED
 import pro.depworks.frostmost.AppConfig.PREF_SESSION_ON
@@ -28,6 +29,7 @@ import pro.depworks.frostmost.dto.entities.SubscriptionCache
 import pro.depworks.frostmost.dto.entities.SubscriptionItem
 import pro.depworks.frostmost.dto.entities.WebDavConfig
 import pro.depworks.frostmost.util.JsonUtil
+import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -916,6 +918,28 @@ object MmkvManager {
                 settingsStorage.encode(pro.depworks.frostmost.AppConfig.PREF_BYPASS_APPS, bypass)
                 settingsStorage.encode(pro.depworks.frostmost.AppConfig.PREF_PER_APP_PROXY, enabled)
                 pro.depworks.frostmost.util.LogUtil.e(pro.depworks.frostmost.AppConfig.TAG, "Failed to apply split bypass list", e)
+                return false
+            } finally {
+                settingsStorage.unlock()
+            }
+        }
+    }
+
+    /** Stores the login and the password of the local proxy together, restoring the former ones on failure. */
+    fun encodeProxyCredentials(credentials: ProxyCredentials): Boolean {
+        val pair = mapOf(
+            AppConfig.PREF_SOCKS_USERNAME to credentials.username,
+            AppConfig.PREF_SOCKS_PASSWORD to credentials.password,
+        )
+        synchronized(settingsStorage) {
+            settingsStorage.lock()
+            try {
+                val previous = pair.mapValues { settingsStorage.decodeString(it.key) }
+                if (pair.all { settingsStorage.encode(it.key, it.value) }) return true
+                previous.forEach { (key, value) ->
+                    if (value == null) settingsStorage.remove(key) else settingsStorage.encode(key, value)
+                }
+                LogUtil.e(AppConfig.TAG, "Failed to save the login and password of the local proxy")
                 return false
             } finally {
                 settingsStorage.unlock()

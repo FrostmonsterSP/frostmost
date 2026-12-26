@@ -9,6 +9,7 @@ import pro.depworks.frostmost.root.RootManager
 import pro.depworks.frostmost.ui.base.BaseViewModel
 import androidx.lifecycle.viewModelScope
 import pro.depworks.frostmost.handler.MmkvManager
+import pro.depworks.frostmost.handler.ProxyCredentials
 import pro.depworks.frostmost.handler.SettingsChangeManager
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.ui.main.scene.HOME_SCENE_NONE
@@ -30,6 +31,11 @@ class SettingsViewModel(application: Application) : BaseViewModel(application) {
     /** The picture of the home screen, null for none. */
     internal val homeScene = _homeScene.asStateFlow()
 
+    private val _lanAddress = MutableStateFlow<String?>(null)
+
+    /** The address of the phone in the local network, null outside of one. */
+    val lanAddress = _lanAddress.asStateFlow()
+
     private val _resets = MutableStateFlow(0)
 
     /** Grows with every reset: whatever the page read from the settings before is out of date. */
@@ -38,6 +44,45 @@ class SettingsViewModel(application: Application) : BaseViewModel(application) {
     suspend fun refreshHomeScene() {
         _homeScene.value = withContext(Dispatchers.IO) {
             resolveScene(MmkvManager.decodeSettingsString(AppConfig.PREF_HOME_SCENE))
+        }
+    }
+
+    suspend fun refreshLanAddress() {
+        _lanAddress.value = withContext(Dispatchers.IO) { readLanAddress() }
+    }
+
+    /** Runs [onAllowed] once the proxy has a login and a password: without them the network stays closed. */
+    fun allowProxySharing(onAllowed: (ProxyCredentials) -> Unit) =
+        saveProxyCredentials(SettingsManager::ensureProxyCredentials, onAllowed)
+
+    /** Replaces the login and the password of the local proxy. */
+    fun renewProxyCredentials(onRenewed: (ProxyCredentials) -> Unit) =
+        saveProxyCredentials(SettingsManager::renewProxyCredentials, onRenewed)
+
+    private fun saveProxyCredentials(save: () -> ProxyCredentials?, onSaved: (ProxyCredentials) -> Unit) {
+        launchLoading {
+            val credentials = withContext(Dispatchers.IO) { save() }
+            if (credentials == null) {
+                toastError(R.string.toast_proxy_credentials_failed)
+            } else {
+                SettingsChangeManager.makeRestartService()
+                onSaved(credentials)
+            }
+        }
+    }
+
+    /**
+     * Validates a login or a password of the local proxy typed by the user.
+     * Shows error toast when an empty one would open a [shared] proxy to the whole network.
+     * @return The trimmed value if valid, null otherwise.
+     */
+    fun validateProxyCredential(value: String, shared: Boolean): String? {
+        val credential = value.trim()
+        return if (credential.isEmpty() && shared) {
+            toastError(R.string.toast_proxy_credentials_required)
+            null
+        } else {
+            credential
         }
     }
 
