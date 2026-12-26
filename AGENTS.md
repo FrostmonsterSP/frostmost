@@ -290,7 +290,8 @@ them, and do not write a new clickable-plus-background combination by hand.
   It opens the compact menu or expands the wide rail. Rules and Apps open windows. There is no Servers row: the
   second line of the card's panel opens the servers window or does what it says (cancel, choose another server,
   explain the failure). The subscription name opens the list of subscriptions. The rest of the card, the power glyph
-  included, toggles the VPN.
+  included, toggles the VPN. So does a tap on the picture; a long press on it opens the servers window in every state
+  (`homePictureControl`). Its spoken name must differ from the one of the card's line, which has another action.
 - `HomeStatus` has ten values, decided in one place (`HomeSwitchModel`, `HomeModels`). "Connected" means that the
   server has answered: a running core alone is `CHECKING`, and no answer is `UNREACHABLE`. Do not map
   "the service started" to "connected".
@@ -308,7 +309,8 @@ them, and do not write a new clickable-plus-background combination by hand.
   part; a new label must do the same. Only a subscription or server name too long for two lines may end in an ellipsis.
 - The picture (`ui/main/scene/`) is shown wherever 40 dp are free and is the first of the blocks to give way. A scene gets only
   `SceneTarget`, a size and colours, and knows nothing of subscriptions or the service. It allocates nothing per frame,
-  and endless animation runs only in the waiting states. An unknown stored scene reads as the default one.
+  and endless animation runs only in the waiting states. A logo is drawn as a path (`SceneMark`), never through a
+  `Painter`: that one keeps a bitmap in the small units of the scene, and the canvas enlarges it into a blur. An unknown stored scene reads as the default one.
 - The navigation stack, the search text and the shown group must survive rotation; keys are domain ids
   (group id, server GUID), never list positions.
 - A phone held upright keeps the rows, the card and its actions at the bottom edge; every other window
@@ -380,8 +382,8 @@ the file's timestamp before installing it.
   The applied selection enables bypass and must reach a running VPN through service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.1` (code 771); `1.0.2` was never released. The next build in `develop` needs a code of 772
-  or higher and an `rc` name: `develop` does not publish a release name. A hotfix of an older version
+- The latest release is `1.1` (code 771); `1.0.2` was never released. `develop` builds `1.1.1rc1` (code 772); the next build
+  there needs a higher code and an `rc` name: `develop` does not publish a release name. A hotfix of an older version
   needs a code below the one in `develop`, or unstable builds are offered it.
 - The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.
   It compares `commitTime` and `versionCode` of the release's `update.json` (`ReleaseManifest`) with
