@@ -11,12 +11,14 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import org.mockito.MockedStatic
 import org.mockito.Mockito.mockStatic
 import pro.depworks.frostmost.dto.UrlContentRequest
 import pro.depworks.frostmost.handler.MmkvStorageTestCase
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetAddress
@@ -146,6 +148,26 @@ class HttpUtilTlsProxyTest : MmkvStorageTestCase() {
         assertFalse(HttpUtil.downloadToFile(UrlContentRequest(url = origin.url("/list"), timeout = 5000), File(dir, "f"), httpsOnly = true))
 
         assertEquals(0, plain.requests.size, "the plain HTTP target must not be requested")
+    }
+
+    @Test
+    fun aSubscriptionIsNotRedirectedFromHttpsToHttp() {
+        val plain = FakePlain { ok("servers") }
+        val origin = tls { redirect(plain.url("/sub")) }
+
+        assertThrows<IOException> {
+            HttpUtil.getUrlContentWithUserAgent(UrlContentRequest(url = origin.url("/sub"), timeout = 5000))
+        }
+
+        assertEquals(0, plain.requests.size, "the plain HTTP target must not be requested")
+    }
+
+    @Test
+    fun aSubscriptionFollowsAnHttpsToHttpsRedirect() {
+        val target = tls { ok("servers") }
+        val origin = tls { redirect(target.url("/sub")) }
+
+        assertEquals("servers", HttpUtil.getUrlContentWithUserAgent(UrlContentRequest(url = origin.url("/sub"), timeout = 5000)))
     }
 
     @Test

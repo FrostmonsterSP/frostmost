@@ -7,8 +7,8 @@ import java.nio.charset.Charset
 import java.util.Base64
 
 /**
- * The `split` deep link transports an http(s) URL to an app-bypass list in its Base64URL payload. Only
- * that host decodes to an http(s) URL — forbidden schemes such as `javascript:`, `file:`, `content:`,
+ * The `split` deep link transports an HTTPS URL to an app-bypass list in its Base64URL payload. Only
+ * that host decodes to such a URL — forbidden schemes such as `javascript:`, `file:`, `content:`,
  * `data:`, and `intent:` are rejected before the address reaches the downloader.
  */
 class SplitDeepLinkTest {
@@ -19,9 +19,10 @@ class SplitDeepLinkTest {
         ImportClassifier.parseSplitDeepLink(scheme, "split", "/${encode(value)}")
 
     @Test
-    fun acceptsHttpAndHttpsUrls() {
+    fun acceptsOnlyHttpsUrls() {
         assertEquals("https://example.com/list", parse("https://example.com/list"))
-        assertEquals("http://example.com/list", parse("http://example.com/list"))
+        assertEquals("HTTPS://example.com/list", parse("HTTPS://example.com/list"))
+        assertNull(parse("http://example.com/list"))
     }
 
     @Test

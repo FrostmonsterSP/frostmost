@@ -742,7 +742,7 @@ class MainViewModel(
     }
 
     /**
-     * Entry for a `split` deep link: downloads the app-bypass list over http(s), parses package names,
+     * Entry for a `split` deep link: downloads the app-bypass list over HTTPS, parses package names,
      * applies them as the Split Tunneling bypass list (enabling bypass mode), and restarts the service.
      * A failed download or an empty/invalid list only shows an error and never changes stored settings.
      */
