@@ -968,7 +968,7 @@ class MainViewModel(
         }
     }
 
-    /** The provider's message was opened: its mark goes until the text changes. */
+    /** The provider's message was closed or opened: it leaves the page until the text changes. */
     private fun readMessage(groupId: String) {
         val hash = uiState.value.groups.firstOrNull { it.id == groupId }?.usageInfo?.announce?.hashCode() ?: return
         _uiState.update { state ->

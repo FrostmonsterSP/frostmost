@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -30,15 +29,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pro.depworks.frostmost.R
@@ -54,16 +53,15 @@ import pro.depworks.frostmost.ui.compose.FrostTextButton
 import pro.depworks.frostmost.ui.compose.frostCardColors
 import pro.depworks.frostmost.ui.compose.FrostActionModal
 
-/** The width from which the two rows stand side by side without wrapping, at the normal text size. */
-private val HOME_PAIRED_ROWS_WIDTH = 480.dp
-
 /**
- * "Rules" and "Apps", side by side where the width allows it. The page never scrolls, so the rows are plain
- * eager content. In a page too low for them they are [compact]: two tiles in one line, each with its value.
+ * "Rules" and "Apps": two compact buttons in one line, each with its value. A long value takes a second line, unless
+ * the page is too [low] for it.
  */
 @Composable
 internal fun HomeConfigurationList(
-    compact: Boolean,
+    low: Boolean,
+    /** Takes the focus of a control above the rows that has gone; it lands on "Rules". */
+    focus: FocusRequester,
     groupId: String,
     onOpenApps: () -> Unit,
     routingAvailable: Boolean,
@@ -103,68 +101,29 @@ internal fun HomeConfigurationList(
     }
     val appsTitle = stringResource(R.string.home_apps)
     val appsValue = appsValue(uiState.apps)
-    if (compact) {
-        val fit = rememberHomeTextFit()
-        val titles = listOf(rulesTitle, appsTitle)
-        val values = listOf(rulesValue, appsValue)
-        val titleFull = MaterialTheme.typography.labelLarge
-        val valueFull = MaterialTheme.typography.labelMedium
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val room = (maxWidth - FrostSpacing.s) / 2 - FrostSpacing.m * 2
-            val titleStyle = remember(fit, titles, titleFull, room) { fit.shrunk(titles, titleFull, room) } ?: titleFull
-            val valueStyle = remember(fit, values, valueFull, room) { fit.shrunk(values, valueFull, room) }
-            Row(horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s)) {
-                CompactRow(
-                    rulesTitle, rulesValue, titleStyle, valueStyle,
-                    onOpen = { choosingRules = true }, onAccent = onAccent, modifier = Modifier.weight(1f),
-                    enabled = routingAvailable,
-                )
-                CompactRow(
-                    appsTitle, appsValue, titleStyle, valueStyle,
-                    onOpen = { choosingApps = true }, onAccent = onAccent, modifier = Modifier.weight(1f),
-                )
-            }
-        }
-        return
-    }
-    val rules = @Composable { modifier: Modifier, width: Dp ->
-        SectionRow(
-            title = rulesTitle,
-            value = rulesValue,
-            onOpen = { choosingRules = true },
-            onAccent = onAccent,
-            modifier = modifier,
-            width = width,
-            enabled = routingAvailable,
-        )
-    }
-    val apps = @Composable { modifier: Modifier, width: Dp ->
-        SectionRow(
-            title = appsTitle,
-            value = appsValue,
-            onOpen = { choosingApps = true },
-            onAccent = onAccent,
-            modifier = modifier,
-            width = width,
-        )
-    }
-    val fontScale = LocalDensity.current.fontScale
+    val fit = rememberHomeTextFit()
+    val titles = listOf(rulesTitle, appsTitle)
+    val values = listOf(rulesValue, appsValue)
+    val titleFull = MaterialTheme.typography.labelLarge
+    val valueFull = MaterialTheme.typography.labelMedium
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= HOME_PAIRED_ROWS_WIDTH * fontScale) {
-            Row(
-                // Both plates take the height of the taller one.
-                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
-            ) {
-                val half = (this@BoxWithConstraints.maxWidth - FrostSpacing.s) / 2
-                rules(Modifier.weight(1f).fillMaxHeight(), half)
-                apps(Modifier.weight(1f).fillMaxHeight(), half)
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(homeGap(FrostSpacing.s, FrostSpacing.xs))) {
-                rules(Modifier.fillMaxWidth(), this@BoxWithConstraints.maxWidth)
-                apps(Modifier.fillMaxWidth(), this@BoxWithConstraints.maxWidth)
-            }
+        val room = (maxWidth - FrostSpacing.s) / 2 - FrostSpacing.m * 2
+        val titleStyle = remember(fit, titles, titleFull, room) { fit.shrunk(titles, titleFull, room) } ?: titleFull
+        val valueStyle = remember(fit, values, valueFull, room, low) {
+            fit.shrunk(values, valueFull, room) ?: if (low) null else fit.shrunk(values, valueFull, room, maxLines = 2)
+        }
+        // Both buttons take the height of the taller one.
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s)) {
+            CompactButton(
+                rulesTitle, rulesValue, titleStyle, valueStyle,
+                onOpen = { choosingRules = true }, onAccent = onAccent,
+                modifier = Modifier.weight(1f).fillMaxHeight().focusRequester(focus),
+                enabled = routingAvailable,
+            )
+            CompactButton(
+                appsTitle, appsValue, titleStyle, valueStyle,
+                onOpen = { choosingApps = true }, onAccent = onAccent, modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
         }
     }
 }
@@ -179,11 +138,11 @@ private fun appsValue(apps: HomeApps): String = when (apps) {
 }
 
 /**
- * A row of a page too low for [SectionRow]: the name over the value, both in [titleStyle] and [valueStyle] that
- * fit the pair. A value that does not fit at all is only spoken.
+ * One of the two buttons: the name over the value, both in [titleStyle] and [valueStyle] that fit the pair. A value
+ * that does not fit at all is only spoken. A button that is not [enabled] is muted and leads nowhere.
  */
 @Composable
-private fun CompactRow(
+private fun CompactButton(
     title: String,
     value: String,
     titleStyle: TextStyle,
@@ -203,76 +162,13 @@ private fun CompactRow(
     ) {
         Column(
             Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .heightIn(min = FrostSpacing.touchTarget)
                 .padding(horizontal = FrostSpacing.m, vertical = FrostSpacing.xs),
             verticalArrangement = Arrangement.Center,
         ) {
             Text(title, style = titleStyle, color = if (enabled) LocalContentColor.current else muted, maxLines = 1)
-            if (valueStyle != null) Text(value, style = valueStyle, color = muted, maxLines = 1)
-        }
-    }
-}
-
-/** The chevron at the end of a row. */
-private val ROW_CHEVRON = 24.dp
-
-/**
- * One row of the home screen: a name, its current [value] and a chevron. A row that is not [enabled] is
- * muted and leads nowhere. The value stands at the end of the line, or under the name when a row of [width]
- * has no room for both. The width is passed in: rows side by side share a height through intrinsics, which
- * a row that measures its own width does not support.
- */
-@Composable
-private fun SectionRow(
-    title: String,
-    value: String,
-    onOpen: () -> Unit,
-    onAccent: Boolean,
-    modifier: Modifier,
-    width: Dp,
-    enabled: Boolean = true,
-) {
-    val muted = sectionMuted(onAccent)
-    val titleStyle = MaterialTheme.typography.titleMedium
-    val valueStyle = MaterialTheme.typography.bodyMedium
-    val fit = rememberHomeTextFit()
-    val chevron = if (enabled) ROW_CHEVRON + FrostSpacing.s else 0.dp
-    val oneLine = fit.width(title, titleStyle) + FrostSpacing.s + fit.width(value, valueStyle) + chevron <=
-        width - FrostSpacing.l * 2
-    FrostSurface(
-        colors = homePlateColors(onAccent),
-        onClick = onOpen,
-        enabled = enabled,
-        modifier = modifier,
-    ) {
-        Row(
-            Modifier
-                .fillMaxSize()
-                .heightIn(min = homeGap(FrostSpacing.rowHeight, FrostSpacing.touchTarget))
-                .padding(horizontal = FrostSpacing.l, vertical = FrostSpacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
-        ) {
-            val name = @Composable { textModifier: Modifier ->
-                Text(title, textModifier, style = titleStyle, color = if (enabled) LocalContentColor.current else muted)
-            }
-            if (oneLine) {
-                name(Modifier.weight(1f))
-                Text(value, style = valueStyle, color = muted)
-            } else {
-                Column(Modifier.weight(1f)) {
-                    name(Modifier)
-                    Text(value, style = valueStyle, color = muted)
-                }
-            }
-            if (enabled) {
-                Icon(
-                    painterResource(R.drawable.ic_chevron_right_24dp),
-                    contentDescription = null,
-                    modifier = Modifier.size(ROW_CHEVRON),
-                )
-            }
+            if (valueStyle != null) Text(value, style = valueStyle, color = muted, maxLines = 2)
         }
     }
 }

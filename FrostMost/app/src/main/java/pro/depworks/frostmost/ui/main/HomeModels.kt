@@ -25,11 +25,14 @@ internal data class HomeCard(
     val info: SubscriptionInfoUiModel?,
     val isManual: Boolean,
     val announce: String?,
-    /** Whether the user has not opened this [announce] yet; it only matters while the page has no room for it. */
+    /** Whether the user has neither closed nor opened this [announce] yet. */
     val announceUnread: Boolean = false,
     /** Index into [HOME_ACCENTS]. */
     val accent: Int,
-)
+) {
+    /** The message the page shows by itself; a closed or read one waits behind the "i" of the card. */
+    val pageMessage: String? get() = announce?.takeIf { announceUnread }
+}
 
 internal enum class HomeAction { UPDATE, CABINET, SUPPORT }
 
