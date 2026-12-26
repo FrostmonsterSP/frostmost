@@ -39,6 +39,7 @@ private fun issueTextRes(issue: ConnectionIssue): Int = when (issue) {
         StartFailure.CONFIG_INVALID -> R.string.home_reason_config
         StartFailure.CORE_FAILED -> R.string.home_reason_core
         StartFailure.VPN_INTERFACE -> R.string.home_reason_interface
+        StartFailure.TUNNEL_FAILED -> R.string.home_reason_tunnel
         StartFailure.TIMEOUT -> R.string.home_reason_timeout
         StartFailure.PERMISSION -> R.string.home_permission_text
         StartFailure.UNKNOWN -> R.string.home_reason_unknown

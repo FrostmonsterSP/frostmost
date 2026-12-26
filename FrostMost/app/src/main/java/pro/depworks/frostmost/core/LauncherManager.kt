@@ -55,15 +55,11 @@ object LauncherManager {
     }
 
     /**
-     * Starts without a screen: boot, Tasker, a restart.
+     * Starts without a screen: boot or a restart.
      * @return The reason when the start could not be requested (the user was told), null otherwise.
      */
-    fun startService(context: Context, guid: String? = null): StartFailure? {
+    fun startService(context: Context): StartFailure? {
         LogUtil.i(AppConfig.TAG, "LauncherManager: startService from ${context::class.java.simpleName}")
-
-        if (guid != null) {
-            MmkvManager.setSelectServer(guid)
-        }
 
         try {
             startContextService(context)
@@ -75,7 +71,9 @@ object LauncherManager {
         return null
     }
 
+    /** The user turns the connection off. It is recorded here as well: a dead daemon records nothing. */
     fun stopService(context: Context) {
+        MmkvManager.encodeSessionOn(false)
         //context.toast(R.string.toast_services_stop)
         MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_STOP, "")
     }
@@ -123,7 +121,6 @@ object LauncherManager {
 
         if (config.insecure == true && config.pinnedCA256.isNullOrEmpty()) {
             context.toastError(R.string.toast_allow_insecure_deprecated)
-            Utils.setClipboard(context, context.getString(R.string.toast_allow_insecure_deprecated))
         }
 
         if (isProxyShared()) context.toast(R.string.toast_warning_pref_proxysharing_short)

@@ -137,7 +137,7 @@ object ProfileConfigManager {
     fun shareFullContent2Clipboard(context: Context, guid: String?): Int {
         try {
             if (guid == null) return -1
-            val result = CoreConfigManager.getV2rayConfig(context, guid)
+            val result = CoreConfigManager.getShareableConfig(context, guid)
             if (result.status) {
                 Utils.setClipboard(context, result.content)
             } else {

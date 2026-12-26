@@ -12,8 +12,10 @@ import com.tencent.mmkv.MMKV
 import com.tencent.mmkv.MMKVHandler
 import com.tencent.mmkv.MMKVLogLevel
 import com.tencent.mmkv.MMKVRecoverStrategic
+import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.AppConfig.DEFAULT_SUBSCRIPTION_ID
 import pro.depworks.frostmost.AppConfig.PREF_IS_BOOTED
+import pro.depworks.frostmost.AppConfig.PREF_SESSION_ON
 import pro.depworks.frostmost.AppConfig.PREF_ROUTING_RULESET
 import pro.depworks.frostmost.AppConfig.TAG
 import pro.depworks.frostmost.BuildConfig
@@ -27,6 +29,7 @@ import pro.depworks.frostmost.dto.entities.SubscriptionCache
 import pro.depworks.frostmost.dto.entities.SubscriptionItem
 import pro.depworks.frostmost.dto.entities.WebDavConfig
 import pro.depworks.frostmost.util.JsonUtil
+import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -922,6 +925,28 @@ object MmkvManager {
         }
     }
 
+    /** Stores the login and the password of the local proxy together, restoring the former ones on failure. */
+    fun encodeProxyCredentials(credentials: ProxyCredentials): Boolean {
+        val pair = mapOf(
+            AppConfig.PREF_SOCKS_USERNAME to credentials.username,
+            AppConfig.PREF_SOCKS_PASSWORD to credentials.password,
+        )
+        synchronized(settingsStorage) {
+            settingsStorage.lock()
+            try {
+                val previous = pair.mapValues { settingsStorage.decodeString(it.key) }
+                if (pair.all { settingsStorage.encode(it.key, it.value) }) return true
+                previous.forEach { (key, value) ->
+                    if (value == null) settingsStorage.remove(key) else settingsStorage.encode(key, value)
+                }
+                LogUtil.e(AppConfig.TAG, "Failed to save the login and password of the local proxy")
+                return false
+            } finally {
+                settingsStorage.unlock()
+            }
+        }
+    }
+
     /**
      * Decodes the settings string.
      *
@@ -1021,13 +1046,31 @@ object MmkvManager {
     }
 
     /**
-     * Decodes the start on boot setting.
-     *
-     * @return Whether to start on boot.
+     * Whether a connection that was on comes back after a reboot or an update of the app.
+     * On unless the user turned it off.
      */
     fun decodeStartOnBoot(): Boolean {
+        return decodeSettingsBool(PREF_IS_BOOTED, true)
+    }
+
+    /** True only when the user turned the setting on; its default does not count. */
+    fun hasChosenStartOnBoot(): Boolean {
         return decodeSettingsBool(PREF_IS_BOOTED, false)
     }
+
+    /**
+     * Records whether the connection is on, in any run mode. The service writes true once the core runs; false
+     * follows a stop by the user and a loss that was reported to them. A service killed by the system changes
+     * nothing, because the user did not turn it off.
+     *
+     * @param on The state, or null to forget it.
+     */
+    fun encodeSessionOn(on: Boolean?) {
+        if (on == null) removeSettings(arrayOf(PREF_SESSION_ON)) else encodeSettings(PREF_SESSION_ON, on.toString())
+    }
+
+    /** @return The recorded state, null when nothing was recorded on this device yet. */
+    fun decodeSessionOn(): Boolean? = decodeSettingsString(PREF_SESSION_ON)?.toBooleanStrictOrNull()
 
     //endregion
 

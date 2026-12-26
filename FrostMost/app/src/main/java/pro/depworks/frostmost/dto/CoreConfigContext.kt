@@ -10,6 +10,8 @@ data class CoreConfigContext(
     val isCustom: Boolean = false,
     val resolvedOutbounds: List<ResolvedOutbound> = emptyList(),
     val routingDomainRules: List<RoutingDomainRule> = emptyList(),
+    /** Built to be given away: without the login of this phone's proxy and closed to the network. */
+    val isForSharing: Boolean = false,
 ) {
     data class ResolvedOutbound(
         val tag: String,

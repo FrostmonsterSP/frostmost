@@ -144,6 +144,20 @@ Zeptun or xray-rust prototype worth building? And are routing decisions the same
   Run: `python3 fmrun.py summarize data/a1.jsonl data/a1e.jsonl | tee data/a1-summary.txt`
   Expected: `a1 hev n = 5`, `a1 xray n = 5`, and a `hev minus xray n = 5` block.
 
+- [ ] **Step 5: Idle wakeups and drain**
+
+  With the VPN on and messengers connected, let the phone sit untouched for 5 minutes, then count the context switches of
+  the daemon over 60 s, twice per variant:
+
+  ```bash
+  A="adb -s <serial> shell run-as pro.depworks.frostmost"
+  PID=$(adb -s <serial> shell pidof pro.depworks.frostmost:daemon)
+  count() { $A sh -c "'cat /proc/$PID/task/*/status'" | awk '/ctxt_switches/{s+=$2} END{print s}'; }
+  a=$(count); sleep 60; b=$(count); awk -v d=$((b - a)) 'BEGIN{print d / 60, "per second"}'
+  ```
+  Then compare the battery drain over one hour with the screen off, the same server and the same apps. A single hour is
+  noisy, so take at least 3 per variant, in turns. Expected from Linux: about 4 per second more with HEV.
+
 ### Task 4: Phase A2 — real server path and mobile network
 
 - [ ] **Step 1:** Run `python3 fmtarget.py --port 17100` on the test server and open the port there.
@@ -204,12 +218,36 @@ Run each scenario once in HEV mode and once in built-in mode.
   Expected: `adb install -r` before each APK change, and 15 valid runs. A run with jumbo off reports
   `"jumbo": "false"` in `raw.mode`.
 
-### Task 7: Phase C — Zeptun prototype (only if Task 9's jumbo rule for Phase B says bridges matter, or on an upload-side complaint)
+### Task 7: Phase C — Zeptun prototype
 
-A separate plan: a `Tun2SocksControl` implementation over Zeptun's JNI, with `protect()` for
-upstream sockets, on `bench/zeptun`. For this tool it is the variant
-`{"name": "zeptun", "hev": false, "requires_library": "libzeptun-jni.so", "apk": "apks/zeptun.apk"}`,
-run against `hev` and `xray` with the same commands as Task 6.
+Zeptun is the first candidate to replace HEV: on Linux it does not wake up with silent sessions (HEV: 4 times a second)
+and costs less CPU per GiB. The prototype can be written without a phone. Whether it ships is decided by Task 9.
+
+**Status: postponed by the owner on 25 December 2026, nothing is written yet.** To resume:
+
+1. Start from a commit that contains `0a1f3ac1` (branch `feat/session-readiness` until it is merged): the prototype
+   relies on `Tun2SocksControl.isTun2SocksRunning()` and on the order of a stop from there.
+2. Look at the releases of [Zeptun](https://github.com/Noisemux/zeptun) and HEV since then. A newer Zeptun may already
+   report its state (step 2), and a newer HEV may no longer wake up with silent sessions. Repeat the idle comparison with
+   `.tmp/geo-tun-research/deliver/measurements/idle.py`; its README says how.
+3. Steps 1–5 need no phone. Step 6 and the decision do.
+
+The branch is `bench/zeptun`, Zeptun is pinned to `v1.1.3` or to the release chosen above. HEV stays the default and the
+fallback.
+
+- [ ] **Step 1: Library.** Build `libzeptun.so` and `libzeptun-jni.so` from the tag for the four ABIs, or take the release
+  files and record their SHA-256. Record the size added to the APK.
+- [ ] **Step 2: State of the engine.** The JNI of 1.1.3 cannot say whether the engine runs: `nativeStart` returns once the
+  thread exists, the result of `zeptun_run` is dropped, and there is no query. `Tun2SocksControl.isTun2SocksRunning()`
+  needs that answer, so patch the JNI to keep the result, and offer the patch to the project.
+- [ ] **Step 3: Ownership of the descriptor.** Read `zeptun_destroy` and settle whether the library closes the descriptor.
+  The JNI neither duplicates nor closes it, and `CoreVpnService` closes its own. `nativeStop` joins the thread.
+- [ ] **Step 4: Adapter.** Implement `Tun2SocksControl` next to `TProxyService`: the same SOCKS5 port and credentials, MTU,
+  IPv6 and idle timeouts as `buildConfig()` there. Upstream is loopback, so check that `protect()` is harmless for it.
+- [ ] **Step 5: Host check.** Start, stop, stop during the start, a second start, a wrong SOCKS5 port, UDP and DNS, IPv6.
+- [ ] **Step 6: Phone.** Run it as the variant
+  `{"name": "zeptun", "hev": false, "requires_library": "libzeptun-jni.so", "apk": "apks/zeptun.apk"}`
+  against `hev` and `xray` with the commands of Task 6, then Task 3 step 5 and all of Task 5.
 
 ### Task 8: Phase D — xray-rust core (only on a memory complaint)
 
@@ -232,9 +270,11 @@ Decision rules, fixed before the data. Every comparison uses one series and bloc
   - no Task 5 scenario fails in built-in mode only.
 - **Jumbo matters on Android** if `hev minus hev-nojumbo` `down_mibps` is positive in at least 4 of 5
   blocks and its median exceeds 10 % of hev's median. Otherwise the Linux download lead of the
-  bridges does not carry over, and Task 7 needs an upload-side complaint to be justified.
-- **Zeptun is worth adding** if the median `up_mibps` beats hev in at least 4 of 5 blocks, with no
-  more than 5 % loss in `down_mibps` and no higher `udp_p95_us` or `par_*_failed`.
+  bridges does not carry over, and Zeptun has to win on upload or on idle drain.
+- **Zeptun replaces HEV** if it gains in at least one way: the median `up_mibps` beats hev in at least 4 of 5 blocks, or
+  the hourly drain with the screen off is lower in every pair. It must not lose in any other: no more than 5 % of
+  `down_mibps`, no higher `udp_p95_us`, `cpu_s_per_gib` or `par_*_failed`, identical routing in Task 2, no failure in
+  Task 5. (Changed on 25 December 2026, before any Android data: idle drain was not a criterion.)
 
 - [ ] Copy `data/` to `.tmp/geo-tun-research/deliver/measurements/android/` with the summaries and
   the device details (`raw.device` of any record). Add SHA256SUMS.

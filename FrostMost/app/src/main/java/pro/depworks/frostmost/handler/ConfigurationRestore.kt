@@ -27,6 +27,9 @@ internal class ConfigurationRestore(
 
         /** False when servers are listed but the profile of none of them can be read. */
         fun hasReadableServers(): Boolean
+
+        /** Whether the connection is on. It belongs to this device, so a backup must not replace it. */
+        var sessionOn: Boolean?
     }
 
     private val unfinishedDir = File(snapshotDir.path + ".tmp")
@@ -47,7 +50,9 @@ internal class ConfigurationRestore(
         }
 
         val restored = try {
-            stores.restoreAll(source) == expected && stores.hasReadableServers()
+            val sessionOn = stores.sessionOn
+            (stores.restoreAll(source) == expected && stores.hasReadableServers())
+                .also { complete -> if (complete) stores.sessionOn = sessionOn }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Restore: failed to copy the backup", e)
             false
@@ -114,6 +119,10 @@ internal class ConfigurationRestore(
             val servers = MmkvManager.decodeAllServerList()
             return servers.isEmpty() || servers.any { MmkvManager.decodeServerConfig(it) != null }
         }
+
+        override var sessionOn: Boolean?
+            get() = MmkvManager.decodeSessionOn()
+            set(value) = MmkvManager.encodeSessionOn(value)
     }
 
     companion object {

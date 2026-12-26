@@ -2,6 +2,7 @@ package pro.depworks.frostmost.handler
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
@@ -59,7 +60,8 @@ class SettingsResetTest : MmkvStorageTestCase() {
 
         assertEquals(AppConfig.VPN, settingsValues[AppConfig.PREF_MODE])
         assertEquals(AppConfig.DNS_PROXY, settingsValues[AppConfig.PREF_REMOTE_DNS])
-        assertFalse(AppConfig.PREF_SOCKS_PASSWORD in settingsValues)
+        // As on a new installation: a pair of its own, never the former secret.
+        assertNotEquals("secret", checkNotNull(SettingsManager.getProxyCredentials()).password)
         assertFalse(AppConfig.PREF_HOME_SCENE in settingsValues)
         assertEquals(kept, settingsValues.filterKeys(kept::containsKey))
         assertEquals(setOf("group"), subValues.keys.toSet())

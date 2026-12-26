@@ -43,20 +43,30 @@ class TProxyService(
     /**
      * Starts the tun2socks process with the appropriate parameters.
      */
-    override fun startTun2Socks() {
-//        LogUtil.i(AppConfig.TAG, "Starting HevSocks5Tunnel via JNI")
-
-        val configContent = buildConfig()
-        val configFile = File(context.filesDir, "hev-socks5-tunnel.yaml").apply {
-            writeText(configContent)
-        }
-//        LogUtil.i(AppConfig.TAG, "Config file created: ${configFile.absolutePath}")
-        try {
-//            LogUtil.i(AppConfig.TAG, "TProxyStartService...")
-            TProxyStartService(configFile.absolutePath, vpnInterface.fd)
+    override fun startTun2Socks(): Boolean {
+        return try {
+            val configFile = File(context.filesDir, "hev-socks5-tunnel.yaml").apply {
+                writeText(buildConfig())
+            }
+            TProxyStartService(configFile.absolutePath, vpnInterface.fd).also { started ->
+                if (!started) LogUtil.e(AppConfig.TAG, "StartCore-VPN: hev-socks5-tunnel refused to start")
+            }
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "HevSocks5Tunnel exception: ${e.message}")
+            LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to start hev-socks5-tunnel", e)
+            false
+        } catch (e: LinkageError) {
+            // The JNI library is missing or does not match this class.
+            LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to load hev-socks5-tunnel", e)
+            false
         }
+    }
+
+    /** The native flag is cleared when the worker thread ends, a failed setup included. */
+    override fun isTun2SocksRunning(): Boolean = try {
+        TProxyIsRunning()
+    } catch (e: LinkageError) {
+        LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to query hev-socks5-tunnel", e)
+        false
     }
 
     private fun buildConfig(): String {

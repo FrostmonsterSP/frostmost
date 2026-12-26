@@ -28,6 +28,8 @@ import pro.depworks.frostmost.util.JsonUtil
 import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
 import java.io.File
+import java.io.IOException
+import java.security.SecureRandom
 import java.io.FileOutputStream
 import java.util.UUID
 import pro.depworks.frostmost.extension.moveItem
@@ -37,6 +39,9 @@ object SettingsManager {
 
     @Volatile
     private var runtimeSocksPort: Int? = null
+
+    @Volatile
+    private var systemHttpPort: Int? = null
 
     fun initApp(context: Context) {
         ensureDefaultSettings()
@@ -339,6 +344,52 @@ object SettingsManager {
         return MmkvManager.decodeSettingsString(AppConfig.PREF_SOCKS_PASSWORD)?.trim()?.takeIf { it.isNotEmpty() }
     }
 
+    /** The login and the password of the local proxy, null unless both are set: one alone protects nothing. */
+    fun getProxyCredentials(): ProxyCredentials? {
+        return ProxyCredentials(getSocksUsername() ?: return null, getSocksPassword() ?: return null)
+    }
+
+    /** Keeps what is set and generates what is missing. Null when the pair could not be saved. */
+    fun ensureProxyCredentials(): ProxyCredentials? =
+        getProxyCredentials() ?: saveProxyCredentials(getSocksUsername(), getSocksPassword())
+
+    /** Replaces both the login and the password. Null when they could not be saved; the former ones then stay. */
+    fun renewProxyCredentials(): ProxyCredentials? = saveProxyCredentials(username = null, password = null)
+
+    private fun saveProxyCredentials(username: String?, password: String?): ProxyCredentials? {
+        val random = SecureRandom()
+        fun generate(alphabet: String, length: Int) =
+            String(CharArray(length) { alphabet[random.nextInt(alphabet.length)] })
+        return ProxyCredentials(
+            username = username ?: generate(PROXY_LOGIN_ALPHABET, length = 8),
+            password = password ?: generate(PROXY_PASSWORD_ALPHABET, length = 16),
+        ).takeIf(MmkvManager::encodeProxyCredentials)
+    }
+
+    /**
+     * Chooses the port Android is told about when a VPN interface is established, null when there is no system proxy.
+     *
+     * ProxyInfo cannot carry a login, so with one set the system proxy gets an HTTP entrance of its own, without a
+     * password and on the loopback only. The port lives as long as the interface: a reloaded core must listen on it again.
+     */
+    fun prepareSystemHttpProxy(enabled: Boolean): Int? {
+        systemHttpPort = null
+        if (!enabled) return null
+        if (getProxyCredentials() == null) return getHttpPort()
+        return try {
+            var port = Utils.findRandomFreePort()
+            while (port == getSocksPort()) port = Utils.findRandomFreePort()
+            systemHttpPort = port
+            port
+        } catch (e: IOException) {
+            LogUtil.e(AppConfig.TAG, "No free port for the system HTTP proxy, the VPN works without it", e)
+            null
+        }
+    }
+
+    /** The port of the separate entrance for the system proxy, null when there is none. */
+    fun getSystemHttpPort(): Int? = systemHttpPort
+
     /**
      * Get the HTTP port.
      * @return The HTTP port.
@@ -592,6 +643,10 @@ object SettingsManager {
     fun confirmsRemoval(): Boolean =
         MmkvManager.decodeSettingsBool(AppConfig.PREF_CONFIRM_REMOVE, true)
 
+    // Without the characters that are easily confused when typed on another device.
+    private const val PROXY_LOGIN_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789"
+    private const val PROXY_PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ$PROXY_LOGIN_ALPHABET"
+
     /** Everything the settings screen changes, and nothing else. */
     private val RESETTABLE_KEYS = arrayOf(
         AppConfig.PREF_SNIFFING_ENABLED, AppConfig.PREF_ROUTE_ONLY_ENABLED,
@@ -630,10 +685,12 @@ object SettingsManager {
      */
     internal fun ensureDefaultSettings() {
         // The mode is written by the first start of every version, so its absence means a new installation.
-        // An existing one keeps its silence about traffic and expiry until the user asks for it.
+        // An existing one keeps its silence about traffic and expiry until the user asks for it, and its local proxy
+        // stays as it was: a password would cut off the apps that already use it.
         if (MmkvManager.decodeSettingsString(AppConfig.PREF_MODE).isNullOrEmpty()) {
             MmkvManager.encodeSettings(AppConfig.PREF_SUBSCRIPTION_TRAFFIC_NOTIFICATION, true)
             MmkvManager.encodeSettings(AppConfig.PREF_SUBSCRIPTION_EXPIRY_NOTIFICATION, true)
+            ensureProxyCredentials()
         }
         // Write defaults in the exact order requested by the user
         ensureDefaultValue(AppConfig.PREF_MODE, VPN)

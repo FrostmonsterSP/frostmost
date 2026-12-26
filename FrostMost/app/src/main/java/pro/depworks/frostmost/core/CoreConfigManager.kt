@@ -33,14 +33,23 @@ object CoreConfigManager {
      */
     fun getV2rayConfig(context: Context, guid: String): ConfigResult = getV2rayConfig(context, guid, null)
 
+    /** The configuration as another device may get it: without the login and password of this phone's proxy. */
+    fun getShareableConfig(context: Context, guid: String): ConfigResult =
+        getV2rayConfig(context, guid, null, isForSharing = true)
+
     /** Use the resolved profile when starting a service. Custom JSON is still read separately by GUID. */
-    internal fun getV2rayConfig(context: Context, guid: String, profile: ProfileItem?): ConfigResult {
+    internal fun getV2rayConfig(
+        context: Context,
+        guid: String,
+        profile: ProfileItem?,
+        isForSharing: Boolean = false,
+    ): ConfigResult {
         try {
             val configContext = if (profile == null) {
                 CoreConfigContextBuilder.build(context, guid)
             } else {
                 CoreConfigContextBuilder.build(context, guid, profile)
-            }
+            }?.copy(isForSharing = isForSharing)
             if (configContext == null) {
                 return ConfigResult(
                     status = false,
@@ -133,6 +142,8 @@ object CoreConfigManager {
             }
         }
 
+        if (!configContext.isForSharing) protectCustomInbounds(json)
+
         if (!needTun()) {
             return JsonUtil.toJsonPretty(json)?.let { ConfigResult(true, configContext.guid, it) } ?: result
         }
@@ -177,6 +188,47 @@ object CoreConfigManager {
     }
 
     /**
+     * Gives the pair of the local proxy to the inbound of a custom configuration the tunnel connects to. With a pair set
+     * HEV offers no other way in, so an inbound without a password would refuse it. An inbound with accounts of its own
+     * and the inbounds on other ports are the user's.
+     */
+    private fun protectCustomInbounds(json: JsonObject) {
+        val credentials = SettingsManager.getProxyCredentials() ?: return
+        val inbounds = json.get("inbounds")?.takeIf { it.isJsonArray }?.asJsonArray ?: return
+        val port = SettingsManager.getSocksPort().toString()
+        for (element in inbounds) {
+            val inbound = element.takeIf { it.isJsonObject }?.asJsonObject ?: continue
+            if (inbound.string("protocol") !in setOf("socks", "mixed") || inbound.string("port") != port) continue
+            val settings = inbound.get("settings")?.takeIf { it.isJsonObject }?.asJsonObject
+                ?: JsonObject().also { inbound.add("settings", it) }
+            if (settings.string("auth") == "password") continue
+            settings.addProperty("auth", "password")
+            settings.add("accounts", JsonArray().apply {
+                add(JsonObject().apply {
+                    addProperty("user", credentials.username)
+                    addProperty("pass", credentials.password)
+                })
+            })
+        }
+        if (SettingsManager.isVpnMode()) {
+            systemHttpInbound()?.let { inbounds.add(JsonUtil.parseString(JsonUtil.toJson(it))) }
+        }
+    }
+
+    private fun JsonObject.string(key: String): String? = get(key)?.takeIf { it.isJsonPrimitive }?.asString
+
+    /** The entrance of the Android system proxy, see [SettingsManager.prepareSystemHttpProxy]. */
+    private fun systemHttpInbound(): V2rayConfig.InboundBean? = SettingsManager.getSystemHttpPort()?.let { port ->
+        V2rayConfig.InboundBean(
+            tag = "system-http",
+            port = port,
+            protocol = EConfigType.HTTP.name.lowercase(),
+            listen = AppConfig.LOOPBACK,
+            settings = V2rayConfig.InboundBean.InSettingsBean(userLevel = 8),
+        )
+    }
+
+    /**
      * Build one unified configuration for every non-custom profile type.
      *
      * The analyzed outbound plan is consumed in order and converted to concrete
@@ -190,7 +242,7 @@ object CoreConfigManager {
         v2rayConfig.log.loglevel = MmkvManager.decodeSettingsString(AppConfig.PREF_LOGLEVEL) ?: "warning"
         v2rayConfig.remarks = primaryResolvedOutbound.profile.remarks
 
-        configureInbounds(v2rayConfig)
+        configureInbounds(v2rayConfig, configContext.isForSharing)
 
         if (v2rayConfig.outbounds.isNotEmpty()) {
             v2rayConfig.outbounds.removeAt(0)
@@ -523,7 +575,7 @@ object CoreConfigManager {
     /**
      * Configure inbound listeners and related runtime options.
      */
-    private fun configureInbounds(v2rayConfig: V2rayConfig) {
+    private fun configureInbounds(v2rayConfig: V2rayConfig, isForSharing: Boolean) {
         val vpn = SettingsManager.isVpnMode()
         val useHev = SettingsManager.isUsingHevTun()
         val forcedByHev = vpn && useHev
@@ -533,24 +585,23 @@ object CoreConfigManager {
         val enableLocalProxy = forcedByHev || forcedBySocksRoot || MmkvManager.decodeSettingsBool(AppConfig.PREF_ENABLE_LOCAL_PROXY, true)
 
         val socksPort = SettingsManager.getSocksPort()
-        val socksUsername = SettingsManager.getSocksUsername()
-        val socksPassword = SettingsManager.getSocksPassword()
+        val credentials = SettingsManager.getProxyCredentials().takeUnless { isForSharing }
         val inbound1 = v2rayConfig.inbounds[0]
         if (inbound1.settings == null) {
             inbound1.settings = V2rayConfig.InboundBean.InSettingsBean()
         }
 
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING) != true) {
+        if (isForSharing || MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING) != true) {
             inbound1.listen = AppConfig.LOOPBACK
         }
         inbound1.port = socksPort
         inbound1.settings?.udp = MmkvManager.decodeSettingsBool(AppConfig.PREF_SOCKS_ENABLE_UDP, AppConfig.DEFAULT_SOCKS_ENABLE_UDP)
-        if (socksUsername != null && socksPassword != null) {
+        if (credentials != null) {
             inbound1.settings?.auth = "password"
             inbound1.settings?.accounts = listOf(
                 V2rayConfig.InboundBean.InSettingsBean.SocksAccountBean(
-                    user = socksUsername,
-                    pass = socksPassword
+                    user = credentials.username,
+                    pass = credentials.password
                 )
             )
         } else {
@@ -579,6 +630,10 @@ object CoreConfigManager {
             inbound2.settings?.auth = null
             inbound2.settings?.udp = null
             v2rayConfig.inbounds.add(inbound2)
+        }
+
+        if (vpn && !isForSharing) {
+            systemHttpInbound()?.let { v2rayConfig.inbounds.add(it.copy(sniffing = inbound1.sniffing)) }
         }
 
         if (!enableLocalProxy) {

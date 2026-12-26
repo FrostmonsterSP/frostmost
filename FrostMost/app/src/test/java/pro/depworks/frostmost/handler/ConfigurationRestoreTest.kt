@@ -24,12 +24,15 @@ class ConfigurationRestoreTest : MmkvStorageTestCase() {
         var readable: () -> Boolean = { true }
         var failAfter = Int.MAX_VALUE
         var backupWorks = true
+        var sessionInBackup: Boolean? = null
+        override var sessionOn: Boolean? = null
 
         override fun backupAll(dir: File): Long = if (backupWorks) copy(live, dir) else 0L
 
         override fun restoreAll(dir: File): Long {
             val limit = failAfter
             failAfter = Int.MAX_VALUE
+            sessionOn = sessionInBackup
             return copy(dir, live, limit)
         }
 
@@ -88,6 +91,17 @@ class ConfigurationRestoreTest : MmkvStorageTestCase() {
         assertTrue(restore.restore(backup))
         assertLive("new")
         assertNoSnapshot()
+    }
+
+    /** Otherwise a phone with the VPN off would connect after its next reboot. */
+    @Test
+    fun theBackupDoesNotDecideWhetherTheVpnIsOnHere() {
+        for (here in listOf(true, false, null)) {
+            stores.sessionOn = here
+            stores.sessionInBackup = here != true
+            assertTrue(restore.restore(backup))
+            assertEquals(here, stores.sessionOn)
+        }
     }
 
     @Test
