@@ -25,20 +25,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -76,7 +73,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.ui.compose.FrostElevation
-import pro.depworks.frostmost.ui.compose.FrostModal
 import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostSurface
@@ -95,7 +91,6 @@ internal class HomeCardActions(
     val onLine: (HomeLine) -> Unit,
     val onChooseSubscription: () -> Unit,
     val onConfigure: (groupId: String) -> Unit,
-    val onReadMessage: (groupId: String) -> Unit,
     /** The centre of the power control in the window, from where the page fills with the accent. */
     val onPowerPlaced: (Offset) -> Unit,
 )
@@ -123,7 +118,7 @@ private val LINE_CHEVRON = 16.dp
  *
  * - The plate is one toggle node with a name, the state in words and one action. The circle and the empty part
  *   of the panel belong to it, so touch, TalkBack, Enter and D-pad centre all reach the same target once.
- * - The name (when there is a choice), the "i", "Configure" and the second line of the panel are buttons of
+ * - The name (when there is a choice), "Configure" and the second line of the panel are buttons of
  *   their own: a child consumes the press before the plate sees it.
  * - The state never changes the height: every text the panel and the captions can show is measured, and the
  *   tallest one holds the place.
@@ -139,7 +134,6 @@ internal fun HomeHeroCard(
     active: Boolean,
     canChoose: Boolean,
     squeeze: HomeCardSqueeze,
-    /** The page has no room for the provider's message, so the card offers it behind an "i". */
     undoMillis: Long,
     actions: HomeCardActions,
     focus: FocusRequester?,
@@ -212,10 +206,9 @@ internal fun HomeHeroCard(
         ) {
             BoxWithConstraints {
                 val fit = rememberHomeTextFit()
-                val hasMessage = !card.announce.isNullOrBlank()
                 val large = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                 // Every card reserves the chevron: the name must not wrap elsewhere on a single one.
-                val free = maxWidth - NAME_CHEVRON - if (hasMessage) FrostSpacing.touchTarget else 0.dp
+                val free = maxWidth - NAME_CHEVRON
                 val labelled = squeeze == HomeCardSqueeze.NONE &&
                     fit.whole(card.name, large, free - configureChipWidth(fit), NAME_LINES)
                 val nameStyle = if (labelled || fit.whole(card.name, large, free - FrostSpacing.touchTarget, NAME_LINES)) {
@@ -250,13 +243,6 @@ internal fun HomeHeroCard(
                                 color = muted,
                             )
                         }
-                    }
-                    // Laid out on every page of the pager, shown on the active one only.
-                    if (hasMessage) {
-                        MessageButton(
-                            card, visible = active, color = onCard,
-                            onRead = { actions.onReadMessage(card.id) },
-                        )
                     }
                     ConfigureChip(
                         name = card.name,
@@ -343,51 +329,6 @@ private fun CardName(name: String, style: TextStyle, color: Color, modifier: Mod
         )
         if (chevron) {
             Icon(painterResource(R.drawable.ic_chevron_right_24dp), null, Modifier.size(NAME_CHEVRON), tint = color)
-        }
-    }
-}
-
-/** The "i" that opens the provider's message; a dot marks a text nobody has opened yet. */
-@Composable
-private fun MessageButton(card: HomeCard, visible: Boolean, color: Color, onRead: () -> Unit) {
-    var open by rememberSaveable(card.id) { mutableStateOf(false) }
-    val title = stringResource(R.string.home_announce_title)
-    val fresh = stringResource(R.string.home_announce_new)
-    Box(
-        Modifier
-            .touchTarget()
-            .size(FrostSpacing.touchTarget)
-            .alpha(if (visible) 1f else 0f)
-            .then(
-                if (visible) {
-                    Modifier
-                        .clip(CircleShape)
-                        .clickable(
-                            onClickLabel = stringResource(R.string.home_announce_open),
-                            role = Role.Button,
-                            onClick = { open = true; onRead() },
-                        )
-                        .semantics { if (card.announceUnread) stateDescription = fresh }
-                } else {
-                    Modifier.clearAndSetSemantics {}
-                },
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(R.drawable.ic_about_24dp), contentDescription = title, tint = color, modifier = Modifier.size(24.dp))
-        if (card.announceUnread) {
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(FrostSpacing.s)
-                    .size(9.dp)
-                    .background(LocalStatusColors.current.warning.chip, CircleShape),
-            )
-        }
-    }
-    if (open) {
-        FrostModal(title = title, onDismiss = { open = false }) {
-            SelectionContainer { Text(card.announce.orEmpty(), style = MaterialTheme.typography.bodyLarge) }
         }
     }
 }
