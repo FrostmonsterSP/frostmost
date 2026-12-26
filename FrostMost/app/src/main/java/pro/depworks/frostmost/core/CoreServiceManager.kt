@@ -132,6 +132,9 @@ object CoreServiceManager {
         val coreRunning = stopJob?.isActive != true && isRunning()
         return when (startDecision(coreRunning, startInFlight, isRecovering)) {
             StartDecision.START -> {
+                // Here and not in the launcher: the system starts the VPN without it, and before the
+                // interface and HEV are set up is the last moment to choose.
+                SettingsManager.refreshRuntimeSocksPort()
                 startAttempt = intent?.getStringExtra(MessageHelper.EXTRA_REQUEST_ID)
                 lastStartFailed = false
                 true

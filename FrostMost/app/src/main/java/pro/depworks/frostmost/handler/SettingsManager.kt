@@ -38,9 +38,6 @@ import kotlin.random.Random
 object SettingsManager {
 
     @Volatile
-    private var runtimeSocksPort: Int? = null
-
-    @Volatile
     private var systemHttpPort: Int? = null
 
     fun initApp(context: Context) {
@@ -320,20 +317,24 @@ object SettingsManager {
     fun getSocksPort(): Int {
         val port =
             if (IsDynamicSocksPort()) {
-                runtimeSocksPort ?: refreshRuntimeSocksPort()
+                MmkvManager.decodeSettingsString(AppConfig.PREF_RUNTIME_SOCKS_PORT)?.toIntOrNull()
+                    ?: refreshRuntimeSocksPort()
             } else {
                 Utils.parseInt(MmkvManager.decodeSettingsString(AppConfig.PREF_SOCKS_PORT), AppConfig.PORT_SOCKS.toInt())
             }
         return port ?: AppConfig.PORT_SOCKS.toInt()
     }
 
+    /**
+     * Chooses the dynamic port, if it is on. Only the process that starts the core may call this for a start:
+     * changing the port under a running core would send every other process to a closed one.
+     */
     @Synchronized
     fun refreshRuntimeSocksPort(): Int? {
-        if (IsDynamicSocksPort()) {
-            runtimeSocksPort = generateRandomSocksPort()
-            return runtimeSocksPort
-        }
-        return null
+        if (!IsDynamicSocksPort()) return null
+        val port = generateRandomSocksPort()
+        MmkvManager.encodeSettings(AppConfig.PREF_RUNTIME_SOCKS_PORT, port.toString())
+        return port
     }
 
     fun getSocksUsername(): String? {

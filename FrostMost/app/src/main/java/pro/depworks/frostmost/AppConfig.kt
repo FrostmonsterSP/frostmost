@@ -80,6 +80,8 @@ object AppConfig {
     const val PREF_ROOT_LAN_SHARING = "pref_root_lan_sharing"
     const val PREF_IS_BOOTED = "pref_is_booted"
     const val PREF_SESSION_ON = "pref_session_on"
+    /** The dynamic port of the local proxy, chosen at a start of the core and read by every process. */
+    const val PREF_RUNTIME_SOCKS_PORT = "runtime_socks_port"
     const val PREF_CHECK_UPDATE_PRE_RELEASE = "pref_check_update_pre_release"
     const val PREF_APP_UPDATE_OFFER = "pref_app_update_offer"
     const val PREF_APP_UPDATE_NOTIFIED = "pref_app_update_notified"

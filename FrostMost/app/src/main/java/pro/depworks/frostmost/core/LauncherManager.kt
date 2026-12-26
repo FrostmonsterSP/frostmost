@@ -117,8 +117,6 @@ object LauncherManager {
             throw CoreStartException(StartFailure.CONFIG_INVALID, context.getString(R.string.toast_config_file_invalid))
         }
 
-        SettingsManager.refreshRuntimeSocksPort()
-
         if (config.insecure == true && config.pinnedCA256.isNullOrEmpty()) {
             context.toastError(R.string.toast_allow_insecure_deprecated)
         }
