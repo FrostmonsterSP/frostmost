@@ -70,6 +70,7 @@ class MainRepository(
                 )
 
                 AppConfig.MSG_STATE_RELOADING -> MainServiceEvent.StateReloading
+                AppConfig.MSG_PROVIDER_MESSAGE_CHANGED -> MainServiceEvent.ProviderMessageChanged
                 AppConfig.MSG_STATE_RELOADED -> MainServiceEvent.StateReloaded
                 AppConfig.MSG_STATE_LOST -> MainServiceEvent.StateLost(
                     LostReason.fromCode(safeIntent.getStringExtra("content"))

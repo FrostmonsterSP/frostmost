@@ -683,6 +683,7 @@
     <string name="home_traffic_left_of">left of %1$s</string>
     <string name="home_traffic_used_unlimited">used, no limit</string>
     <string name="home_traffic_exhausted">no data left</string>
+    <string name="home_announce_empty">No messages from the provider</string>
     <string name="home_announce_new">New</string>
     <string name="home_action_updated">Done</string>
     <string name="home_reason_title_start">VPN didn\'t start</string>

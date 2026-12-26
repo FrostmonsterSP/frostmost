@@ -21,7 +21,7 @@ import pro.depworks.frostmost.ui.compose.FrostSurface
 import pro.depworks.frostmost.ui.compose.FrostSurfaceColors
 import pro.depworks.frostmost.ui.compose.LocalStatusColors
 
-/** The bell of the top bar: the message of the shown subscription; a dot marks a text nobody has opened yet. */
+/** The bell of the top bar: the message of the shown subscription; a dot marks a text of it nobody has opened yet. */
 @Composable
 internal fun MessageBell(colors: FrostSurfaceColors, unread: Boolean, onClick: () -> Unit) {
     val fresh = stringResource(R.string.home_announce_new)

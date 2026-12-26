@@ -1,7 +1,5 @@
 package pro.depworks.frostmost.ui.main
 
-import pro.depworks.frostmost.ui.compose.FrostModal
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -22,6 +20,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.TextStyle
 import pro.depworks.frostmost.handler.SubscriptionInfoParser
 import pro.depworks.frostmost.ui.compose.FrostConfirmModal
+import pro.depworks.frostmost.ui.compose.FrostModal
 import pro.depworks.frostmost.ui.compose.HOME_MOTION_EVENT_MS
 import pro.depworks.frostmost.ui.compose.LocalAppSnackbar
 import pro.depworks.frostmost.ui.main.scene.HomeScene
@@ -51,6 +50,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -111,8 +111,8 @@ import pro.depworks.frostmost.ui.compose.frostRaisedColors
  * Home screen of the fork: which subscription, whether the VPN is on, and how to turn it on.
  * Durable state comes from [MainViewModel]; menus are local.
  *
- * One page for every window: the top bar, the picture, then the configuration rows, the card and its actions in one column. A phone held upright keeps that
- * column at the bottom edge ([homeBlocksAtBottom]), any other window centres it together with the picture. In a
+ * One page for every window: the top bar, the picture, then the configuration rows, the card and its actions in
+ * one column. A phone held upright keeps that column at the bottom edge ([homeBlocksAtBottom]), any other window centres it together with the picture. In a
  * window too low for the column everything but the card moves to its side ([homeBesideCard]). The page never
  * scrolls: what gives way after that is the order of [HomeFit], and then the scale ([homeShrink]).
  *
@@ -236,10 +236,10 @@ internal fun HomeScreen(
 
     // By subscription id: a card swiped away must not leave its window over another one.
     var messageWindow by rememberSaveable { mutableStateOf<String?>(null) }
-    val message = card?.announce
-    if (message != null && messageWindow == card.id) {
+    if (messageWindow == card?.id.orEmpty()) {
         FrostModal(title = stringResource(R.string.home_announce_title), onDismiss = { messageWindow = null }) {
-            SelectionContainer { Text(message, style = MaterialTheme.typography.bodyLarge) }
+            val text = card?.announce ?: stringResource(R.string.home_announce_empty)
+            SelectionContainer { Text(text, style = MaterialTheme.typography.bodyLarge) }
         }
     }
 
@@ -347,13 +347,10 @@ internal fun HomeScreen(
                             onAccent = onAccent,
                             onAdd = { sheet = HomeSheet.Add },
                             onMore = { sheet = HomeSheet.More },
-                            hasMessage = message != null,
                             unread = card?.announceUnread == true,
                             onMessage = {
-                                card?.let {
-                                    messageWindow = it.id
-                                    onAction(MainAction.ReadMessage(it.id))
-                                }
+                                messageWindow = card?.id.orEmpty()
+                                card?.let { onAction(MainAction.ReadMessage(it.id)) }
                             },
                         )
                     },
@@ -453,7 +450,6 @@ private fun HomeTopBar(
     onAccent: Boolean,
     onAdd: () -> Unit,
     onMore: () -> Unit,
-    hasMessage: Boolean,
     unread: Boolean,
     onMessage: () -> Unit,
 ) {
@@ -465,7 +461,8 @@ private fun HomeTopBar(
     BoxWithConstraints {
         val room = maxWidth - FrostSpacing.screenH * 2 - FrostSpacing.touchTarget - FrostSpacing.m -
             (if (branded) FrostSpacing.touchTarget + FrostSpacing.m else 0.dp) -
-            (if (hasMessage) FrostSpacing.touchTarget + FrostSpacing.m else 0.dp)
+            // The bell.
+            (FrostSpacing.touchTarget + FrostSpacing.m)
         val addGrowth = ADD_GLYPH + FrostSpacing.xs + addLabel + FrostSpacing.m * 2 - FrostSpacing.touchTarget
         val labelled = fit.width(name, full) + addGrowth <= room
         val style = fit.shrunk(listOf(name), full, room)
@@ -483,7 +480,7 @@ private fun HomeTopBar(
             } else {
                 Spacer(Modifier.weight(1f))
             }
-            if (hasMessage) MessageBell(homePlateColors(onAccent, frostRaisedColors()), unread, onMessage)
+            MessageBell(homePlateColors(onAccent, frostRaisedColors()), unread, onMessage)
             AddButton(onAccent = onAccent, labelled = labelled, onClick = onAdd)
         }
     }
