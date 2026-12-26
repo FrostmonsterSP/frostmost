@@ -338,6 +338,12 @@ internal fun HomeScreen(
                                     kind == HomeSceneKind.BRIDGE || kind == HomeSceneKind.AURORA -> SceneFade.BOTTOM
                                     else -> SceneFade.NONE
                                 },
+                                modifier = Modifier.homePictureControl(
+                                    connection = connection,
+                                    ring = page.content,
+                                    onToggle = cardActions.onToggle,
+                                    onServers = { cardActions.onLine(HomeLine.SERVERS) },
+                                ),
                             )
                         }
                     },
@@ -954,6 +960,14 @@ private fun RowActionButton(
 }
 
 /** Localized name of a connection state; one source for the card, the rail and TalkBack. */
+/** What a tap on the card or on the picture does, in words. */
+@StringRes
+internal fun homeTapLabelRes(status: HomeStatus): Int = when (homeTap(status)) {
+    HomeTap.TURN_ON -> R.string.home_power_on
+    HomeTap.TURN_OFF -> R.string.home_power_off
+    HomeTap.CANCEL -> R.string.home_power_cancel
+}
+
 @StringRes
 internal fun homeStatusLabelRes(status: HomeStatus): Int = when (status) {
     HomeStatus.DISCONNECTED -> R.string.home_status_disconnected

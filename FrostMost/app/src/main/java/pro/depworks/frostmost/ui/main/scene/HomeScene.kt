@@ -43,8 +43,8 @@ private fun sceneDrawing(kind: HomeSceneKind, width: Float, height: Float, seed:
 internal enum class SceneFade { NONE, BOTTOM, SIDES }
 
 /**
- * The picture above the card: it builds a link while the VPN connects and shows where it broke. Decoration
- * only, the card says the same in words, so it has no semantics.
+ * The picture above the card: it builds a link while the VPN connects and shows where it broke. It only draws;
+ * its presses and their names come with the [modifier] of the home screen.
  *
  * It draws a frame only while something changes. The system setting that removes animations makes every change
  * instant, the wait included.
