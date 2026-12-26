@@ -87,7 +87,6 @@ class CoreVpnService : VpnService(), ServiceControl {
             CoreServiceManager.launchStart(this, setUp = ::setupVpnService, tunnel = { mInterface }) {
                 // Start LAN sharing if enabled in settings
                 RootLanSharing.startClientSharing(this)
-                true
             }
         }
         return if (decision.sticky) START_STICKY else START_NOT_STICKY

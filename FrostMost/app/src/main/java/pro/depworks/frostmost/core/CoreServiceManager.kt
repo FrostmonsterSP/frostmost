@@ -97,9 +97,13 @@ object CoreServiceManager {
     @Volatile
     private var nativeCallRunning = false
 
-    /** True from a network change until the core runs again; the core itself is down in between. */
+    /**
+     * True from a network change until the core runs again; the core itself is down in between. Without a network
+     * that lasts until one returns.
+     */
     @Volatile
-    private var isRecovering = false
+    var isRecovering = false
+        private set
 
     /** The UI's id of the start being executed, null for a start by the system, the tile or a restart. */
     @Volatile
@@ -117,6 +121,9 @@ object CoreServiceManager {
 
     /** A start is under way. Its result comes as a message. */
     val isStarting: Boolean get() = activeStart != null
+
+    /** There is something to turn off. A switch outside the app decides by this what a tap on it does. */
+    fun isTurnedOn(): Boolean = isStarting || isRecovering || isRunning()
 
     /**
      * Checks if the V2Ray service is running.
@@ -163,9 +170,8 @@ object CoreServiceManager {
 
             StartDecision.STARTING -> {
                 LogUtil.i(AppConfig.TAG, "$name: start ignored, another one is under way")
-                // Whoever asked last waits for the answer. A root session is up before its rules are.
+                // Whoever asked last waits for the answer.
                 intent?.getStringExtra(MessageHelper.EXTRA_REQUEST_ID)?.let { startAttempt = it }
-                if (coreRunning) MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, "")
             }
 
             StartDecision.CONFIRMED -> Unit
@@ -203,13 +209,16 @@ object CoreServiceManager {
      *
      * @param setUp Takes what the run mode needs before the core. Returns why it failed, or null.
      * @param tunnel The VPN interface [setUp] has established, null in the other run modes.
-     * @param onStarted Runs while the core is up. False means that the session is of no use and has to stop.
+     * @param routeTraffic Leads the traffic to the running core where the VPN interface does not. The session counts
+     * as started only after it. Returns why it failed, or null.
+     * @param onStarted Adds to a started session what it can do without.
      */
     fun launchStart(
         control: ServiceControl,
         setUp: () -> StartFailure? = { null },
         tunnel: () -> ParcelFileDescriptor? = { null },
-        onStarted: () -> Boolean = { true },
+        routeTraffic: () -> StartFailure? = { null },
+        onStarted: () -> Unit = {},
     ) {
         val service = control.getService()
         // Before the start, so that the user can cancel it.
@@ -226,7 +235,8 @@ object CoreServiceManager {
                     awaitPrevious = { awaitPrevious(previous) },
                     setUp = { setUpSession(service, setUp) },
                     startCore = { startCore(service, tunnel()) { activeStart === job } },
-                    commit = { if (commitStart(service, job)) finishStart(control, job, onStarted) },
+                    routeTraffic = routeTraffic,
+                    commit = { if (commitStart(service, job)) finishStart(service, job, onStarted) },
                     fail = { reason -> failStart(control, job, reason) },
                 )
             }
@@ -289,6 +299,7 @@ object CoreServiceManager {
     /** Records and announces the session, unless a stop came first: both take [reloadLock]. */
     private fun commitStart(service: Service, job: Job): Boolean = synchronized(reloadLock) {
         if (activeStart !== job) return false
+        activeStart = null
         MmkvManager.encodeSessionOn(true)
         NotificationManager.showNotification(currentConfig, VpnNotificationState.CONNECTED)
         NotificationManager.cancelLost(service)
@@ -297,13 +308,10 @@ object CoreServiceManager {
         true
     }
 
-    private fun finishStart(control: ServiceControl, job: Job, onStarted: () -> Boolean) {
-        val usable = onStarted()
-        synchronized(reloadLock) {
-            if (activeStart !== job) return
-            activeStart = null
-        }
-        if (usable) confirmStart(control.getService()) else control.stopService()
+    /** The session is up. A stop may have come since, and it waits for this job before it releases anything. */
+    private fun finishStart(service: Service, job: Job, onStarted: () -> Unit) {
+        if (job.isActive) onStarted()
+        if (job.isActive) confirmStart(service)
     }
 
     /**
@@ -333,7 +341,7 @@ object CoreServiceManager {
 
     /** After this the start neither reports nor records anything. [stopCoreLoop] releases what it has taken. */
     private fun cancelStart(): Unit = synchronized(reloadLock) {
-        activeStart?.cancel()
+        startJob?.cancel()
         activeStart = null
     }
 
@@ -831,9 +839,10 @@ object CoreServiceManager {
                 AppConfig.MSG_REGISTER_CLIENT -> {
                     val state = when {
                         isRecovering -> AppConfig.MSG_STATE_RELOADING
-                        isRunning() -> AppConfig.MSG_STATE_RUNNING
                         // Neither "on" nor "off" is true yet, and the result goes to everyone who listens.
+                        // Asked before the core: in root mode it is up while its rules are still being installed.
                         isStarting -> return
+                        isRunning() -> AppConfig.MSG_STATE_RUNNING
                         else -> AppConfig.MSG_STATE_NOT_RUNNING
                     }
                     MessageHelper.sendMsg2UI(serviceControl.getService(), state, "")

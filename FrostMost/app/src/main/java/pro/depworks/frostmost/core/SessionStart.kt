@@ -5,7 +5,7 @@ import kotlinx.coroutines.ensureActive
 
 /**
  * Starts a session off the main thread: waits for the previous one, takes the resources of the run mode ([setUp]),
- * then starts the core. Every step returns why it failed, or null.
+ * then starts the core and leads the traffic to it ([routeTraffic]). Every step returns why it failed, or null.
  *
  * A step blocks and cannot be interrupted, so a stop is noticed between two of them: the call then ends with a
  * cancellation and neither [commit] nor [fail] runs. Whoever cancelled releases the resources after this has ended.
@@ -15,6 +15,7 @@ internal suspend fun runStart(
     awaitPrevious: suspend () -> Boolean,
     setUp: () -> StartFailure?,
     startCore: () -> StartFailure?,
+    routeTraffic: () -> StartFailure?,
     commit: () -> Unit,
     fail: (StartFailure) -> Unit,
 ) {
@@ -23,6 +24,8 @@ internal suspend fun runStart(
     if (failure == null) failure = setUp()
     currentCoroutineContext().ensureActive()
     if (failure == null) failure = startCore()
+    currentCoroutineContext().ensureActive()
+    if (failure == null) failure = routeTraffic()
     currentCoroutineContext().ensureActive()
     if (failure == null) commit() else fail(failure)
 }

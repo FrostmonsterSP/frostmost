@@ -19,12 +19,14 @@ class SessionStartTest {
         awaitPrevious: suspend () -> Boolean = { true },
         setUp: () -> StartFailure? = { null },
         startCore: () -> StartFailure? = { null },
+        routeTraffic: () -> StartFailure? = { null },
     ) {
         job = launch {
             runStart(
                 awaitPrevious = { awaitPrevious().also { steps += "waited" } },
                 setUp = { steps += "setUp"; setUp() },
                 startCore = { steps += "core"; startCore() },
+                routeTraffic = { steps += "route"; routeTraffic() },
                 commit = { steps += "commit" },
                 fail = { steps += "fail:$it" },
             )
@@ -40,7 +42,7 @@ class SessionStartTest {
 
         stopped.complete(Unit)
         runCurrent()
-        assertEquals(listOf("waited", "setUp", "core", "commit"), steps)
+        assertEquals(listOf("waited", "setUp", "core", "route", "commit"), steps)
     }
 
     @Test
@@ -57,6 +59,10 @@ class SessionStartTest {
         steps.clear()
         start(startCore = { StartFailure.CONFIG_INVALID })
         assertEquals(listOf("waited", "setUp", "core", "fail:CONFIG_INVALID"), steps)
+
+        steps.clear()
+        start(routeTraffic = { StartFailure.TUNNEL_FAILED })
+        assertEquals(listOf("waited", "setUp", "core", "route", "fail:TUNNEL_FAILED"), steps)
     }
 
     @Test
@@ -81,5 +87,11 @@ class SessionStartTest {
         steps.clear()
         start(startCore = { job.cancel(); StartFailure.CORE_FAILED })
         assertEquals(listOf("waited", "setUp", "core"), steps)
+    }
+
+    @Test
+    fun aStopWhileTheTrafficIsBeingRoutedAnnouncesNothing() = runTest {
+        start(routeTraffic = { job.cancel(); null })
+        assertEquals(listOf("waited", "setUp", "core", "route"), steps)
     }
 }

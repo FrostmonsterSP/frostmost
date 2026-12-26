@@ -8,8 +8,8 @@ import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.contracts.ServiceControl
 import pro.depworks.frostmost.core.CoreServiceManager
 import pro.depworks.frostmost.core.StartDecision
+import pro.depworks.frostmost.core.StartFailure
 import pro.depworks.frostmost.handler.AppLocaleManager
-import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.NotificationManager
 import pro.depworks.frostmost.root.RootProxyManager
 import pro.depworks.frostmost.util.LogUtil
@@ -49,18 +49,19 @@ class CoreRootService : Service(), ServiceControl {
         LogUtil.i(AppConfig.TAG, "StartCore-Root: command received")
 
         val decision = CoreServiceManager.acceptStart(this, intent, startId)
-        if (decision == StartDecision.START) CoreServiceManager.launchStart(this, onStarted = ::installRules)
+        if (decision == StartDecision.START) CoreServiceManager.launchStart(this, routeTraffic = ::installRules)
         return if (decision.sticky) START_STICKY else START_NOT_STICKY
     }
 
-    /** Runs as the last step of the start, so a stop waits for it before it removes the rules. */
-    private fun installRules(): Boolean {
+    /**
+     * The last step of the start: without the rules the core carries nothing. A stop waits for it before it removes
+     * them.
+     */
+    private fun installRules(): StartFailure? {
         rulesRequested = true
-        if (RootProxyManager.start(this)) return true
-        LogUtil.e(AppConfig.TAG, "StartCore-Root: failed to start root mode, stopping")
-        // The core was up and recorded the session, but without the rules it carried nothing.
-        MmkvManager.encodeSessionOn(false)
-        return false
+        if (RootProxyManager.start(this)) return null
+        LogUtil.e(AppConfig.TAG, "StartCore-Root: the rules could not be installed")
+        return StartFailure.TUNNEL_FAILED
     }
 
     override fun onDestroy() {
