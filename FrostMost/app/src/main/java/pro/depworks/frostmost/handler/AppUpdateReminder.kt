@@ -36,6 +36,7 @@ object AppUpdateReminder {
     private const val WORK_NAME = "app_update_check"
     private const val INTERVAL_HOURS = 24L
     private const val MAX_ATTEMPTS = 3
+    private val REFUSAL_LASTS_MS = TimeUnit.DAYS.toMillis(7)
 
     /**
      * The version the user agreed to update to. Kept in memory only: it hides the window while the
@@ -60,6 +61,8 @@ object AppUpdateReminder {
         source = InstallSourceResolver.resolve(context).kind,
         installed = ReleaseManifest(BuildConfig.VERSION_NAME, BuildConfig.BASE_VERSION_CODE, BuildConfig.COMMIT_TIME),
         dismissedVersion = MmkvManager.decodeSettingsString(AppConfig.PREF_APP_UPDATE_DISMISSED),
+        dismissedAt = MmkvManager.decodeSettingsLong(AppConfig.PREF_APP_UPDATE_DISMISSED_AT, 0),
+        now = System.currentTimeMillis(),
         acceptedVersion = acceptedVersion,
         includeUnstable = includeUnstable(),
     )
@@ -74,21 +77,32 @@ object AppUpdateReminder {
         source: UpdateSource,
         installed: ReleaseManifest,
         dismissedVersion: String?,
+        dismissedAt: Long,
+        now: Long,
         acceptedVersion: String?,
         includeUnstable: Boolean,
     ): AppUpdateOffer? = offer?.takeIf {
         val channel = UpdateCheckerManager.channelFor(installed.versionName, includeUnstable)
+        // A refusal without a time comes from a build up to 1.0.2rc7 and has expired.
+        val refused = it.version == dismissedVersion && now - dismissedAt in 0 until REFUSAL_LASTS_MS
         // The setting may have been turned off, or the update installed, since the check.
         !source.isStore &&
             (!it.isPreRelease || channel == UpdateCheckerManager.UpdateChannel.UNSTABLE) &&
             ReleaseChannel.isUpdate(it.versionCode, it.commitTime, installed.versionCode, installed.commitTime) &&
-            it.version != dismissedVersion && it.version != acceptedVersion
+            !refused && it.version != acceptedVersion
     }
 
-    /** The user refused [version]: neither the notification nor the window offers it again. */
+    /** The user refused [version]: neither the notification nor the window offers it for seven days. */
     fun dismiss(context: Context, version: String) {
-        MmkvManager.encodeSettings(AppConfig.PREF_APP_UPDATE_DISMISSED, version)
+        storeRefusal(version, System.currentTimeMillis())
         cancelNotification(context)
+    }
+
+    /** Forgets the notification that was shown, so one more comes when the refusal expires. */
+    internal fun storeRefusal(version: String, now: Long) {
+        MmkvManager.encodeSettings(AppConfig.PREF_APP_UPDATE_DISMISSED_AT, now)
+        MmkvManager.encodeSettings(AppConfig.PREF_APP_UPDATE_DISMISSED, version)
+        MmkvManager.encodeSettings(AppConfig.PREF_APP_UPDATE_NOTIFIED, "")
     }
 
     /** The user chose to update; the update screen takes over from here. */
@@ -112,7 +126,7 @@ object AppUpdateReminder {
         MmkvManager.encodeSettings(AppConfig.PREF_APP_UPDATE_OFFER, offer?.let(JsonUtil::toJson).orEmpty())
     }
 
-    /** One notification per version: a check repeated the next day must not bring it back. */
+    /** One notification per version until it is refused: a check repeated the next day must not bring it back. */
     internal fun shouldNotify(offer: AppUpdateOffer?, notifiedVersion: String?): Boolean =
         offer != null && offer.version != notifiedVersion
 

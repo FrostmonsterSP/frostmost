@@ -20,6 +20,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.TextStyle
 import pro.depworks.frostmost.handler.SubscriptionInfoParser
 import pro.depworks.frostmost.ui.compose.FrostConfirmModal
+import pro.depworks.frostmost.ui.compose.FrostModal
 import pro.depworks.frostmost.ui.compose.HOME_MOTION_EVENT_MS
 import pro.depworks.frostmost.ui.compose.LocalAppSnackbar
 import pro.depworks.frostmost.ui.main.scene.HomeScene
@@ -49,6 +50,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -109,8 +111,8 @@ import pro.depworks.frostmost.ui.compose.frostRaisedColors
  * Home screen of the fork: which subscription, whether the VPN is on, and how to turn it on.
  * Durable state comes from [MainViewModel]; menus are local.
  *
- * One page for every window: the top bar, the picture, then the configuration rows, the card and its actions in one column. A phone held upright keeps that
- * column at the bottom edge ([homeBlocksAtBottom]), any other window centres it together with the picture. In a
+ * One page for every window: the top bar, the picture, then the configuration rows, the card and its actions in
+ * one column. A phone held upright keeps that column at the bottom edge ([homeBlocksAtBottom]), any other window centres it together with the picture. In a
  * window too low for the column everything but the card moves to its side ([homeBesideCard]). The page never
  * scrolls: what gives way after that is the order of [HomeFit], and then the scale ([homeShrink]).
  *
@@ -232,6 +234,15 @@ internal fun HomeScreen(
     }
     (uiState.importState as? HomeImportState.Confirm)?.let { HomeLinkConfirm(it, onAction) }
 
+    // By subscription id: a card swiped away must not leave its window over another one.
+    var messageWindow by rememberSaveable { mutableStateOf<String?>(null) }
+    if (messageWindow == card?.id.orEmpty()) {
+        FrostModal(title = stringResource(R.string.home_announce_title), onDismiss = { messageWindow = null }) {
+            val text = card?.announce ?: stringResource(R.string.home_announce_empty)
+            SelectionContainer { Text(text, style = MaterialTheme.typography.bodyLarge) }
+        }
+    }
+
     var showReason by rememberSaveable { mutableStateOf(false) }
     uiState.connectionIssue?.takeIf { showReason }?.let { issue ->
         IssueWindow(
@@ -257,7 +268,7 @@ internal fun HomeScreen(
     // Nobody asked for this window, so it waits for the home screen and for the windows the user opened.
     uiState.appUpdate?.let { offer ->
         val free = navigator.selected == null && sheet == null && serversWindowGroup == null && !dialogs.isOpen && !showReason &&
-            !choosingSubscription && !uiState.vpnExplanation &&
+            !choosingSubscription && messageWindow == null && !uiState.vpnExplanation &&
             uiState.shareQRCodeBitmap == null && uiState.pendingRules == null &&
             uiState.importState is HomeImportState.Idle
         if (free) AppUpdateWindow(offer, onAction)
@@ -303,7 +314,6 @@ internal fun HomeScreen(
                     },
                     onChooseSubscription = { choosingSubscription = true },
                     onConfigure = onEditSubscription,
-                    onReadMessage = { onAction(MainAction.ReadMessage(it)) },
                     onPowerPlaced = { powerCentre.value = it },
                 )
                 HomePageLayout(
@@ -337,6 +347,11 @@ internal fun HomeScreen(
                             onAccent = onAccent,
                             onAdd = { sheet = HomeSheet.Add },
                             onMore = { sheet = HomeSheet.More },
+                            unread = card?.announceUnread == true,
+                            onMessage = {
+                                messageWindow = card?.id.orEmpty()
+                                card?.let { onAction(MainAction.ReadMessage(it.id)) }
+                            },
                         )
                     },
                     rows = { low ->
@@ -425,11 +440,19 @@ private fun SystemBarIcons(darkIcons: Boolean) {
 }
 
 /**
- * The name of the app, the menu and "Add". The state of the connection is the card's to tell. The label of
+ * The name of the app, the menu, the bell of the provider's message and "Add". The state of the connection is the
+ * card's to tell. The label of
  * "Add" gives way first; the name is only made smaller, and leaves when it does not fit even then.
  */
 @Composable
-private fun HomeTopBar(page: FrostSurfaceColors, onAccent: Boolean, onAdd: () -> Unit, onMore: () -> Unit) {
+private fun HomeTopBar(
+    page: FrostSurfaceColors,
+    onAccent: Boolean,
+    onAdd: () -> Unit,
+    onMore: () -> Unit,
+    unread: Boolean,
+    onMessage: () -> Unit,
+) {
     val name = stringResource(R.string.app_name)
     val full = MaterialTheme.typography.titleLarge
     val fit = rememberHomeTextFit()
@@ -437,7 +460,9 @@ private fun HomeTopBar(page: FrostSurfaceColors, onAccent: Boolean, onAdd: () ->
     val branded = LocalFrostWindowClass.current == FrostWindowClass.Compact
     BoxWithConstraints {
         val room = maxWidth - FrostSpacing.screenH * 2 - FrostSpacing.touchTarget - FrostSpacing.m -
-            if (branded) FrostSpacing.touchTarget + FrostSpacing.m else 0.dp
+            (if (branded) FrostSpacing.touchTarget + FrostSpacing.m else 0.dp) -
+            // The bell.
+            (FrostSpacing.touchTarget + FrostSpacing.m)
         val addGrowth = ADD_GLYPH + FrostSpacing.xs + addLabel + FrostSpacing.m * 2 - FrostSpacing.touchTarget
         val labelled = fit.width(name, full) + addGrowth <= room
         val style = fit.shrunk(listOf(name), full, room)
@@ -455,6 +480,7 @@ private fun HomeTopBar(page: FrostSurfaceColors, onAccent: Boolean, onAdd: () ->
             } else {
                 Spacer(Modifier.weight(1f))
             }
+            MessageBell(homePlateColors(onAccent, frostRaisedColors()), unread, onMessage)
             AddButton(onAccent = onAccent, labelled = labelled, onClick = onAdd)
         }
     }

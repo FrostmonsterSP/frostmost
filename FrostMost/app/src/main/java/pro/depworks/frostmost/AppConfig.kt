@@ -85,6 +85,7 @@ object AppConfig {
     const val PREF_APP_UPDATE_OFFER = "pref_app_update_offer"
     const val PREF_APP_UPDATE_NOTIFIED = "pref_app_update_notified"
     const val PREF_APP_UPDATE_DISMISSED = "pref_app_update_dismissed"
+    const val PREF_APP_UPDATE_DISMISSED_AT = "pref_app_update_dismissed_at"
     const val PREF_GEO_FILES_SOURCES = "pref_geo_files_sources"
     const val PREF_USE_HEV_TUNNEL = "pref_use_hev_tunnel_v2"
     const val PREF_HEV_TUNNEL_LOGLEVEL = "pref_hev_tunnel_loglevel"
@@ -202,6 +203,7 @@ object AppConfig {
     const val MSG_MEASURE_CONFIG_NOTIFY = 73
     const val MSG_MEASURE_CONFIG_FINISH = 74
 
+    const val MSG_PROVIDER_MESSAGE_CHANGED = 82
     const val MSG_SUB_UPDATE_START = 8
     const val MSG_SUB_UPDATE_CANCEL = 81
 

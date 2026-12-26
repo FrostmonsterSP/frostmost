@@ -166,6 +166,8 @@ class MainViewModel(
 
     private fun handleServiceEvent(event: MainServiceEvent) {
         when (event) {
+            MainServiceEvent.ProviderMessageChanged -> refreshSubscriptionInfo()
+
             MainServiceEvent.StateRunning -> {
                 switchModel.onRunning(true)
                 updateRunningState(true, clearTestingText = false)
@@ -961,7 +963,25 @@ class MainViewModel(
         }
     }
 
-    /** The provider's message was closed or opened: it leaves the page until the text changes. */
+    /** Takes over what an update saved about the subscriptions; their server lists stay as they are. */
+    private fun refreshSubscriptionInfo() {
+        viewModelScope.launch(ioDispatcher) {
+            val stored = dataSource.getSubscriptions().associateBy({ it.guid }, { it.subscription })
+            _uiState.update { state ->
+                state.copy(
+                    groups = state.groups.map { group ->
+                        val item = stored[group.id] ?: return@map group
+                        group.copy(
+                            usageInfo = item.usageInfo?.let { SubscriptionInfoParser.withWebPageFallback(it, item.url) },
+                            readAnnounceHash = item.readAnnounceHash,
+                        )
+                    },
+                )
+            }
+        }
+    }
+
+    /** The provider's message was opened: its mark is gone until the text changes. */
     private fun readMessage(groupId: String) {
         val hash = uiState.value.groups.firstOrNull { it.id == groupId }?.usageInfo?.announce?.hashCode() ?: return
         _uiState.update { state ->

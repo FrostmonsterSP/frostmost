@@ -686,6 +686,7 @@
     <string name="home_traffic_left_of">осталось из %1$s</string>
     <string name="home_traffic_used_unlimited">израсходовано, без лимита</string>
     <string name="home_traffic_exhausted">трафик закончился</string>
+    <string name="home_announce_empty">Сообщений от провайдера нет</string>
     <string name="home_announce_new">Новое</string>
     <string name="home_action_updated">Готово</string>
     <string name="home_reason_title_start">VPN не запустился</string>

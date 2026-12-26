@@ -9,6 +9,7 @@ import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.entities.SubscriptionItem
 import pro.depworks.frostmost.enums.NotificationChannelType
+import pro.depworks.frostmost.helper.MessageHelper
 import pro.depworks.frostmost.helper.NotificationHelper
 import pro.depworks.frostmost.ui.main.MainActivity
 import pro.depworks.frostmost.util.LogUtil
@@ -37,6 +38,10 @@ object ProviderMessageNotice {
      * @param fetched The message the update brought.
      */
     fun report(context: Context, subId: String, subRemarks: String, stored: SubscriptionItem?, fetched: String?) {
+        // The screen reads the subscriptions once; this update may be running in another process.
+        if (fetched != stored?.usageInfo?.announce) {
+            MessageHelper.sendMsg2UI(context, AppConfig.MSG_PROVIDER_MESSAGE_CHANGED, "")
+        }
         val text = textToNotify(stored, fetched) ?: return
         try {
             if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {

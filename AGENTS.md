@@ -318,10 +318,11 @@ them, and do not write a new clickable-plus-background combination by hand.
   of the actions), and last the
   whole page is drawn smaller (`homeShrink`). A new block must fit through these steps; do not add a scroll.
 - Gaps shrink in a low window through `homeGap`; a new block on this page must use it.
-- The provider's message is never on the page. The "i" of the card, present whenever there is a message, opens it in a
-  modal; a dot marks a text nobody has opened (`readAnnounceHash`). An update that brings a new text posts one
-  notification per subscription (`ProviderMessageNotice`); the first download and an already read text are silent.
-  The space of the "i" is reserved on every card with a message.
+- The provider's message is never on the page. The bell in the top bar is always there; it opens the shown
+  subscription's message, or says there is none, and a dot marks a text nobody has opened (`readAnnounceHash`). The
+  card carries no control for it. An update that brings a new text posts one notification per subscription
+  (`ProviderMessageNotice`) and tells the open screen to read the subscriptions again; the first download and an
+  already read text are not notified.
 
 ## Group order and the card's rails (learned the hard way)
 
@@ -379,20 +380,22 @@ the file's timestamp before installing it.
   The applied selection enables bypass and must reach a running VPN through service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.0.1` (code 760). `develop` carries the unstable `1.0.2rc7+<sha>` (code 769). Release
-  `1.0.2` needs a code above the last `rc` (770 or higher); a hotfix of an older version needs a code below the one in
-  `develop`, or unstable builds are offered it.
+- The latest release is `1.0.1` (code 760). `develop` carries the unstable `1.1rc1+<sha>` (code 770). The
+  next release is `1.1`, not `1.0.2`; it needs a code above the last `rc` (771 or higher). A hotfix of an older version
+  needs a code below the one in `develop`, or unstable builds are offered it.
 - The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.
   It compares `commitTime` and `versionCode` of the release's `update.json` (`ReleaseManifest`) with
   `BuildConfig.COMMIT_TIME` and `BASE_VERSION_CODE`. Do not bring back a comparison of version names, and do not use
   `BuildConfig.VERSION_CODE` here: it carries the ABI offset. A failed request is an error, never "no update".
+- "Not now" on an update offer lasts seven days (`AppUpdateReminder.storeRefusal`), then one more notification comes.
+  Do not make it permanent: a swiped notification would leave the user on the old version until the next release.
 - A copy installed by Google Play or an F-Droid client (`InstallSourceResolver`) must not read GitHub; its store
   updates it.
 - CI publishes every push to `master` as a stable release tagged with `versionName`, and every push to `develop`
   replaces the one release tagged `unstable` (`.github/scripts/publish-unstable.sh`; its test needs no network). Both
   carry `update.json`; change its fields together with `ReleaseManifest`. Builds up to
   `1.0.2rc4` do not know the tag `unstable`: they are offered only a release whose tag equals its `versionName`. `rc5`
-  was never published; if such a release is made for them, keep it until `1.0.2` is published.
+  was never published; if such a release is made for them, keep it until `1.1` is published.
 - The updater tries the local proxy before a direct connection, because the app is excluded from its own
   VPN; do not swap the order. `fork.releaseCertSha256` must match the release keystore. A debug build
   cannot be updated to a release: Android reports a package conflict.
