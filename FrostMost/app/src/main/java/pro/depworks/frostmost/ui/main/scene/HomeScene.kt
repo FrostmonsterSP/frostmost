@@ -21,7 +21,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.ui.main.HomeStatus
 import kotlinx.coroutines.currentCoroutineContext
@@ -101,7 +102,8 @@ private fun SceneCanvas(
     seed: Int,
     modifier: Modifier,
 ) {
-    val mark = painterResource(R.drawable.ic_brand_mark)
+    val logo = ImageVector.vectorResource(R.drawable.ic_brand_mark)
+    val mark = remember(logo) { SceneMark(logo) }
     val ink = remember(accent, page, dark, mark) { SceneInk(accent, page, dark, mark) }
     // The hills and the arches are wider than the place they are shown in.
     Canvas(modifier.clipToBounds().drawWithCache {
