@@ -365,6 +365,9 @@ the file's timestamp before installing it.
   settings page must be added there, and data (subscriptions, servers, rules, chosen apps) must not.
 - A failed reload after a network change is retried after 2 and 5 seconds; then the service stops fully and reports
   `MSG_STATE_LOST`. Start failures carry a `StartFailure` code, never the text of an exception.
+- The local proxy has a random login and password, created by a new installation (`ensureDefaultSettings`) and never by an
+  update. Read them through `SettingsManager.getProxyCredentials`; opening the proxy to the LAN requires them. HEV with a
+  pair refuses an inbound without one, so every inbound HEV connects to must carry it, custom JSON included.
 - New server subscriptions default to automatic updates every 120 minutes. An explicit user choice
   must survive save/load. The split-app URL is global, HTTPS-only, and supplies exact Android package
   names, one per line. A rejected or empty response must retain the previously applied selection.
