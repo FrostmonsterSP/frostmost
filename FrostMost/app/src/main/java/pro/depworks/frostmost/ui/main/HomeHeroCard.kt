@@ -140,7 +140,6 @@ internal fun HomeHeroCard(
     canChoose: Boolean,
     squeeze: HomeCardSqueeze,
     /** The page has no room for the provider's message, so the card offers it behind an "i". */
-    messageHidden: Boolean,
     undoMillis: Long,
     actions: HomeCardActions,
     focus: FocusRequester?,
@@ -252,11 +251,10 @@ internal fun HomeHeroCard(
                             )
                         }
                     }
-                    // Laid out whenever there is a message, shown or not: the name must not wrap again when
-                    // the page finds or loses room for the message.
+                    // Laid out on every page of the pager, shown on the active one only.
                     if (hasMessage) {
                         MessageButton(
-                            card, visible = active && messageHidden, color = onCard,
+                            card, visible = active, color = onCard,
                             onRead = { actions.onReadMessage(card.id) },
                         )
                     }
@@ -349,7 +347,7 @@ private fun CardName(name: String, style: TextStyle, color: Color, modifier: Mod
     }
 }
 
-/** The "i" of a provider message the page has no room for; a dot marks a text nobody has opened yet. */
+/** The "i" that opens the provider's message; a dot marks a text nobody has opened yet. */
 @Composable
 private fun MessageButton(card: HomeCard, visible: Boolean, color: Color, onRead: () -> Unit) {
     var open by rememberSaveable(card.id) { mutableStateOf(false) }

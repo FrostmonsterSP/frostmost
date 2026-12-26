@@ -298,7 +298,7 @@ them, and do not write a new clickable-plus-background combination by hand.
   new row. The card has one height in every state: each text it can show is measured and the tallest one holds the
   place. A new state or text must join that measurement.
 - The accent fills the page only in `CONNECTED`.
-- Every window has the same page: the top bar over the full width, the provider's message under it, the picture, and
+- Every window has the same page: the top bar over the full width, the picture, and
   one column up to 720 dp with the rows, the card and its actions. `homeBlocksAtBottom` picks only the place of that
   column. When it does not fit a wide window together with 112 dp for the picture (`homeBesideCard`), the card keeps
   the left half and everything else, the top bar included, moves to the right. The measured height decides, not the
@@ -306,24 +306,22 @@ them, and do not write a new clickable-plus-background combination by hand.
 - "Rules" and "Apps" are two compact buttons in one row in every window, each with its value under the name.
 - No label of this page is cut. A block measures its text with `HomeTextFit` and drops or moves its least important
   part; a new label must do the same. Only a subscription or server name too long for two lines may end in an ellipsis.
-- The picture (`ui/main/scene/`) is shown wherever 40 dp are free and is the first of the blocks to give way; the
-  provider's message gives way before it. A scene gets only
+- The picture (`ui/main/scene/`) is shown wherever 40 dp are free and is the first of the blocks to give way. A scene gets only
   `SceneTarget`, a size and colours, and knows nothing of subscriptions or the service. It allocates nothing per frame,
   and endless animation runs only in the waiting states. An unknown stored scene reads as the default one.
 - The navigation stack, the search text and the shown group must survive rotation; keys are domain ids
   (group id, server GUID), never list positions.
 - A phone held upright keeps the rows, the card and its actions at the bottom edge; every other window
   centres them together with the picture. The page never scrolls, in any window. What gives way, in order: the
-  provider's message, the picture, the gaps, the blocks move beside the card (`homeBesideCard`), then the steps of
+  picture, the gaps, the blocks move beside the card (`homeBesideCard`), then the steps of
   `HomeFit` (the second line of the values of "Rules" and "Apps", the label of "Configure", the large figure, the labels
   of the actions), and last the
   whole page is drawn smaller (`homeShrink`). A new block must fit through these steps; do not add a scroll.
 - Gaps shrink in a low window through `homeGap`; a new block on this page must use it.
-- The provider's message is shown right below the top bar, whole or not at all, and only while the picture keeps
-  112 dp (`providerMessageFits`); it never covers the picture. A swipe or its button closes it for good: "closed" and
-  "read" are one stored state (`readAnnounceHash`), and a new text is shown again. A message that does not fit or was
-  closed waits behind the "i" of the card. The space of that "i" is reserved on every card with a message, so the
-  card's height never depends on it.
+- The provider's message is never on the page. The "i" of the card, present whenever there is a message, opens it in a
+  modal; a dot marks a text nobody has opened (`readAnnounceHash`). An update that brings a new text posts one
+  notification per subscription (`ProviderMessageNotice`); the first download and an already read text are silent.
+  The space of the "i" is reserved on every card with a message.
 
 ## Group order and the card's rails (learned the hard way)
 
@@ -373,14 +371,16 @@ the file's timestamp before installing it.
 - The local proxy has a random login and password, created by a new installation (`ensureDefaultSettings`) and never by an
   update. Read them through `SettingsManager.getProxyCredentials`; opening the proxy to the LAN requires them. HEV with a
   pair refuses an inbound without one, so every inbound HEV connects to must carry it, custom JSON included.
+- The dynamic proxy port is chosen only where the daemon accepts a start (`CoreServiceManager.acceptStart`) and stored
+  for all processes. Never keep it in memory or refresh it elsewhere: the running core would be on another port.
 - New server subscriptions default to automatic updates every 120 minutes. An explicit user choice
   must survive save/load. The split-app URL is global, HTTPS-only, and supplies exact Android package
   names, one per line. A rejected or empty response must retain the previously applied selection.
   The applied selection enables bypass and must reach a running VPN through service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.0.1` (code 760). `develop` carries the unstable `1.0.2rc6+<sha>` (code 768). Release
-  `1.0.2` needs a code above the last `rc` (769 or higher); a hotfix of an older version needs a code below the one in
+- The latest release is `1.0.1` (code 760). `develop` carries the unstable `1.0.2rc7+<sha>` (code 769). Release
+  `1.0.2` needs a code above the last `rc` (770 or higher); a hotfix of an older version needs a code below the one in
   `develop`, or unstable builds are offered it.
 - The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.
   It compares `commitTime` and `versionCode` of the release's `update.json` (`ReleaseManifest`) with

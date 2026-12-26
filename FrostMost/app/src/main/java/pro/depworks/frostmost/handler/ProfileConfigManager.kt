@@ -513,7 +513,8 @@ object ProfileConfigManager {
                     it.subscription.remarks = resolveImportedRemarks(it.subscription.remarks, usageInfo?.title)
                 }
                 // The download takes seconds, and the provider's message may have been closed meanwhile.
-                keepReadMessage(it.subscription, MmkvManager.decodeSubscription(it.guid))
+                val stored = MmkvManager.decodeSubscription(it.guid)
+                keepReadMessage(it.subscription, stored)
                 MmkvManager.encodeSubscription(it.guid, it.subscription)
                 SubscriptionUsageAlerts.report(
                     context = FrostMostApplication.application,
@@ -521,6 +522,13 @@ object ProfileConfigManager {
                     subRemarks = it.subscription.remarks,
                     info = usageInfo,
                     nowMillis = System.currentTimeMillis(),
+                )
+                ProviderMessageNotice.report(
+                    context = FrostMostApplication.application,
+                    subId = it.guid,
+                    subRemarks = it.subscription.remarks,
+                    stored = stored,
+                    fetched = usageInfo?.announce,
                 )
                 LogUtil.i(AppConfig.TAG, "Subscription updated: ${it.subscription.remarks}, $count configs")
                 return SubscriptionUpdateResult(

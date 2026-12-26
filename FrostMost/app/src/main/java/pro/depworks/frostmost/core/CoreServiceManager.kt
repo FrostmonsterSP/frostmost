@@ -25,7 +25,6 @@ import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.NotificationManager
 import pro.depworks.frostmost.handler.SelectedProfileResolver
 import pro.depworks.frostmost.handler.SettingsManager
-import pro.depworks.frostmost.handler.SpeedtestManager
 import pro.depworks.frostmost.helper.MessageHelper
 import pro.depworks.frostmost.service.DialerNativeService
 import pro.depworks.frostmost.service.DialerWebviewService
@@ -132,6 +131,9 @@ object CoreServiceManager {
         val coreRunning = stopJob?.isActive != true && isRunning()
         return when (startDecision(coreRunning, startInFlight, isRecovering)) {
             StartDecision.START -> {
+                // Here and not in the launcher: the system starts the VPN without it, and before the
+                // interface and HEV are set up is the last moment to choose.
+                SettingsManager.refreshRuntimeSocksPort()
                 startAttempt = intent?.getStringExtra(MessageHelper.EXTRA_REQUEST_ID)
                 lastStartFailed = false
                 true
@@ -529,7 +531,6 @@ object CoreServiceManager {
     /**
      * Measures the connection delay for the current V2Ray configuration.
      * Tests with primary URL first, then falls back to alternative URL if needed.
-     * Also fetches remote IP information if the delay test was successful.
      */
     private fun measureV2rayDelay(requestId: String) {
         val service = getService() ?: return
@@ -560,13 +561,7 @@ object CoreServiceManager {
             }
 
             ensureActive()
-            val endpoint = if (time >= 0) SpeedtestManager.getRemoteIPInfo() else null
-            val result = ConnectionTestResult(
-                delayMillis = time,
-                errorMessage = errorStr,
-                country = endpoint?.country,
-                ipAddress = endpoint?.ipAddress,
-            )
+            val result = ConnectionTestResult(delayMillis = time, errorMessage = errorStr)
             withContext(Dispatchers.Main.immediate) {
                 if (isRunning()) {
                     MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_RESULT, result, requestId)

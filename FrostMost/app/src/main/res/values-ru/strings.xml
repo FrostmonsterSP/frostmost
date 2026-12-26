@@ -274,10 +274,7 @@
 
     <string name="title_pref_delay_test_url">Сервис проверки реальной задержки</string>
     <string name="summary_pref_delay_test_url" translatable="false">URL</string>
-    <string name="title_pref_real_ping_concurrency">Параллельные тесты реальной задержки</string>
 
-    <string name="title_pref_ip_api_url">Сервис проверки текущего соединения</string>
-    <string name="summary_pref_ip_api_url" translatable="false">URL</string>
 
     <string name="title_pref_proxy_sharing_enabled">Разрешать соединения из LAN</string>
     <string name="summary_pref_proxy_sharing_enabled">Другие устройства подключаются к прокси по вашему IP-адресу, с логином и паролем ниже. Включайте только в доверенной сети</string>
@@ -609,7 +606,6 @@
     <string name="subscription_update_updating">Обновление подписки: %1$s</string>
     <string name="subscription_update_progress">Тестирование %2$s: %1$s</string>
     <string name="connection_test_empty_message">подробности отсутствуют</string>
-    <string name="value_unknown">неизвестно</string>
     <string name="sub_info_open_support">Открыть ссылку поддержки</string>
     <string name="sub_info_open_page">Открыть страницу подписки</string>
     <string name="sub_info_unlimited">Без ограничений</string>
@@ -647,7 +643,6 @@
     <string name="home_action_support">Поддержка</string>
     <string name="home_announce_title">Сообщение провайдера</string>
     <string name="home_announce_open">Открыть</string>
-    <string name="home_announce_close">Закрыть сообщение провайдера</string>
     <string name="home_rules">Правила</string>
     <string name="home_rules_choose">Выбрать правила</string>
     <string name="home_rules_custom">Свои правила</string>

@@ -230,8 +230,6 @@ fun SettingsScreen(
 
     var isBooted by rememberMmkvBool(AppConfig.PREF_IS_BOOTED, true)
     var delayTestUrl by rememberMmkvString(AppConfig.PREF_DELAY_TEST_URL, "")
-    var realPingConcurrency by rememberMmkvString(AppConfig.PREF_REAL_PING_CONCURRENCY, "16")
-    var ipApiUrl by rememberMmkvString(AppConfig.PREF_IP_API_URL, "")
 
     val isVpn = mode == VPN
     val hevTunEnabled = isVpn && useHevTun
@@ -665,17 +663,6 @@ fun SettingsScreen(
                 title = R.string.title_pref_delay_test_url,
                 value = delayTestUrl,
                 onValueChanged = { delayTestUrl = it },
-            )
-            edit(
-                title = R.string.title_pref_real_ping_concurrency,
-                value = realPingConcurrency,
-                keyboardNumber = true,
-                onValueChanged = { realPingConcurrency = it },
-            )
-            edit(
-                title = R.string.title_pref_ip_api_url,
-                value = ipApiUrl,
-                onValueChanged = { ipApiUrl = it },
             )
         },
         settingsSection(R.string.title_mode_settings) {

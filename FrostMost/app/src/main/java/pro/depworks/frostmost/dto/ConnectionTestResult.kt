@@ -6,6 +6,4 @@ import java.io.Serializable
 data class ConnectionTestResult(
     val delayMillis: Long,
     val errorMessage: String = "",
-    val country: String? = null,
-    val ipAddress: String? = null,
 ) : Serializable

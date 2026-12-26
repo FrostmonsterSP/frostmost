@@ -127,17 +127,16 @@ object ImportClassifier {
 
     /**
      * Decodes and validates the payload of a `split` deep link, i.e. `fmost://split/{base64url}`.
-     * The payload is an http(s) URL to a text file holding Android package names, one per line.
-     * Only http(s) is accepted — forbidden schemes such as `javascript:`, `file:`, `content:`,
-     * `data:`, and `intent:` are rejected before the address reaches the downloader.
+     * The payload is an HTTPS URL to a text file holding Android package names, one per line. The list decides which
+     * apps go around the VPN, so plain HTTP, which anyone on the way can rewrite, is refused like every other scheme.
      *
      * Returns the validated URL, or null when the link is malformed, carries a wrong scheme or host,
-     * or its payload is not an http(s) URL.
+     * or its payload is not an HTTPS URL.
      */
     fun parseSplitDeepLink(scheme: String?, host: String?, encodedPath: String?): String? {
         if (host != HOST_SPLIT) return null
         val payload = parsePayloadDeepLink(scheme, host, encodedPath) ?: return null
-        return payload.takeIf { isHttpUrl(it) }
+        return payload.takeIf { isHttpUrl(it) && it.startsWith("https://", ignoreCase = true) }
     }
 
     /**

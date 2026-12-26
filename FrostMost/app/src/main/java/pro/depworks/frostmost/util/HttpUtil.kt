@@ -148,6 +148,7 @@ object HttpUtil {
      *
      * The custom request headers belong to the origin the user configured. Once a redirect leaves
      * that origin (scheme, host or port), they are no longer sent, also if the chain comes back.
+     * A redirect from HTTPS to HTTP is refused.
      *
      * @param url The URL to fetch content from.
      * @param timeout The timeout value in milliseconds.
@@ -209,10 +210,15 @@ object HttpUtil {
                         if (location.isNullOrEmpty()) {
                             throw IOException("Redirect location not found")
                         }
-                        currentUrl = resolveLocation(currentUrl, location)
-                        if (currentUrl.isNullOrEmpty()) {
+                        val next = resolveLocation(currentUrl, location)
+                        if (next.isNullOrEmpty()) {
                             throw IOException("Failed to resolve redirect location")
                         }
+                        // A subscription asked over HTTPS must not be read over a channel anyone can rewrite.
+                        if (isHttps(currentUrl) && !isHttps(next)) {
+                            throw IOException("Redirect from HTTPS to HTTP refused")
+                        }
+                        currentUrl = next
                         continue
                     }
 
@@ -297,6 +303,8 @@ object HttpUtil {
         val parsed = url.toHttpUrlOrNull() ?: return null
         return "${parsed.scheme}://${parsed.host}:${parsed.port}"
     }
+
+    private fun isHttps(url: String): Boolean = url.toHttpUrlOrNull()?.isHttps == true
 
     private fun resolveLocation(baseUrl: String, raw: String): String? =
         baseUrl.toHttpUrlOrNull()?.resolve(raw)?.toString()

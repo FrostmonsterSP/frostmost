@@ -184,9 +184,11 @@ class RealPingWorkerService internal constructor(
     private companion object {
         const val PROGRESS_INTERVAL_NANOS = 300_000_000L
 
+        /** How many real-delay tests run at once; a TCP connect is cheap, so those run twice as many. */
+        const val TEST_CONCURRENCY = 16
+
         fun newExecutor(onlyTcp: Boolean): ExecutorService {
-            val concurrency = SettingsManager.getRealPingConcurrency()
-            return Executors.newFixedThreadPool(if (onlyTcp) concurrency * 2 else concurrency)
+            return Executors.newFixedThreadPool(if (onlyTcp) TEST_CONCURRENCY * 2 else TEST_CONCURRENCY)
         }
     }
 }

@@ -226,7 +226,8 @@ class MainRepository(
     }
 
     override fun downloadTextContent(url: String): String? =
-        HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = 15000))
+        // The only caller applies an app-bypass list: it must not arrive over plain HTTP.
+        HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = 15000), httpsOnly = true)
 
     override fun updateConfigViaSubAll(): SubscriptionUpdateResult =
         ProfileConfigManager.updateConfigViaSubAll()

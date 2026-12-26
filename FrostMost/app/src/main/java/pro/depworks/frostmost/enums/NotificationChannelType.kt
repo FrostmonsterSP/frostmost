@@ -43,5 +43,12 @@ enum class NotificationChannelType(
         channelNameRes = R.string.notification_channel_vpn_lost,
         notificationId = 16,
         importance = NotificationManager.IMPORTANCE_DEFAULT,
+    ),
+    /** A new message of a subscription's provider; one notification per subscription. */
+    PROVIDER_MESSAGE(
+        channelId = "provider_message_channel",
+        channelNameRes = R.string.home_announce_title,
+        notificationId = 17,
+        importance = NotificationManager.IMPORTANCE_DEFAULT,
     )
 }

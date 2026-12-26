@@ -98,38 +98,6 @@ class HomeWindowTest {
     }
 
     @Test
-    fun providerMessageIsShownOnlyWhole() {
-        fun fits(message: Int, gap: Int, free: Int) = providerMessageFits(message, gap, free, pictureRoom = 0)
-        assertTrue(fits(200, 10, 210))
-        assertFalse(fits(200, 10, 209))
-        assertFalse(fits(1, 0, 0))
-    }
-
-    @Test
-    fun aMessageLeavesThePictureItsRoom() {
-        assertTrue(providerMessageFits(messageHeight = 100, gap = 10, freeHeight = 232, pictureRoom = 122))
-        assertFalse(providerMessageFits(messageHeight = 100, gap = 10, freeHeight = 231, pictureRoom = 122))
-        assertEquals(HOME_PICTURE_ROOM, homePictureHeight(HOME_PICTURE_BESIDE_MESSAGE, page = 640.dp))
-    }
-
-    @Test
-    fun aMessageLeavesOnlyAfterALongDragOrAFlingOutwards() {
-        fun target(offset: Float, velocity: Float = 0f) = messageSwipeTarget(offset, velocity, width = 300f, fling = 400f)
-        assertEquals(0f, target(0f))
-        assertEquals(0f, target(100f))
-        assertEquals(300f, target(101f))
-        assertEquals(-300f, target(-101f))
-        // A fling needs no distance.
-        assertEquals(300f, target(10f, velocity = 400f))
-        assertEquals(-300f, target(-10f, velocity = -400f))
-        // A fling back to the middle keeps the message, however far it was dragged.
-        assertEquals(0f, target(200f, velocity = -400f))
-        assertEquals(0f, target(-200f, velocity = 400f))
-        // Not measured yet.
-        assertEquals(0f, messageSwipeTarget(50f, 900f, width = 0f, fling = 400f))
-    }
-
-    @Test
     fun gapsShrinkWithTheRoomForThem() {
         assertEquals(0f, homeTightness(900.dp, fontScale = 1f))
         assertEquals(0f, homeTightness(760.dp, fontScale = 1f))
