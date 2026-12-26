@@ -23,6 +23,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowNetwork
@@ -93,6 +94,8 @@ class ShadowVpnBuilder {
  * The threads are real as well, so a race between a start and a stop is one here too.
  */
 @Config(application = Application::class, sdk = [35], shadows = [ShadowVpnBuilder::class])
+// Robolectric would make Conscrypt the first security provider of the whole process, and the TLS tests that share it fail.
+@ConscryptMode(ConscryptMode.Mode.OFF)
 abstract class ServiceTestCase {
     protected val app: Application get() = RuntimeEnvironment.getApplication()
     protected val rootDir: File get() = File(app.filesDir, AppConfig.ROOT_RUNTIME_DIR)
