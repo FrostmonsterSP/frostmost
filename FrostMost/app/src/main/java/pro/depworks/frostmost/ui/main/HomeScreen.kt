@@ -338,6 +338,12 @@ internal fun HomeScreen(
                                     kind == HomeSceneKind.BRIDGE || kind == HomeSceneKind.AURORA -> SceneFade.BOTTOM
                                     else -> SceneFade.NONE
                                 },
+                                modifier = Modifier.homePictureControl(
+                                    connection = connection,
+                                    ring = page.content,
+                                    onToggle = cardActions.onToggle,
+                                    onServers = { cardActions.onLine(HomeLine.SERVERS) },
+                                ),
                             )
                         }
                     },
@@ -604,12 +610,13 @@ private val PICTURE_AIR = 10.dp
 
 /**
  * The height of the picture in a page of [page] height with [free] left by the blocks; zero for no picture.
- * It takes the free place, up to a share of the page, and is the first thing to give way.
+ * It takes the free place, up to a share of the page, and is the first thing to give way. [beside] the card there
+ * is no share: a smaller picture would leave an empty strip under the top bar.
  */
-internal fun homePictureHeight(free: Dp, page: Dp): Dp {
+internal fun homePictureHeight(free: Dp, page: Dp, beside: Boolean = false): Dp {
     if (free < PICTURE_LEAST) return 0.dp
     val air = if (free < HOME_PICTURE_ROOM) FrostSpacing.xs else PICTURE_AIR
-    return minOf(free - air, PICTURE_MOST, maxOf(260.dp, page * 0.38f))
+    return minOf(free - air, PICTURE_MOST, if (beside) PICTURE_MOST else maxOf(260.dp, page * 0.38f))
 }
 
 /** Every step shrinks by at least this much, so the steps reach the end. */
@@ -646,8 +653,8 @@ private fun Modifier.floodedPage(neutral: Color, filled: Color, flood: () -> Flo
 /**
  * The one page of the home screen: [header] over the whole width, then [rows],
  * [card] and [actions] in one column, at the bottom edge ([atBottom]) or in the middle of the rest together with
- * the [picture] above them. When [homeBesideCard] says so, the card takes the left half and everything else, in
- * the same order, the right one.
+ * the [picture] above them. When [homeBesideCard] says so, the card takes the middle of the left half and
+ * everything else, in the same order, the right one.
  *
  * There is no scroll: while the blocks are too tall the page gives up the next thing of [HomeFit], then its
  * scale. It never takes anything back before the window changes, so it cannot flip between two states. One layout
@@ -746,17 +753,17 @@ private fun HomePageLayout(
                 val left = if (beside) margin + column.maxWidth + gap else (width - column.maxWidth) / 2
 
                 // The scale of the page is about its blocks: the picture is measured in real dp.
-                val high = with(density) { homePictureHeight(free.toDp(), pageHeight).roundToPx() }
+                val high = with(density) { homePictureHeight(free.toDp(), pageHeight, beside).roundToPx() }
                 val drawn = scene?.takeIf { high > 0 }
                     ?.measure(Constraints.fixed(if (beside) column.maxWidth else width, high))
                 val air = FrostSpacing.xs.roundToPx()
-                val centred = !atBottom && !beside
-                val below = if (centred) (free - if (drawn != null) high + air else 0).coerceAtLeast(0) / 2 else 0
+                val below = if (!atBottom) (free - if (drawn != null) high + air else 0).coerceAtLeast(0) / 2 else 0
                 val groupTop = viewport - bottom - groupHeight - below
 
                 layout(width, viewport) {
                     drawn?.place(if (beside) left else 0, groupTop - air - high)
-                    if (beside) hero.place(margin, (viewport - bottom - hero.height).coerceAtLeast(0))
+                    // In the middle between the system bars, like the blocks beside it.
+                    if (beside) hero.place(margin, (viewport + end.roundToPx() - bottom - hero.height).coerceAtLeast(0) / 2)
                     bar.place(if (beside) left - margin else 0, 0)
                     var y = groupTop
                     group.forEach {
@@ -951,6 +958,14 @@ private fun RowActionButton(
             }
         }
     }
+}
+
+/** What a tap on the card or on the picture does, in words. */
+@StringRes
+internal fun homeTapLabelRes(status: HomeStatus): Int = when (homeTap(status)) {
+    HomeTap.TURN_ON -> R.string.home_power_on
+    HomeTap.TURN_OFF -> R.string.home_power_off
+    HomeTap.CANCEL -> R.string.home_power_cancel
 }
 
 /** Localized name of a connection state; one source for the card, the rail and TalkBack. */

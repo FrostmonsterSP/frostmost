@@ -290,7 +290,8 @@ them, and do not write a new clickable-plus-background combination by hand.
   It opens the compact menu or expands the wide rail. Rules and Apps open windows. There is no Servers row: the
   second line of the card's panel opens the servers window or does what it says (cancel, choose another server,
   explain the failure). The subscription name opens the list of subscriptions. The rest of the card, the power glyph
-  included, toggles the VPN.
+  included, toggles the VPN. So does a tap on the picture; a long press on it opens the servers window in every state
+  (`homePictureControl`). Its spoken name must differ from the one of the card's line, which has another action.
 - `HomeStatus` has ten values, decided in one place (`HomeSwitchModel`, `HomeModels`). "Connected" means that the
   server has answered: a running core alone is `CHECKING`, and no answer is `UNREACHABLE`. Do not map
   "the service started" to "connected".
@@ -308,7 +309,8 @@ them, and do not write a new clickable-plus-background combination by hand.
   part; a new label must do the same. Only a subscription or server name too long for two lines may end in an ellipsis.
 - The picture (`ui/main/scene/`) is shown wherever 40 dp are free and is the first of the blocks to give way. A scene gets only
   `SceneTarget`, a size and colours, and knows nothing of subscriptions or the service. It allocates nothing per frame,
-  and endless animation runs only in the waiting states. An unknown stored scene reads as the default one.
+  and endless animation runs only in the waiting states. A logo is drawn as a path (`SceneMark`), never through a
+  `Painter`: that one keeps a bitmap in the small units of the scene, and the canvas enlarges it into a blur. An unknown stored scene reads as the default one.
 - The navigation stack, the search text and the shown group must survive rotation; keys are domain ids
   (group id, server GUID), never list positions.
 - A phone held upright keeps the rows, the card and its actions at the bottom edge; every other window
@@ -360,6 +362,16 @@ pm clear` gives a true fresh install, and the stored index can be read without r
 `./gradlew :app:assemblePlaystoreDebug` can report success while leaving an older APK in place; check
 the file's timestamp before installing it.
 
+## Tests of the services
+
+- `ServiceLifecycleTest` (every scenario in the three run modes) and `ServiceModeTest` run the real services on the JVM
+  with Robolectric, which needs JUnit 4: extend `ServiceTestCase`, and use `org.junit.Test` only there. They do not
+  replace the device checks of the service guide.
+- `src/test/java/libv2ray/` and `go/` stand in for the core library in every unit test, and `src/test/bin/su` for `su`.
+  A method the app starts to call on the core must be added to the stand-in, or the tests fail with
+  `NoSuchMethodError`. The stand-in must never run the command it is given.
+- Robolectric downloads its Android image to `~/.m2` on the first run, outside of Gradle and `--offline`.
+
 ## Current fork behavior and versioning
 
 - The home row “Приложения” offers three modes over the two existing keys (`pref_per_app_proxy`,
@@ -369,6 +381,9 @@ the file's timestamp before installing it.
   settings page must be added there, and data (subscriptions, servers, rules, chosen apps) must not.
 - A failed reload after a network change is retried after 2 and 5 seconds; then the service stops fully and reports
   `MSG_STATE_LOST`. Start failures carry a `StartFailure` code, never the text of an exception.
+- A start runs off the main thread (`CoreServiceManager.launchStart`), and a session is announced only when it carries
+  traffic: in root mode after its rules. A switch outside the app asks `isTurnedOn()`, never `isRunning()`: a session
+  that waits for a network is on, though its core is down.
 - The local proxy has a random login and password, created by a new installation (`ensureDefaultSettings`) and never by an
   update. Read them through `SettingsManager.getProxyCredentials`; opening the proxy to the LAN requires them. HEV with a
   pair refuses an inbound without one, so every inbound HEV connects to must carry it, custom JSON included.
@@ -380,7 +395,7 @@ the file's timestamp before installing it.
   The applied selection enables bypass and must reach a running VPN through service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.1` (code 771); `1.0.2` was never released. The next build in `develop` needs a code of 772
+- The latest release is `1.1.1` (code 775); `1.0.2` was never released. The next build in `develop` needs a code of 776
   or higher and an `rc` name: `develop` does not publish a release name. A hotfix of an older version
   needs a code below the one in `develop`, or unstable builds are offered it.
 - The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.

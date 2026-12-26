@@ -1,13 +1,15 @@
 package pro.depworks.frostmost.ui.main.scene
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.VectorGroup
+import androidx.compose.ui.graphics.vector.VectorPath
+import androidx.compose.ui.graphics.vector.toPath
 
 private val SHADE = Color(8, 12, 34)
 private val GLOW = Color(0xFFD3F7EA)
@@ -16,15 +18,29 @@ private val GLOW = Color(0xFFD3F7EA)
 internal fun mixColor(from: Color, to: Color, t: Float): Color =
     Color(mix(from.red, to.red, t), mix(from.green, to.green, t), mix(from.blue, to.blue, t))
 
+/**
+ * The outline of a one-colour logo. A vector painter keeps a bitmap of the size it is asked for, and a picture asks
+ * in its own small units before the canvas enlarges them, so the logo came out blurred. A path has no size.
+ */
+internal class SceneMark(logo: ImageVector) {
+    val path = Path().apply { addGroup(logo.root) }
+    val viewport = logo.viewportWidth
+
+    private fun Path.addGroup(group: VectorGroup) {
+        for (node in group) when (node) {
+            is VectorPath -> addPath(node.pathData.toPath())
+            is VectorGroup -> addGroup(node)
+        }
+    }
+}
+
 /** Every colour of a picture, made from the accent of the subscription and the page behind it. */
 internal class SceneInk(
     private val accent: Color,
     private val page: Color,
     private val dark: Boolean,
-    private val mark: Painter,
+    private val mark: SceneMark,
 ) {
-    private val markTint = ColorFilter.tint(accent)
-
     /**
      * The colour of one part: [quiet] of the accent over the page while the VPN is off, and the accent moved
      * by [light] towards white (above zero) or towards shadow (below it) while the page is [lit].
@@ -54,7 +70,10 @@ internal class SceneInk(
         }) {
             drawCircle(Color.White, radius, Offset.Zero, alpha)
             val side = radius * MARK_SHARE
-            translateBy(-side / 2, -side / 2) { with(mark) { draw(Size(side, side), alpha, markTint) } }
+            withTransform({
+                translate(-side / 2, -side / 2)
+                scale(side / mark.viewport, side / mark.viewport, Offset.Zero)
+            }) { drawPath(mark.path, accent, alpha) }
         }
     }
 

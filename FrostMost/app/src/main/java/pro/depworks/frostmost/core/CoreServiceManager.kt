@@ -33,6 +33,7 @@ import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -41,7 +42,6 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import libv2ray.CoreCallbackHandler
@@ -64,13 +64,17 @@ object CoreServiceManager {
     private var networkMonitor: NetworkMonitor? = null
     private val connectionTestScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /**
-     * How long a stop waits for the core before it closes the VPN interface anyway, and how long a start
-     * waits on the main thread for the previous core to release its port.
-     */
+    /** How long a stop waits for the core before it closes the VPN interface anyway. */
     private const val CORE_STOP_TIMEOUT_MS = 2_000L
 
-    // Owns the work that must outlive one service instance: stopping the core and restarting the service.
+    /** How long a start waits for the previous session to end. The screen gives up after 30 seconds. */
+    private const val PREVIOUS_SESSION_TIMEOUT_MS = 10_000L
+
+    /** A service sends itself this command once its session is up, see [confirmStart]. */
+    private const val ACTION_CONFIRM_START = "pro.depworks.frostmost.action.CONFIRM_START"
+
+    // Owns the work that must outlive one service instance: starting and stopping the core, and restarting the
+    // service. A stop cancels the start and waits for it, so a start never outlives its session.
     private val lifecycleScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     // The recovery after a network change. stopCoreLoop() cancels it, a newer handover replaces it.
@@ -81,9 +85,25 @@ object CoreServiceManager {
     @Volatile
     private var stopJob: Job? = null
 
-    /** True from a network change until the core runs again; the core itself is down in between. */
+    /** The last start. A cancelled one can still be inside a native call, so whoever comes next joins it. */
     @Volatile
-    private var isRecovering = false
+    private var startJob: Job? = null
+
+    /** The start whose result still counts, null when it has ended or was cancelled. Set under [reloadLock]. */
+    @Volatile
+    private var activeStart: Job? = null
+
+    /** The core holds its lock for the whole length of a start or a stop, and isRunning() would wait for it. */
+    @Volatile
+    private var nativeCallRunning = false
+
+    /**
+     * True from a network change until the core runs again; the core itself is down in between. Without a network
+     * that lasts until one returns.
+     */
+    @Volatile
+    var isRecovering = false
+        private set
 
     /** The UI's id of the start being executed, null for a start by the system, the tile or a restart. */
     @Volatile
@@ -98,22 +118,20 @@ object CoreServiceManager {
     private var currentVpnInterface: ParcelFileDescriptor? = null
 
     var serviceControl: SoftReference<ServiceControl>? = null
-        set(value) {
-            field = value
-            val service = value?.get()?.getService()
-            CoreNativeManager.initCoreEnv(service)
-            if (service != null && processFinder == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                processFinder = XrayProcessFinder(service)
-                coreController.registerProcessFinder(processFinder)
-            }
-        }
+
+    /** A start is under way. Its result comes as a message. */
+    val isStarting: Boolean get() = activeStart != null
+
+    /** There is something to turn off. A switch outside the app decides by this what a tap on it does. */
+    fun isTurnedOn(): Boolean = isStarting || isRecovering || isRunning()
 
     /**
      * Checks if the V2Ray service is running.
      * A controller that was never created cannot run anything, so it is not created to answer this.
+     * A core that is just starting or stopping does not run; the answer never waits for it.
      * @return True if the service is running, false otherwise.
      */
-    fun isRunning(): Boolean = coreControllerHolder.isInitialized() && coreController.isRunning
+    fun isRunning(): Boolean = !nativeCallRunning && coreControllerHolder.isInitialized() && coreController.isRunning
 
     /**
      * Gets the name of the currently running server.
@@ -124,33 +142,47 @@ object CoreServiceManager {
     /**
      * Decides what [service] does with a start command and answers one that must not start: a second
      * command leaves exactly one core, one VPN interface and one set of root rules.
-     * @return True when the service has to start; the id of the attempt is then remembered for the reply.
+     * @return The decision. On [StartDecision.START] the service has to call [launchStart]; the id of the
+     * attempt is then remembered for the reply.
      */
-    fun acceptStart(service: Service, intent: Intent?, startInFlight: Boolean = false): Boolean {
-        // In this order: while the core is stopping, isRunning() blocks until it is down.
+    fun acceptStart(service: Service, intent: Intent?, startId: Int): StartDecision {
+        val name = service.javaClass.simpleName
         val coreRunning = stopJob?.isActive != true && isRunning()
-        return when (startDecision(coreRunning, startInFlight, isRecovering)) {
+        val decision = startDecision(coreRunning, isStarting, isRecovering, intent?.action == ACTION_CONFIRM_START)
+        when (decision) {
             StartDecision.START -> {
                 // Here and not in the launcher: the system starts the VPN without it, and before the
                 // interface and HEV are set up is the last moment to choose.
                 SettingsManager.refreshRuntimeSocksPort()
                 startAttempt = intent?.getStringExtra(MessageHelper.EXTRA_REQUEST_ID)
                 lastStartFailed = false
-                true
             }
 
             StartDecision.ALREADY_RUNNING -> {
-                LogUtil.i(AppConfig.TAG, "${service.javaClass.simpleName}: core is already running")
+                LogUtil.i(AppConfig.TAG, "$name: core is already running")
                 MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RUNNING, "")
-                false
             }
 
-            StartDecision.IGNORE -> {
-                LogUtil.i(AppConfig.TAG, "${service.javaClass.simpleName}: start ignored, recovering=$isRecovering")
-                if (isRecovering) MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RELOADING, "")
-                false
+            StartDecision.RECOVERING -> {
+                LogUtil.i(AppConfig.TAG, "$name: start ignored, the core is recovering")
+                MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_RELOADING, "")
+            }
+
+            StartDecision.STARTING -> {
+                LogUtil.i(AppConfig.TAG, "$name: start ignored, another one is under way")
+                // Whoever asked last waits for the answer.
+                intent?.getStringExtra(MessageHelper.EXTRA_REQUEST_ID)?.let { startAttempt = it }
+            }
+
+            StartDecision.CONFIRMED -> Unit
+
+            StartDecision.STALE -> {
+                LogUtil.i(AppConfig.TAG, "$name: the session has ended before its confirmation")
+                NotificationManager.cancelNotification()
+                service.stopSelf(startId)
             }
         }
+        return decision
     }
 
     /** Tells the UI why the current start failed. Only the reason travels, never an exception text. */
@@ -168,48 +200,149 @@ object CoreServiceManager {
     }
 
     /**
+     * Starts a session for [control] off the main thread: Android closes a service that keeps its main thread for
+     * longer than 20 seconds, and a slow device needs that long. The result is sent to the UI; after a failure the
+     * service is stopped.
+     *
      * Refer to the official documentation for [registerReceiver](https://developer.android.com/reference/androidx/core/content/ContextCompat#registerReceiver(android.content.Context,android.content.BroadcastReceiver,android.content.IntentFilter,int):
      * `registerReceiver(Context, BroadcastReceiver, IntentFilter, int)`.
-     * Starts the V2Ray core service.
+     *
+     * @param setUp Takes what the run mode needs before the core. Returns why it failed, or null.
+     * @param tunnel The VPN interface [setUp] has established, null in the other run modes.
+     * @param routeTraffic Leads the traffic to the running core where the VPN interface does not. The session counts
+     * as started only after it. Returns why it failed, or null.
+     * @param onStarted Adds to a started session what it can do without.
      */
-    fun startCoreLoop(vpnInterface: ParcelFileDescriptor?): Boolean {
-        val service = getService()
-        if (service == null) {
-            LogUtil.e(AppConfig.TAG, "StartCore-Manager: Service is null")
-            return false
-        }
+    fun launchStart(
+        control: ServiceControl,
+        setUp: () -> StartFailure? = { null },
+        tunnel: () -> ParcelFileDescriptor? = { null },
+        routeTraffic: () -> StartFailure? = { null },
+        onStarted: () -> Unit = {},
+    ) {
+        val service = control.getService()
+        // Before the start, so that the user can cancel it.
+        val mFilter = IntentFilter(AppConfig.BROADCAST_ACTION_SERVICE)
+        mFilter.addAction(Intent.ACTION_SCREEN_ON)
+        mFilter.addAction(Intent.ACTION_SCREEN_OFF)
+        ContextCompat.registerReceiver(service, mMsgReceive, mFilter, Utils.receiverFlags())
 
-        if (!awaitCoreStop() || isRunning()) {
-            LogUtil.w(AppConfig.TAG, "StartCore-Manager: Core already running")
-            reportStartFailure(service, StartFailure.CORE_FAILED)
-            return false
-        }
-
-        var selected: SelectedProfileResolver.Result.Found? = null
-        try {
-            val profile = resolveLaunchProfile()
-            selected = profile
-            doStartCoreLoop(service, vpnInterface, profile)
-            return true
-        } catch (e: Exception) {
-            logLaunchFailure(service, "start", selected?.guid, e)
-            reportStartFailure(service, startFailureOf(e))
-            NotificationManager.cancelNotification()
-            return false
+        synchronized(reloadLock) {
+            val previous = listOfNotNull(stopJob, reloadJob, startJob)
+            lateinit var job: Job
+            job = lifecycleScope.launch(Dispatchers.IO, CoroutineStart.LAZY) {
+                runStart(
+                    awaitPrevious = { awaitPrevious(previous) },
+                    setUp = { setUpSession(service, setUp) },
+                    startCore = { startCore(service, tunnel()) { activeStart === job } },
+                    routeTraffic = routeTraffic,
+                    commit = { if (commitStart(service, job)) finishStart(service, job, onStarted) },
+                    fail = { reason -> failStart(control, job, reason) },
+                )
+            }
+            startJob = job
+            activeStart = job
+            job.start()
         }
     }
 
     /**
      * A restart starts again while the previous core may still be closing its port, and a core started
-     * then would fail. The wait blocks the calling service on purpose and is bounded.
-     * @return False when the previous core is still there.
+     * then would fail.
+     * @return False when the previous session is still there.
      */
-    private fun awaitCoreStop(): Boolean {
-        val pending = synchronized(reloadLock) { listOfNotNull(stopJob, reloadJob) }.filter { it.isActive }
-        if (pending.isEmpty()) return true
-        if (runBlocking { withTimeoutOrNull(CORE_STOP_TIMEOUT_MS) { pending.joinAll() } } != null) return true
+    private suspend fun awaitPrevious(previous: List<Job>): Boolean {
+        if (withTimeoutOrNull(PREVIOUS_SESSION_TIMEOUT_MS) { previous.joinAll() } != null) return true
         LogUtil.w(AppConfig.TAG, "StartCore-Manager: previous core is still stopping")
         return false
+    }
+
+    /** Loads the core library and takes the resources of the run mode. */
+    private fun setUpSession(service: Service, setUp: () -> StartFailure?): StartFailure? = try {
+        CoreNativeManager.initCoreEnv(service)
+        if (processFinder == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            processFinder = XrayProcessFinder(service.applicationContext)
+            coreController.registerProcessFinder(processFinder)
+        }
+        setUp()
+    } catch (e: Exception) {
+        logLaunchFailure(service, "setup", null, e)
+        startFailureOf(e)
+    } catch (e: LinkageError) {
+        // A native library is missing or does not match. The daemon must not crash and be started again for that.
+        LogUtil.e(AppConfig.TAG, "${service.javaClass.simpleName}: setup failed to load a native library", e)
+        StartFailure.CORE_FAILED
+    }
+
+    private fun startCore(service: Service, vpnInterface: ParcelFileDescriptor?, isWanted: () -> Boolean): StartFailure? {
+        if (isRunning()) {
+            LogUtil.w(AppConfig.TAG, "StartCore-Manager: Core already running")
+            return StartFailure.CORE_FAILED
+        }
+        var selected: SelectedProfileResolver.Result.Found? = null
+        return try {
+            val profile = resolveLaunchProfile()
+            selected = profile
+            synchronized(reloadLock) {
+                if (isWanted()) currentVpnInterface = vpnInterface
+            }
+            launchCore(service, vpnInterface, profile, VpnNotificationState.CONNECTING, isWanted)
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logLaunchFailure(service, "start", selected?.guid, e)
+            startFailureOf(e)
+        }
+    }
+
+    /** Records and announces the session, unless a stop came first: both take [reloadLock]. */
+    private fun commitStart(service: Service, job: Job): Boolean = synchronized(reloadLock) {
+        if (activeStart !== job) return false
+        activeStart = null
+        MmkvManager.encodeSessionOn(true)
+        NotificationManager.showNotification(currentConfig, VpnNotificationState.CONNECTED)
+        NotificationManager.cancelLost(service)
+        MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "", startAttempt)
+        startNetworkMonitor(service)
+        true
+    }
+
+    /** The session is up. A stop may have come since, and it waits for this job before it releases anything. */
+    private fun finishStart(service: Service, job: Job, onStarted: () -> Unit) {
+        if (job.isActive) onStarted()
+        if (job.isActive) confirmStart(service)
+    }
+
+    /**
+     * Android may restart a killed service only when its last start command said so, and the command that started the
+     * session was answered before the core ran. This one is answered while it runs.
+     */
+    private fun confirmStart(service: Service) {
+        try {
+            service.startService(Intent(service, service.javaClass).setAction(ACTION_CONFIRM_START))
+        } catch (e: Exception) {
+            // The session works; only a killed process would stay down.
+            LogUtil.w(AppConfig.TAG, "${service.javaClass.simpleName}: start could not be confirmed", e)
+        }
+    }
+
+    /** Not joined with the start: a service that is being destroyed waits for that on the main thread. */
+    private fun failStart(control: ServiceControl, job: Job, reason: StartFailure) {
+        lifecycleScope.launch(Dispatchers.Main) {
+            synchronized(reloadLock) {
+                if (activeStart !== job) return@launch
+                activeStart = null
+            }
+            reportStartFailure(control.getService(), reason)
+            control.stopService()
+        }
+    }
+
+    /** After this the start neither reports nor records anything. [stopCoreLoop] releases what it has taken. */
+    private fun cancelStart(): Unit = synchronized(reloadLock) {
+        startJob?.cancel()
+        activeStart = null
     }
 
     private fun resolveLaunchProfile(): SelectedProfileResolver.Result.Found {
@@ -234,31 +367,12 @@ object CoreServiceManager {
     }
 
     @Throws(Exception::class)
-    private fun doStartCoreLoop(
-        service: Service,
-        vpnInterface: ParcelFileDescriptor?,
-        selection: SelectedProfileResolver.Result.Found,
-    ) {
-        val mFilter = IntentFilter(AppConfig.BROADCAST_ACTION_SERVICE)
-        mFilter.addAction(Intent.ACTION_SCREEN_ON)
-        mFilter.addAction(Intent.ACTION_SCREEN_OFF)
-        ContextCompat.registerReceiver(service, mMsgReceive, mFilter, Utils.receiverFlags())
-
-        currentVpnInterface = vpnInterface
-        launchCore(service, vpnInterface, selection, VpnNotificationState.CONNECTING)
-        MmkvManager.encodeSessionOn(true)
-        NotificationManager.showNotification(currentConfig, VpnNotificationState.CONNECTED)
-        NotificationManager.cancelLost(service)
-        MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "", startAttempt)
-        startNetworkMonitor(service)
-    }
-
-    @Throws(Exception::class)
     private fun launchCore(
         service: Service,
         vpnInterface: ParcelFileDescriptor?,
         selection: SelectedProfileResolver.Result.Found,
         state: VpnNotificationState,
+        isWanted: () -> Boolean,
     ) {
         val (guid, config) = selection
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop for profile $guid")
@@ -267,7 +381,11 @@ object CoreServiceManager {
             throw CoreStartException(StartFailure.CONFIG_INVALID, "Failed to build core configuration")
         }
 
-        currentConfig = config
+        // A stop takes the notification away once. It must not come back after that.
+        whileWanted(isWanted) {
+            currentConfig = config
+            NotificationManager.showNotification(config, state)
+        }
         var tunFd = vpnInterface?.fd ?: 0
         val dialerMode = BrowserDialerMode.from(config.browserDialerMode)
         val dialerAddr = if (dialerMode != null) {
@@ -279,11 +397,10 @@ object CoreServiceManager {
             tunFd = 0
         }
 
-        NotificationManager.showNotification(currentConfig, state)
         if (dialerAddr.isNotNullEmpty()) {
             CoreNativeManager.reconcileBrowserDialer(dialerAddr)
         }
-        coreController.startLoop(result.content, tunFd)
+        nativeCall { coreController.startLoop(result.content, tunFd) }
 
         if (!isRunning()) {
             throw CoreStartException(StartFailure.CORE_FAILED, "Core failed to start")
@@ -312,21 +429,47 @@ object CoreServiceManager {
             else -> {}
         }
 
-        NotificationManager.startSpeedNotification()
+        whileWanted(isWanted) { NotificationManager.startSpeedNotification() }
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core started successfully")
     }
 
+    /** Runs [action] unless the session was stopped; a stop that comes meanwhile waits for it. */
+    private inline fun whileWanted(isWanted: () -> Boolean, action: () -> Unit) = synchronized(reloadLock) {
+        if (!isWanted()) throw CancellationException("The session was stopped")
+        action()
+    }
+
+    /** Starts and stops never overlap: each waits for the one before it. */
+    private inline fun nativeCall(action: () -> Unit) {
+        nativeCallRunning = true
+        try {
+            action()
+        } finally {
+            nativeCallRunning = false
+        }
+    }
+
     /**
-     * Stops the V2Ray core service.
+     * Stops the V2Ray core service, or the start that is under way.
      * Unregisters broadcast receivers, stops notifications, and shuts down plugins.
      * The core itself stops in the background; "stopped" is reported when that is done.
-     * @param releaseInterface Closes the VPN interface the core was started with. It runs off the main thread.
+     * Neither callback runs on the main thread, and both may find nothing to release.
+     * @param timeoutMs How long the core may take before the interface is released anyway.
+     * @param beforeCore Releases what leads traffic to the core. A start has ended by then.
+     * @param releaseInterface Closes the VPN interface the core was started with. It can run twice.
      * @return True if the stop was started, false when there is no service to stop.
      */
-    fun stopCoreLoop(releaseInterface: () -> Unit = {}): Boolean {
+    fun stopCoreLoop(
+        timeoutMs: Long = CORE_STOP_TIMEOUT_MS,
+        beforeCore: () -> Unit = {},
+        releaseInterface: () -> Unit = {},
+    ): Boolean {
         connectionTestScope.coroutineContext.cancelChildren()
+        // First: a start that is still under way must not leave a monitor or a notification behind.
+        cancelStart()
         val service = getService()
         if (service == null) {
+            beforeCore()
             releaseInterface()
             return false
         }
@@ -336,18 +479,11 @@ object CoreServiceManager {
             networkMonitor = null
             isRecovering = false
             reloadJob?.cancel()
+            currentVpnInterface = null
         }
-        currentVpnInterface = null
 
         // The service may be destroyed before the core is down.
-        requestStop(service.applicationContext, releaseInterface)
-
-        // Close existing browser dialer
-        CoreNativeManager.reconcileBrowserDialer("")
-        if (browserDialer != null) {
-            browserDialer!!.stop()
-            browserDialer = null
-        }
+        requestStop(service.applicationContext, timeoutMs, beforeCore, releaseInterface)
 
         NotificationManager.cancelNotification()
 
@@ -360,14 +496,24 @@ object CoreServiceManager {
         return true
     }
 
-    private fun requestStop(context: Context, releaseInterface: () -> Unit): Unit = synchronized(reloadLock) {
+    private fun requestStop(
+        context: Context,
+        timeoutMs: Long,
+        beforeCore: () -> Unit,
+        releaseInterface: () -> Unit,
+    ): Unit = synchronized(reloadLock) {
+        val starting = startJob
         val pending = listOfNotNull(stopJob, reloadJob)
         stopJob = lifecycleScope.launch(Dispatchers.IO) {
             finishStop(
-                timeoutMs = CORE_STOP_TIMEOUT_MS,
+                timeoutMs = timeoutMs,
                 stopCore = {
+                    starting?.join()
+                    // Before the other two: they can need the main thread, which waits for this in root mode.
+                    cleanUp("release of the run mode", beforeCore)
                     // A cancelled reload can still be starting a core on the interface to be closed.
                     pending.joinAll()
+                    cleanUp("stop of the browser dialer", ::stopBrowserDialer)
                     if (isRunning()) stopLoop()
                 },
                 release = releaseInterface,
@@ -379,9 +525,26 @@ object CoreServiceManager {
         }
     }
 
+    /** The core has to stop even when a step before it fails. */
+    private inline fun cleanUp(step: String, action: () -> Unit) {
+        try {
+            action()
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "StartCore-Manager: $step failed", e)
+        }
+    }
+
+    private fun stopBrowserDialer() {
+        // Without a controller no core has run, and asking would load the library.
+        if (coreControllerHolder.isInitialized()) CoreNativeManager.reconcileBrowserDialer("")
+        val dialer = browserDialer ?: return
+        browserDialer = null
+        dialer.stop()
+    }
+
     private fun stopLoop() {
         try {
-            coreController.stopLoop()
+            nativeCall { coreController.stopLoop() }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to stop V2Ray loop", e)
         }
@@ -440,7 +603,7 @@ object CoreServiceManager {
             retryReload(
                 stillCurrent = { networkMonitor === monitor },
                 hasNetwork = { monitor.hasUpstream },
-                reload = { reloadCore(service) },
+                reload = { reloadCore(service) { networkMonitor === monitor } },
             )
         } finally {
             // A stop that came while the core was starting found nothing to stop.
@@ -478,18 +641,21 @@ object CoreServiceManager {
      *
      * @return True if the core is running again.
      */
-    private fun reloadCore(service: Service): Boolean {
+    private fun reloadCore(service: Service, isWanted: () -> Boolean): Boolean {
         var selected: SelectedProfileResolver.Result.Found? = null
         return try {
             LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload start...")
 
-            if (isRunning()) coreController.stopLoop()
+            if (isRunning()) nativeCall { coreController.stopLoop() }
             val profile = resolveLaunchProfile()
             selected = profile
-            launchCore(service, currentVpnInterface, profile, VpnNotificationState.RECOVERING)
+            launchCore(service, currentVpnInterface, profile, VpnNotificationState.RECOVERING, isWanted)
 
             LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload finished")
             true
+        } catch (e: CancellationException) {
+            // Stopped meanwhile. The caller asks for that itself.
+            false
         } catch (e: Exception) {
             logLaunchFailure(service, "reload", selected?.guid, e)
             false
@@ -673,6 +839,9 @@ object CoreServiceManager {
                 AppConfig.MSG_REGISTER_CLIENT -> {
                     val state = when {
                         isRecovering -> AppConfig.MSG_STATE_RELOADING
+                        // Neither "on" nor "off" is true yet, and the result goes to everyone who listens.
+                        // Asked before the core: in root mode it is up while its rules are still being installed.
+                        isStarting -> return
                         isRunning() -> AppConfig.MSG_STATE_RUNNING
                         else -> AppConfig.MSG_STATE_NOT_RUNNING
                     }
@@ -689,8 +858,9 @@ object CoreServiceManager {
 
                 AppConfig.MSG_STATE_STOP -> {
                     LogUtil.i(AppConfig.TAG, "StartCore-Manager: Stop service")
-                    // The notification sends this without LauncherManager, and a start that was still
-                    // running when the user cancelled it has recorded "on" since.
+                    // The notification sends this without LauncherManager, and a start that is still under
+                    // way must not record "on" after it.
+                    cancelStart()
                     MmkvManager.encodeSessionOn(false)
                     serviceControl.stopService()
                 }

@@ -1,0 +1,14 @@
+#!/bin/sh
+# Stand-in for `su`, first on the PATH of the unit tests: it never runs a command. It only notes in <root dir>/su.log
+# which script of RootProxyManager was asked for. `setup.delay` there holds the seconds a setup takes, and
+# `setup.fail` makes it fail.
+path=${2#*\'}
+path=${path%\'*}
+dir=$(dirname "$path")
+name=$(basename "$path" .sh)
+echo "$name" >> "$dir/su.log"
+if [ "$name" = setup_rules ]; then
+    [ -e "$dir/setup.delay" ] && sleep "$(cat "$dir/setup.delay")"
+    [ -e "$dir/setup.fail" ] && exit 1
+fi
+echo "$name done" >> "$dir/su.log"

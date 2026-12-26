@@ -57,7 +57,8 @@ class SessionStopTest {
 
         coreDown.complete(Unit)
         job.join()
-        assertEquals(listOf("release", "report:false"), steps)
+        // A start that hung as well may have opened the interface since. The user hears about the stop once.
+        assertEquals(listOf("release", "report:false", "release"), steps)
         assertFalse(job.isActive)
     }
 

@@ -95,6 +95,10 @@ class HomeWindowTest {
         assertEquals(260.dp, homePictureHeight(500.dp, page = 640.dp))
         assertEquals(380.dp, homePictureHeight(700.dp, page = 1000.dp))
         assertEquals(440.dp, homePictureHeight(900.dp, page = 1300.dp))
+        // Beside the card it takes the whole place, so nothing is left empty under the top bar.
+        assertEquals(350.dp, homePictureHeight(360.dp, page = 540.dp, beside = true))
+        assertEquals(440.dp, homePictureHeight(600.dp, page = 800.dp, beside = true))
+        assertEquals(0.dp, homePictureHeight(39.dp, page = 360.dp, beside = true))
     }
 
     @Test

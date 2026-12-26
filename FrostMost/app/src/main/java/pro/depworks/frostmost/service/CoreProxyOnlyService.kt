@@ -7,6 +7,7 @@ import android.os.IBinder
 import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.contracts.ServiceControl
 import pro.depworks.frostmost.core.CoreServiceManager
+import pro.depworks.frostmost.core.StartDecision
 import pro.depworks.frostmost.handler.AppLocaleManager
 import pro.depworks.frostmost.handler.NotificationManager
 import pro.depworks.frostmost.util.LogUtil
@@ -33,15 +34,9 @@ class CoreProxyOnlyService : Service(), ServiceControl {
         NotificationManager.ensureForeground()
         LogUtil.i(AppConfig.TAG, "StartCore-Proxy: Service command received")
 
-        if (!CoreServiceManager.acceptStart(this, intent)) return START_STICKY
-
-        if (!CoreServiceManager.startCoreLoop(null)) {
-            LogUtil.e(AppConfig.TAG, "StartCore-Proxy: Failed to start core loop")
-            stopSelf()
-            return START_NOT_STICKY
-        }
-
-        return START_STICKY
+        val decision = CoreServiceManager.acceptStart(this, intent, startId)
+        if (decision == StartDecision.START) CoreServiceManager.launchStart(this)
+        return if (decision.sticky) START_STICKY else START_NOT_STICKY
     }
 
     /**
@@ -58,13 +53,6 @@ class CoreProxyOnlyService : Service(), ServiceControl {
      */
     override fun getService(): Service {
         return this
-    }
-
-    /**
-     * Starts the service.
-     */
-    override fun startService() {
-        // do nothing
     }
 
     /**

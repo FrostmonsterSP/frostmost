@@ -270,6 +270,15 @@ class HomeModelsTest {
         }
     }
 
+    @Test fun theCardAndThePictureNameTheTapTheSameWay() {
+        val names = mapOf(
+            HomeTap.TURN_ON to R.string.home_power_on,
+            HomeTap.TURN_OFF to R.string.home_power_off,
+            HomeTap.CANCEL to R.string.home_power_cancel,
+        )
+        HomeStatus.entries.forEach { assertEquals(names[homeTap(it)], homeTapLabelRes(it), it.name) }
+    }
+
     @Test fun theLineOffersWhatTheStateNeeds() {
         assertEquals(
             listOf(

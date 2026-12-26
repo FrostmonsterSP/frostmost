@@ -153,13 +153,7 @@ internal fun HomeHeroCard(
 
     val name = stringResource(R.string.home_card_vpn, card.name)
     val state = stringResource(homeStatusLabelRes(status))
-    val action = stringResource(
-        when (homeTap(status)) {
-            HomeTap.TURN_ON -> R.string.home_power_on
-            HomeTap.TURN_OFF -> R.string.home_power_off
-            HomeTap.CANCEL -> R.string.home_power_cancel
-        },
-    )
+    val action = stringResource(homeTapLabelRes(status))
     // A focused parent hides its children from the arrow keys, so the way through the card is spelled out.
     val nameFocus = remember { FocusRequester() }
     val configureFocus = remember { FocusRequester() }

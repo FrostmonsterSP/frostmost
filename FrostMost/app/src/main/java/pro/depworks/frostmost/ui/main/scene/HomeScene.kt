@@ -21,7 +21,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.ui.main.HomeStatus
 import kotlinx.coroutines.currentCoroutineContext
@@ -42,8 +43,8 @@ private fun sceneDrawing(kind: HomeSceneKind, width: Float, height: Float, seed:
 internal enum class SceneFade { NONE, BOTTOM, SIDES }
 
 /**
- * The picture above the card: it builds a link while the VPN connects and shows where it broke. Decoration
- * only, the card says the same in words, so it has no semantics.
+ * The picture above the card: it builds a link while the VPN connects and shows where it broke. It only draws;
+ * its presses and their names come with the [modifier] of the home screen.
  *
  * It draws a frame only while something changes. The system setting that removes animations makes every change
  * instant, the wait included.
@@ -101,7 +102,8 @@ private fun SceneCanvas(
     seed: Int,
     modifier: Modifier,
 ) {
-    val mark = painterResource(R.drawable.ic_brand_mark)
+    val logo = ImageVector.vectorResource(R.drawable.ic_brand_mark)
+    val mark = remember(logo) { SceneMark(logo) }
     val ink = remember(accent, page, dark, mark) { SceneInk(accent, page, dark, mark) }
     // The hills and the arches are wider than the place they are shown in.
     Canvas(modifier.clipToBounds().drawWithCache {

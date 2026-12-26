@@ -51,6 +51,8 @@ class QSTileService : TileService() {
 
         show(
             when {
+                CoreServiceManager.isStarting -> TileState.CONNECTING
+                CoreServiceManager.isRecovering -> TileState.RECOVERING
                 CoreServiceManager.isRunning() -> TileState.ON
                 CoreServiceManager.lastStartFailed -> TileState.FAILED
                 else -> TileState.OFF
