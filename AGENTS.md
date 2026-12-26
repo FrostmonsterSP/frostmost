@@ -379,8 +379,8 @@ the file's timestamp before installing it.
   The applied selection enables bypass and must reach a running VPN through service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.0.1` (code 760). `develop` carries the unstable `1.0.2rc6+<sha>` (code 768). Release
-  `1.0.2` needs a code above the last `rc` (769 or higher); a hotfix of an older version needs a code below the one in
+- The latest release is `1.0.1` (code 760). `develop` carries the unstable `1.0.2rc7+<sha>` (code 769). Release
+  `1.0.2` needs a code above the last `rc` (770 or higher); a hotfix of an older version needs a code below the one in
   `develop`, or unstable builds are offered it.
 - The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.
   It compares `commitTime` and `versionCode` of the release's `update.json` (`ReleaseManifest`) with
