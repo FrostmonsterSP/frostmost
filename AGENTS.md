@@ -276,8 +276,11 @@ them, and do not write a new clickable-plus-background combination by hand.
 - `FrostModal.kt` — the one window. On a phone it is Material's bottom sheet, closed by a swipe; a window with a text
   field (`hasTextField`), a confirmation and every window from 600 dp are a `Dialog`. The experimental `ModalBottomSheet`
   stays inside the private `FrostSheet`. `hasTextField` must not change while the window is open: the window would be
-  replaced and the keyboard would close. Its colours come from `LocalFrostWindowScheme`: over a page filled with an accent
-  the home screen gives `homeWindowScheme`, so a window asks for theme roles only. Commands in a window are `FrostModalItem` rows.
+  replaced and the keyboard would close. Commands in a window are `FrostModalItem` rows.
+- `FrostWindowColors.kt` / `FrostWindowHead.kt` — the colours and the head of every window and of the open rail. The head is the
+  accent of the shown subscription with the mountains (`frostRidge`); the page under it is tinted with it
+  (`frostNeutralWindowColors`), or is the accent itself over a page filled with it (`homeWindowScheme`). The home screen provides
+  them in `LocalFrostWindowColors`; elsewhere a window takes the accent of the app. A window asks for theme roles only.
 - `material3` is pinned apart from the Compose BOM in `libs.versions.toml`, because the BOM's version has no
   `SegmentedListItem`. The comment there names when to drop the pin.
 - `FrostTextField` in `FormFields.kt` is the one labelled text field. Do not go back to a filled
@@ -300,9 +303,11 @@ them, and do not write a new clickable-plus-background combination by hand.
   palettes are checked by `HomeModelsTest` and `ColourSchemeTest`.
 - A status label never sits directly on a saturated accent: it travels in a chip with its own
   background (measured 1.08–1.29:1 otherwise, at every hue).
-- The menu button carries only the menu glyph, in the top bar and in the rail; the brand mark lives in the picture.
+- The menu button carries only the menu glyph, in the top bar and in the rail; the brand mark lives in the picture and in the
+  head of the open menu.
   It opens the compact menu or expands the wide rail. The rail keeps "Appearance", "Logs" and "About" at its bottom, closed
-  too (`railBottom`). Neither repeats what the page has a button for: the name in the
+  too (`railBottom`). It has no VPN control, and no item may change its place in a section or when the rail opens
+  (`FrostRailHostTest`). Neither repeats what the page has a button for: the name in the
   card leads to the subscriptions, "Rules" to an own rule and the routing settings (the asset files are a row there),
   "Apps" to the list of apps. Rules and Apps open windows. There is no Servers row: the
   second line of the card's panel opens the servers window or does what it says (cancel, choose another server,
@@ -503,8 +508,8 @@ plus the old wordmark) inside the FrostMost package until they were replaced fro
 
 ## Open work
 
-- `1.2` is complete in code and published as `1.2rc5`; the owner reported a check before `1.2rc3`
-  without naming the scenarios, and no device check of later changes is recorded. What is left before the release is
+- `1.2` is published as `1.2rc5`; the heads of the windows and the rail without the VPN button came after it. The owner confirmed on
+  a phone the update over `1.1.1`, a connection on the new core and the speed in the notification. What is left before the release is
   listed in the section on 1.2 of `docs/superpowers/plans/2026-12-22-frostmost-legacy.md`. `1.3` starts after it.
 - The common interface style of 2026-12-26 (`2026-12-26-common-interface-style-design.md`) was checked on the JVM only.
   Its device checks are listed at the end of the current-build document.
