@@ -233,6 +233,9 @@ GRADLE_USER_HOME=/home/frostmonster/Projects/Personal/v2rayNG/.tmp/gradle-home \
 The former `fork-toolchain` directory no longer exists. `FrostMost/local.properties` is untracked and its
 `sdk.dir` overrides `ANDROID_HOME`, so a stale path there fails the build.
 
+The machine is short of memory. Run only the test classes of the change, in one fork, and stop the Gradle and Kotlin daemons
+you started when the run ends. The whole suite and lint run on GitHub; until they pass, list them as `Not run`.
+
 `.tmp/` holds that cache and the screenshots of device runs. It is not tracked; leave it out of
 commits and delete it only when no device check needs it.
 
@@ -333,6 +336,9 @@ them, and do not write a new clickable-plus-background combination by hand.
   `HomeFit` (the second line of the values of "Rules" and "Apps", the label of "Configure", the large figure, the labels
   of the actions), and last the
   whole page is drawn smaller (`homeShrink`). A new block must fit through these steps; do not add a scroll.
+- "Add" on this page, in its window and on the first run shows its name only where `homeAddIsLabelled` allows it (the width
+  divided by the font scale is 720 dp or more), otherwise an icon with a spoken name. Read `LocalHomeAddLabelled`; do not
+  decide it anew in a component.
 - Gaps shrink in a low window through `homeGap`; a new block on this page must use it.
 - The provider's message is never on the page. The bell in the top bar is always there; it opens the shown
   subscription's message, or says there is none, and a dot marks a text nobody has opened (`readAnnounceHash`). The
@@ -394,7 +400,7 @@ the file's timestamp before installing it.
 
 ## Tests of the interface
 
-- `FrostListTest`, `FrostModalWindowTest` and `HomeMessageWindowTest` run Compose on the JVM with Robolectric and JUnit 4:
+- `FrostListTest`, `FrostModalWindowTest`, `FrostFieldActionTest`, `HomeMessageWindowTest` and others run Compose on the JVM with Robolectric and JUnit 4:
   extend `ComposeTestCase`. `captureToImage` sees only one window; a dialog or a sheet is a window of its own.
 
 ## Current fork behavior and versioning
@@ -425,8 +431,8 @@ the file's timestamp before installing it.
   group must get the change through a service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.1.1` (code 775); `1.0.2` was never released. `develop` holds `1.2rc5` (780); its
-  next build needs a higher code and an `rc` name: `develop` does not publish a release name. A hotfix of an older version
+- The latest release is `1.1.1` (code 775); `1.0.2` was never released. `develop` holds `1.2rc5` (780), published as
+  `unstable`; its next build needs a higher code and an `rc` name: `develop` does not publish a release name. A hotfix of an older version
   needs a code below the one in `develop`, or unstable builds are offered it.
 - The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.
   It compares `commitTime` and `versionCode` of the release's `update.json` (`ReleaseManifest`) with
@@ -436,6 +442,9 @@ the file's timestamp before installing it.
   Do not make it permanent: a swiped notification would leave the user on the old version until the next release.
 - A copy installed by Google Play or an F-Droid client (`InstallSourceResolver`) must not read GitHub; its store
   updates it.
+- `gh` picks the v2rayNG repository in this checkout. Name ours in every call: `gh -R FrostmonsterSP/frostmost`.
+- `CR.md` is the privacy policy the app opens from `master`. A change of what is stored, sent or requested must update both of
+  its languages; the owner sets its effective date with the release.
 - CI runs the unit tests and lint of both distributions (job `check`) next to the build; without either nothing is
   published.
 - CI publishes every push to `master` as a stable release tagged with `versionName`, and every push to `develop`
@@ -494,6 +503,9 @@ plus the old wordmark) inside the FrostMost package until they were replaced fro
 
 ## Open work
 
+- `1.2` is complete in code and published as `1.2rc5`; the owner reported a check before `1.2rc3`
+  without naming the scenarios, and no device check of later changes is recorded. What is left before the release is
+  listed in the section on 1.2 of `docs/superpowers/plans/2026-12-22-frostmost-legacy.md`. `1.3` starts after it.
 - The common interface style of 2026-12-26 (`2026-12-26-common-interface-style-design.md`) was checked on the JVM only.
   Its device checks are listed at the end of the current-build document.
 - The changes of the 2026-12-15 design review were rendered on the JVM only. Their device checks are
