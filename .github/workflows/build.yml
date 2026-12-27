@@ -99,7 +99,7 @@ jobs:
         out-file-path: FrostMost/app/libs/
 
     - name: Setup Java
-      uses: actions/setup-java@v6.1.0
+      uses: actions/setup-java@v6.3.0
       with:
         distribution: 'temurin'
         java-version: '21'
@@ -178,7 +178,7 @@ jobs:
         out-file-path: FrostMost/app/libs/
 
     - name: Setup Java
-      uses: actions/setup-java@v6.1.0
+      uses: actions/setup-java@v6.3.0
       with:
         distribution: 'temurin'
         java-version: '21'

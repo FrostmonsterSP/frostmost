@@ -117,6 +117,7 @@ object CoreConfigManager {
         val result = ConfigResult(true, configContext.guid, raw)
 
         val json = JsonUtil.parseString(raw)?.takeIf { it.isJsonObject }?.asJsonObject ?: return result
+        LegacyOutboundFormat.upgrade(json)
 
         // Inject or remove traffic statistics configuration based on user preference
         if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SPEED_ENABLED) == true) {
@@ -525,7 +526,7 @@ object CoreConfigManager {
         v2rayConfig.fakedns = null
         v2rayConfig.stats = null
         v2rayConfig.policy = null
-        v2rayConfig.outbounds.forEach { key -> key.mux = null }
+        v2rayConfig.outbounds.forEach { key -> key.settings?.multiplex = null }
     }
 
     /**
@@ -750,8 +751,7 @@ object CoreConfigManager {
                 protocol = "dns",
                 tag = "dns-out",
                 settings = null,
-                streamSettings = null,
-                mux = null
+                streamSettings = null
             )
             if (SettingsManager.isVpnMode()) forwardOtherRecordTypes(dnsOutbound, v2rayConfig)
             v2rayConfig.outbounds.add(dnsOutbound)
@@ -802,8 +802,7 @@ object CoreConfigManager {
                     protocol = "dns",
                     tag = "dns-out",
                     settings = null,
-                    streamSettings = null,
-                    mux = null
+                    streamSettings = null
                 )
             )
         }
