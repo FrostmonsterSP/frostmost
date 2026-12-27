@@ -3,6 +3,7 @@ package pro.depworks.frostmost.ui.main
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,10 +40,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -59,14 +63,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import pro.depworks.frostmost.R
+import pro.depworks.frostmost.ui.compose.FrostMedallion
 import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostSurface
 import pro.depworks.frostmost.ui.compose.FrostSurfaceColors
 import pro.depworks.frostmost.ui.compose.HomeMotionEnterSpec
+import pro.depworks.frostmost.ui.compose.LocalFrostWindowColors
+import pro.depworks.frostmost.ui.compose.frostRidge
 
 private val RailWidth = 80.dp
 private val PanelWidth = 280.dp
@@ -78,20 +86,16 @@ internal val railBottom = listOf(MainDestination.Appearance, MainDestination.Log
 internal val railService =
     menuModalGroups().flatMap { group -> group.items.mapNotNull { it.destination } } - railPrimary.toSet() - railBottom.toSet()
 
-/** Below it the open menu scrolls as one: the menu button, the seven items, the title of their group and the VPN. */
-private val RailScrollsBelow = FrostSpacing.touchTarget * 10
+/** The rows at the bottom of the open menu and two above them; in a lower window all of them scroll as one. */
+private val RailScrollsBelow = (FrostSpacing.touchTarget + FrostSpacing.xs) * (railBottom.size + 2)
 
 @Composable
 internal fun FrostRailHost(
     wide: Boolean,
     selected: MainDestination?,
-    connection: HomeConnection,
     page: FrostSurfaceColors,
     /** The page is filled with the accent of the subscription, and [page] with it. */
     onAccent: Boolean,
-    accent: Color,
-    undoMillis: Long,
-    onAction: (MainAction) -> Unit,
     onNavigate: (MainDestination?) -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -123,9 +127,14 @@ internal fun FrostRailHost(
                     shape = RectangleShape,
                 ) {}
             }
+            val window = LocalFrostWindowColors.current
+            val scheme = window?.scheme ?: MaterialTheme.colorScheme
+            // The open menu is a window: its head is the accent, and its rows lie on the page of a window.
+            val head = if (expanded && !onAccent && window != null) window.head else page
+            val body = if (expanded && !onAccent) FrostSurfaceColors(scheme.background, scheme.onBackground) else page
             FrostSurface(
-                colors = page,
-                shape = RectangleShape,
+                colors = head,
+                shape = if (expanded) FrostRadius.card.copy(topStart = ZeroCornerSize, bottomStart = ZeroCornerSize) else RectangleShape,
                 modifier = Modifier.fillMaxHeight()
                     .animateContentSize(HomeMotionEnterSpec)
                     .pointerInput(Unit) { detectTapGestures {} }
@@ -138,80 +147,54 @@ internal fun FrostRailHost(
                     .focusProperties { onExit = { if (expanded) cancelFocusChange() } }
                     .focusGroup(),
             ) {
-                BoxWithConstraints(
-                    // Inside the surface: the strip beside the cutout belongs to the rail and takes its colour.
-                    Modifier.fillMaxHeight()
-                        .windowInsetsPadding(startInset)
-                        .width(if (expanded) PanelWidth else RailWidth)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
-                        .padding(vertical = FrostSpacing.s),
-                ) {
-                    // With a short window or open IME, keep all actions of the open menu in the same scroll range.
-                    // The closed rail never scrolls: its items share the height there is.
-                    val short = expanded && maxHeight < RailScrollsBelow
-                    val scroll = rememberScrollState()
-                    val entry: @Composable (MainDestination?, Modifier) -> Unit = { destination, place ->
-                        val active = destination == item
-                        RailItem(
-                            destination, active, expanded, onAccent, page,
-                            place.then(if (active) Modifier.focusRequester(current) else Modifier),
-                        ) {
-                            open = false
-                            onNavigate(destination)
+                // Inside the surface: the strip beside the cutout belongs to the rail and takes its colour.
+                val width = Modifier.windowInsetsPadding(startInset).width(if (expanded) PanelWidth else RailWidth)
+                Column(Modifier.fillMaxHeight()) {
+                    Row(
+                        (if (expanded) Modifier.frostRidge() else Modifier).then(width)
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                            .padding(start = (RailWidth - FrostSpacing.touchTarget) / 2, end = FrostSpacing.l)
+                            .padding(vertical = FrostSpacing.s),
+                        horizontalArrangement = Arrangement.spacedBy(FrostSpacing.m),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MenuButton(head.copy(container = Color.Transparent), Modifier.focusRequester(menu), expanded) {
+                            if (expanded) dismiss() else open = true
+                        }
+                        if (expanded) {
+                            Text(
+                                stringResource(R.string.app_name), Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            FrostMedallion()
                         }
                     }
-                    Column(
-                        Modifier.fillMaxSize().then(if (short) Modifier.verticalScroll(scroll) else Modifier),
-                        verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
+                    FrostSurface(
+                        colors = body,
+                        modifier = Modifier.weight(1f),
+                        shape = if (expanded) FrostRadius.card.copy(bottomEnd = ZeroCornerSize, bottomStart = ZeroCornerSize) else RectangleShape,
                     ) {
-                        Row(
-                            Modifier.padding(start = (RailWidth - FrostSpacing.touchTarget) / 2),
-                            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.m),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            MenuButton(page, Modifier.focusRequester(menu), expanded) {
-                                if (expanded) dismiss() else open = true
-                            }
-                            if (expanded) {
-                                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                        Column(
-                            Modifier.fillMaxWidth()
-                                // The closed rail divides its height by the number of items, so all of them are equally high.
-                                .then(if (short) Modifier else Modifier.weight(if (expanded) 1f else railPrimary.size.toFloat()))
-                                .then(if (expanded && !short) Modifier.verticalScroll(scroll) else Modifier)
-                                .padding(horizontal = FrostSpacing.s),
-                            verticalArrangement = Arrangement.spacedBy(FrostSpacing.xs),
-                        ) {
-                            val destinations = if (expanded) railPrimary + railService else railPrimary
-                            destinations.forEach { destination ->
-                                key(destination) {
-                                    if (destination == railService.first()) {
-                                        Text(
-                                            stringResource(R.string.modal_group_service),
-                                            modifier = Modifier.padding(FrostSpacing.m),
-                                            style = MaterialTheme.typography.labelLarge,
-                                        )
-                                    }
-                                    entry(destination, if (expanded) Modifier else Modifier.weight(1f, fill = false))
-                                }
-                            }
-                        }
-                        Column(
-                            Modifier.fillMaxWidth()
-                                .then(if (expanded) Modifier else Modifier.weight(railBottom.size.toFloat()))
-                                .padding(horizontal = FrostSpacing.s),
-                            verticalArrangement = Arrangement.spacedBy(FrostSpacing.xs, Alignment.Bottom),
-                        ) {
-                            railBottom.forEach { destination ->
-                                key(destination) { entry(destination, if (expanded) Modifier else Modifier.weight(1f, fill = false)) }
-                            }
-                        }
-                        if (selected != null) {
-                            RailPower(connection, accent, undoMillis, expanded, Modifier.align(Alignment.CenterHorizontally)) {
-                                onAction(MainAction.ToggleService)
+                        RailItems(
+                            expanded = expanded,
+                            ground = body.container,
+                            modifier = width
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                                .padding(FrostSpacing.s),
+                        ) { destination, place ->
+                            val active = destination == item
+                            RailItem(
+                                destination, active, expanded,
+                                colors = when {
+                                    !active -> body
+                                    // The tone of the panel inside the card: a colour of the scheme reads as a hole in the accent.
+                                    onAccent -> FrostSurfaceColors(Color.Black.copy(alpha = 0.22f), page.content)
+                                    else -> FrostSurfaceColors(scheme.primaryContainer, scheme.onPrimaryContainer)
+                                },
+                                place.then(if (active) Modifier.focusRequester(current) else Modifier),
+                            ) {
+                                open = false
+                                onNavigate(destination)
                             }
                         }
                     }
@@ -224,13 +207,65 @@ internal fun FrostRailHost(
     }
 }
 
+/**
+ * The items at the top and at the bottom of the rail. An item stands at the same place in the closed and in the open
+ * rail: the open one only adds [railService] between the two groups, and scrolls the upper one when there is no room.
+ */
+@Composable
+private fun RailItems(
+    expanded: Boolean,
+    ground: Color,
+    modifier: Modifier,
+    entry: @Composable (MainDestination?, Modifier) -> Unit,
+) {
+    BoxWithConstraints(modifier) {
+        val short = expanded && maxHeight < RailScrollsBelow
+        val scroll = rememberScrollState()
+        Column(
+            Modifier.fillMaxSize().then(if (short) Modifier.verticalScroll(scroll) else Modifier),
+            verticalArrangement = Arrangement.spacedBy(FrostSpacing.xs),
+        ) {
+            // The closed rail divides its height by the number of items, so all of them are equally high.
+            Column(
+                Modifier.fillMaxWidth()
+                    .then(if (short) Modifier else Modifier.weight(if (expanded) 1f else railPrimary.size.toFloat()))
+                    .then(if (expanded && !short) Modifier.moreBelow(scroll, ground).verticalScroll(scroll) else Modifier),
+                verticalArrangement = Arrangement.spacedBy(FrostSpacing.xs),
+            ) {
+                (if (expanded) railPrimary + railService else railPrimary).forEach { destination ->
+                    key(destination) { entry(destination, if (expanded) Modifier else Modifier.weight(1f, fill = false)) }
+                }
+            }
+            Column(
+                Modifier.fillMaxWidth().then(if (expanded) Modifier else Modifier.weight(railBottom.size.toFloat())),
+                verticalArrangement = Arrangement.spacedBy(FrostSpacing.xs, Alignment.Bottom),
+            ) {
+                railBottom.forEach { destination ->
+                    key(destination) { entry(destination, if (expanded) Modifier else Modifier.weight(1f, fill = false)) }
+                }
+            }
+        }
+    }
+}
+
+/** The rows fade at the lower edge while there are more of them: a whole number of rows would look like all of them. */
+private fun Modifier.moreBelow(scroll: ScrollState, ground: Color): Modifier = drawWithContent {
+    drawContent()
+    if (scroll.canScrollForward) {
+        val top = size.height - FrostSpacing.touchTarget.toPx()
+        drawRect(
+            Brush.verticalGradient(listOf(ground.copy(alpha = 0f), ground), startY = top, endY = size.height),
+            topLeft = Offset(0f, top),
+        )
+    }
+}
+
 @Composable
 private fun RailItem(
     destination: MainDestination?,
     active: Boolean,
     expanded: Boolean,
-    onAccent: Boolean,
-    page: FrostSurfaceColors,
+    colors: FrostSurfaceColors,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
@@ -239,13 +274,6 @@ private fun RailItem(
         MainDestination.BackupRestore -> R.string.rail_backup
         else -> destination.labelRes
     })
-    val scheme = MaterialTheme.colorScheme
-    val colors = when {
-        !active -> page
-        // The tone of the panel inside the card: a colour of the scheme reads as a hole in the accent.
-        onAccent -> FrostSurfaceColors(Color.Black.copy(alpha = 0.22f), page.content)
-        else -> FrostSurfaceColors(scheme.primaryContainer, scheme.onPrimaryContainer)
-    }
     RailButton(
         colors = colors,
         modifier = modifier.fillMaxWidth().semantics {
@@ -267,63 +295,7 @@ private fun RailItem(
     }
 }
 
-@Composable
-private fun RailPower(
-    connection: HomeConnection,
-    accent: Color,
-    undoMillis: Long,
-    expanded: Boolean,
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    val status = stringResource(homeStatusLabelRes(connection.status))
-    val server = connection.serverName
-    val description = if (server.isNullOrBlank()) status else stringResource(R.string.rail_server_status, server, status)
-    val action = stringResource(
-        R.string.rail_vpn_action,
-        stringResource(
-            when (homeTap(connection.status)) {
-                HomeTap.TURN_ON -> R.string.home_power_on
-                HomeTap.TURN_OFF -> R.string.home_power_off
-                HomeTap.CANCEL -> R.string.home_power_cancel
-            },
-        ),
-    )
-    val colors = FrostSurfaceColors(accent, readableHomeText(ACCENT_ON_PAGE, accent))
-    RailButton(
-        colors = colors,
-        modifier = modifier.padding(horizontal = FrostSpacing.l).semantics {
-            contentDescription = action
-            stateDescription = description
-        },
-        shape = FrostRadius.pill,
-        onClick = onClick,
-    ) {
-        Row(
-            Modifier.clearAndSetSemantics {},
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
-        ) {
-            FrostPowerControl(
-                status = connection.status,
-                accent = accent,
-                undoMillis = undoMillis,
-                compact = true,
-            )
-            if (expanded) {
-                Text(
-                    description,
-                    Modifier.weight(1f).padding(end = FrostSpacing.l),
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-/** The menu glyph alone; the brand has its place in the picture. [expanded] is null where it opens a window. */
+/** The menu glyph alone; the brand has its place in the picture and in the head of the menu. [expanded] is null where it opens a window. */
 @Composable
 internal fun MenuButton(
     colors: FrostSurfaceColors,

@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
@@ -13,15 +15,19 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.robolectric.annotation.Config
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.ui.ComposeTestCase
 import pro.depworks.frostmost.ui.compose.FrostSurfaceColors
+import pro.depworks.frostmost.ui.compose.LocalFrostWindowColors
+import pro.depworks.frostmost.ui.compose.frostNeutralWindowColors
 
 /** The rail of a phone on its side. */
 @Config(qualifiers = "ru-w800dp-h360dp-land-xhdpi")
@@ -71,23 +77,74 @@ class FrostRailHostTest : ComposeTestCase() {
         assertEquals(listOf<MainDestination?>(MainDestination.Logcat), opened)
     }
 
+    /** The items jumped up when a section added a button under them, and again when the menu opened. */
+    @Test
+    fun noItemMovesInASectionOrInTheOpenMenu() {
+        val selected = mutableStateOf<MainDestination?>(null)
+        show { selected.value }
+        val home = places()
+        selected.value = MainDestination.Settings
+        compose.waitForIdle()
+        assertEquals("a section", home, places())
+        openMenu()
+        assertEquals("the open menu", home, places())
+    }
+
+    /** On the lowest phone the added items are below the fold of the upper group. */
+    @Test
+    fun everyItemOfTheOpenMenuCanBeReached() {
+        show(selected = null)
+        openMenu()
+        compose.onNodeWithContentDescription(text(MainDestination.CheckUpdate.labelRes)).performScrollTo().performClick()
+        assertEquals(listOf<MainDestination?>(MainDestination.CheckUpdate), opened)
+    }
+
+    @Test
+    fun theOpenMenuOverANeutralPageHasTheAccentInItsHeadOnly() {
+        show(selected = null, page = FrostSurfaceColors(Color.White, Color.Black), onAccent = false)
+        openMenu()
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+        assertEquals(accent, pixels[4, 4])
+        assertNotEquals(accent, pixels[4, pixels.height / 2])
+    }
+
+    private fun places() = (railPrimary + railBottom).map { destination ->
+        val label = text(destination?.labelRes ?: R.string.rail_home)
+        compose.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot.top
+    }
+
+    private fun openMenu() {
+        compose.onNodeWithContentDescription(text(R.string.home_menu)).performClick()
+        compose.waitForIdle()
+    }
+
     private val opened = mutableListOf<MainDestination?>()
 
-    private fun show(selected: MainDestination?) {
+    private fun show(
+        selected: MainDestination?,
+        page: FrostSurfaceColors = FrostSurfaceColors(accent, Color.White),
+        onAccent: Boolean = true,
+    ) = show(page, onAccent) { selected }
+
+    private fun show(
+        page: FrostSurfaceColors = FrostSurfaceColors(accent, Color.White),
+        onAccent: Boolean = true,
+        selected: () -> MainDestination?,
+    ) {
         compose.setContent {
             MaterialTheme {
                 Box(Modifier.fillMaxSize().background(Color.Black)) {
-                    FrostRailHost(
-                        wide = true,
-                        selected = selected,
-                        connection = HomeConnection(HomeStatus.DISCONNECTED, serverName = null, delayMillis = null),
-                        page = FrostSurfaceColors(accent, Color.White),
-                        onAccent = true,
-                        accent = accent,
-                        undoMillis = 0,
-                        onAction = {},
-                        onNavigate = { opened += it },
-                    ) {}
+                    CompositionLocalProvider(
+                        LocalFrostWindowColors provides frostNeutralWindowColors(MaterialTheme.colorScheme, accent, dark = false),
+                    ) {
+                        FrostRailHost(
+                            wide = true,
+                            selected = selected(),
+                            page = page,
+                            onAccent = onAccent,
+                            onNavigate = { opened += it },
+                        ) {}
+                    }
                 }
             }
         }

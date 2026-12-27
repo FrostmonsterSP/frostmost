@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,7 +38,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,7 +51,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -84,6 +85,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -113,6 +115,8 @@ import kotlin.math.roundToInt
  *
  * [anchor], the bounds on the screen of the bar whose control opened the window, hangs the window under that bar:
  * the bar stays in sight, dimmed like the rest of the page. It is a window of its own, so nothing on the page moves for it.
+ *
+ * [branded] puts the mark of the app into the head: for the window that is the app's own menu.
  */
 @Composable
 fun FrostModal(
@@ -121,6 +125,7 @@ fun FrostModal(
     keepsInput: Boolean = false,
     hasTextField: Boolean = keepsInput,
     anchor: Rect? = null,
+    branded: Boolean = false,
     content: @Composable FrostModalScope.() -> Unit,
 ) = FrostModalFrame(
     title = title,
@@ -128,6 +133,7 @@ fun FrostModal(
     kind = if (anchor != null) FrostModalKind.Message else frostModalKind(keepsInput),
     hasTextField = hasTextField,
     anchor = anchor,
+    branded = branded,
     content = content,
 )
 
@@ -177,16 +183,26 @@ fun FrostModalScope.FrostModalItem(
     onClick = onClick,
     modifier = modifier.initialFocus(label),
     note = note,
-    icon = iconRes?.let { painterResource(it) },
     danger = danger,
     enabled = enabled,
+    leading = iconRes?.let { { ModalItemIcon(it, danger) } },
 )
 
-/**
- * The colours of a window over a page that is not neutral, null over a neutral one: a grey card on a page filled with
- * an accent reads as a part of another app. Whoever paints the page provides them.
- */
-internal val LocalFrostWindowScheme = compositionLocalOf<ColorScheme?> { null }
+/** The icon of a command on a small plate, as the buttons of the home screen have theirs. */
+@Composable
+private fun ModalItemIcon(iconRes: Int, danger: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    FrostSurface(
+        colors = if (danger) FrostSurfaceColors(scheme.errorContainer, scheme.onErrorContainer)
+        else FrostSurfaceColors(scheme.primaryContainer, scheme.onPrimaryContainer),
+        modifier = Modifier.size(MODAL_ICON_PLATE),
+        shape = FrostRadius.chip,
+    ) {
+        Icon(painterResource(iconRes), contentDescription = null, modifier = Modifier.align(Alignment.Center).size(20.dp))
+    }
+}
+
+private val MODAL_ICON_PLATE = 36.dp
 
 /**
  * The window itself, shared by every variant. [title] null leaves only ✕ in the header (a bare
@@ -199,16 +215,22 @@ internal fun FrostModalFrame(
     kind: FrostModalKind,
     hasTextField: Boolean = kind == FrostModalKind.Input,
     anchor: Rect? = null,
+    branded: Boolean = false,
     autoFocusFirstItem: Boolean = true,
     footer: (@Composable FrostModalScope.() -> Unit)? = null,
     content: @Composable FrostModalScope.() -> Unit,
 ) {
     // Always wrapped, also over a neutral page: the page can take its colour while the window is open, and a new
     // place in the composition would throw away what was typed in it.
-    val scheme = LocalFrostWindowScheme.current
-    MaterialTheme(colorScheme = scheme ?: MaterialTheme.colorScheme) {
-        CompositionLocalProvider(LocalFrostOnAccent provides (scheme != null)) {
-            ThemedFrame(title, onDismiss, kind, hasTextField, anchor, autoFocusFirstItem, footer, content)
+    val base = MaterialTheme.colorScheme
+    val dark = LocalDarkTheme.current
+    val colors = LocalFrostWindowColors.current ?: remember(base, dark) {
+        frostNeutralWindowColors(base, if (dark) FROST_BRAND_DARK else FROST_BRAND_LIGHT, dark)
+    }
+    MaterialTheme(colorScheme = colors.scheme) {
+        // Provided again: a window opened from this one must not tint the tinted scheme once more.
+        CompositionLocalProvider(LocalFrostWindowColors provides colors, LocalFrostOnAccent provides colors.onAccent) {
+            ThemedFrame(title, onDismiss, kind, hasTextField, anchor, branded, autoFocusFirstItem, footer, content, colors.head)
         }
     }
 }
@@ -220,9 +242,11 @@ private fun ThemedFrame(
     kind: FrostModalKind,
     hasTextField: Boolean,
     anchor: Rect?,
+    branded: Boolean,
     autoFocusFirstItem: Boolean,
     footer: (@Composable FrostModalScope.() -> Unit)?,
     content: @Composable FrostModalScope.() -> Unit,
+    head: FrostSurfaceColors,
 ) {
     // Read the app window before the dialog opens its own: the decision is about the app's window.
     val window = LocalWindowInfo.current.containerSize
@@ -234,7 +258,10 @@ private fun ThemedFrame(
     val initialFocus = remember { FocusRequester() }
     val scope = remember(columns) { FrostModalScope(columns, initialFocus.takeIf { autoFocusFirstItem }) }
     val body: @Composable (pinChrome: Boolean, close: () -> Unit, modifier: Modifier) -> Unit = { pinChrome, close, modifier ->
-        ModalBody(title, close, pinChrome, readable = kind == FrostModalKind.Message, scope, footer, content, modifier)
+        ModalBody(
+            title, close, pinChrome, readable = kind == FrostModalKind.Message, branded,
+            atBottom = placement == FrostModalPlacement.Bottom, scope, footer, content, modifier,
+        )
         if (autoFocusFirstItem) {
             LaunchedEffect(Unit) {
                 // A modal may have no item at all (a QR code): then there is nothing to focus.
@@ -244,7 +271,7 @@ private fun ThemedFrame(
     }
 
     if (frostModalIsSheet(placement, hasTextField)) {
-        FrostSheet(onDismiss) { close ->
+        FrostSheet(onDismiss, head) { close ->
             body(frostModalPinsChrome(tallest), close, Modifier.heightIn(max = tallest - SHEET_HANDLE_HEIGHT))
         }
         return
@@ -304,7 +331,7 @@ private fun ThemedFrame(
                     },
                 ) {
                     val pinChrome = frostModalPinsChrome(room)
-                    ModalCard(placement, tallest, pinChrome) { modifier -> body(pinChrome, onDismiss, modifier) }
+                    ModalCard(placement, tallest, pinChrome, head) { modifier -> body(pinChrome, onDismiss, modifier) }
                 }
             }
             if (bar == null) {
@@ -333,8 +360,7 @@ private fun ThemedFrame(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FrostSheet(onDismiss: () -> Unit, content: @Composable (close: () -> Unit) -> Unit) {
-    val page = frostPageColors()
+private fun FrostSheet(onDismiss: () -> Unit, head: FrostSurfaceColors, content: @Composable (close: () -> Unit) -> Unit) {
     val motion = rememberCoroutineScope()
     val state = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -346,9 +372,12 @@ private fun FrostSheet(onDismiss: () -> Unit, content: @Composable (close: () ->
         sheetState = state,
         sheetMaxWidth = FROST_MODAL_MAX_WIDTH,
         shape = FrostRadius.card.copy(bottomEnd = ZeroCornerSize, bottomStart = ZeroCornerSize),
-        containerColor = page.container,
-        contentColor = page.content,
+        containerColor = head.container,
+        contentColor = head.content,
         scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = FROST_MODAL_SCRIM_ALPHA),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = head.content.copy(alpha = 0.7f)) },
+        // The page of the window pads itself, or the head would show again under the navigation bar.
+        contentWindowInsets = { WindowInsets(0) },
     ) {
         content { motion.launch { state.hide() }.invokeOnCompletion { onDismiss() } }
     }
@@ -363,6 +392,7 @@ private fun ModalCard(
     placement: FrostModalPlacement,
     maxHeight: Dp,
     pinChrome: Boolean,
+    head: FrostSurfaceColors,
     content: @Composable (Modifier) -> Unit,
 ) {
     val bottom = placement == FrostModalPlacement.Bottom
@@ -374,7 +404,7 @@ private fun ModalCard(
             .padding(start = FrostSpacing.screenH, end = FrostSpacing.screenH, bottom = if (pinChrome) FrostSpacing.l else 0.dp)
     }
     FrostSurface(
-        colors = frostPageColors(),
+        colors = head,
         modifier = outer
             .widthIn(max = FROST_MODAL_MAX_WIDTH)
             .fillMaxWidth()
@@ -383,16 +413,21 @@ private fun ModalCard(
             .pointerInput(Unit) { detectTapGestures { } },
         shape = if (bottom) FrostRadius.card.copy(bottomEnd = ZeroCornerSize, bottomStart = ZeroCornerSize) else FrostRadius.card,
         elevation = FrostElevation.overlay,
-    ) { content(if (bottom) Modifier.navigationBarsPadding() else Modifier) }
+    ) { content(Modifier) }
 }
 
-/** The header, the content and the buttons of any window. A [readable] one holds a text, which the arrow keys scroll. */
+/**
+ * The head, the content and the buttons of any window: the page with the content lies over the head like a sheet of its
+ * own. A [readable] one holds a text, which the arrow keys scroll. [atBottom] the page reaches under the navigation bar.
+ */
 @Composable
 private fun ModalBody(
     title: String?,
     onClose: () -> Unit,
     pinChrome: Boolean,
     readable: Boolean,
+    branded: Boolean,
+    atBottom: Boolean,
     scope: FrostModalScope,
     footer: (@Composable FrostModalScope.() -> Unit)?,
     content: @Composable FrostModalScope.() -> Unit,
@@ -402,7 +437,7 @@ private fun ModalBody(
     val reading = if (readable) with(scope) { Modifier.initialFocus(READABLE_TEXT) }.scrolledByKeys(scroll) else Modifier
     val body: @Composable (Modifier) -> Unit = {
         Column(
-            it.padding(start = FrostSpacing.xl, end = FrostSpacing.xl, bottom = FrostSpacing.xl),
+            it.padding(start = FrostSpacing.xl, end = FrostSpacing.xl, top = FrostSpacing.l, bottom = FrostSpacing.xl),
             verticalArrangement = Arrangement.spacedBy(FrostSpacing.m),
         ) {
             scope.content()
@@ -415,19 +450,30 @@ private fun ModalBody(
             }
         }
     }
+    val page: @Composable (Modifier, @Composable ColumnScope.() -> Unit) -> Unit = { place, inside ->
+        FrostSurface(
+            colors = frostPageColors(),
+            modifier = place.fillMaxWidth(),
+            shape = FrostRadius.card.copy(bottomEnd = ZeroCornerSize, bottomStart = ZeroCornerSize),
+        ) { Column(if (atBottom) Modifier.navigationBarsPadding() else Modifier, content = inside) }
+    }
     if (pinChrome) {
         Column(modifier) {
-            ModalHeader(title = title, onDismiss = onClose)
-            body(Modifier.weight(1f, fill = false).then(reading).verticalScroll(scroll))
-            buttons()
+            ModalHeader(title, branded, onClose)
+            page(Modifier.weight(1f, fill = false)) {
+                body(Modifier.weight(1f, fill = false).then(reading).verticalScroll(scroll))
+                buttons()
+            }
         }
     } else {
         // Too little height for a pinned header and button row: everything scrolls as one, so the
         // first and the last field stay reachable above the keyboard.
         Column(modifier.then(reading).verticalScroll(scroll)) {
-            ModalHeader(title = title, onDismiss = onClose)
-            body(Modifier)
-            buttons()
+            ModalHeader(title, branded, onClose)
+            page(Modifier) {
+                body(Modifier)
+                buttons()
+            }
         }
     }
 }
@@ -455,20 +501,23 @@ private fun Modifier.scrolledByKeys(state: ScrollState): Modifier {
 }
 
 @Composable
-private fun ModalHeader(title: String?, onDismiss: () -> Unit) {
+private fun ModalHeader(title: String?, branded: Boolean, onDismiss: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = FrostSpacing.xl, end = FrostSpacing.s, top = FrostSpacing.s, bottom = FrostSpacing.xs),
+            .frostRidge()
+            .padding(start = FrostSpacing.xl, end = FrostSpacing.s, top = FrostSpacing.s, bottom = FrostSpacing.s),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FrostSpacing.m),
     ) {
+        if (branded) FrostMedallion()
         if (title != null) {
             Text(
                 title,
                 modifier = Modifier
                     .weight(1f)
                     .semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

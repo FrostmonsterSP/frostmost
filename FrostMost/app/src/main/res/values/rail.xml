@@ -5,6 +5,4 @@
     <string name="rail_collapse">Collapse navigation</string>
     <string name="rail_expanded">Navigation expanded</string>
     <string name="rail_collapsed">Navigation collapsed</string>
-    <string name="rail_server_status">%1$s · %2$s</string>
-    <string name="rail_vpn_action">%1$s VPN</string>
 </resources>

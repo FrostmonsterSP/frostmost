@@ -34,7 +34,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * Light palette of the FrostMost colour scheme (docs/superpowers/specs/2026-11-08-frostmost-colour-scheme.md).
  * Every text role clears 4.5:1 against `surface`; the ratios are asserted by ColourSchemeTest.
  */
-private val LightColor = lightColorScheme(
+internal val LightColor = lightColorScheme(
     primary = Color(0xFF0B57D0), // 6.39:1 on surface
     onPrimary = Color(0xFFFFFFFF), // 6.39:1 on primary
     primaryContainer = Color(0xFFD9E2FF),
@@ -75,7 +75,7 @@ private val LightColor = lightColorScheme(
  * Dark palette: lightness is inverted relative to the light theme, and depth is a lighter container
  * rather than a shadow, as the colour scheme requires.
  */
-private val DarkColor = darkColorScheme(
+internal val DarkColor = darkColorScheme(
     primary = Color(0xFFAAC7FF), // 10.05:1 on surface
     onPrimary = Color(0xFF0A2E6E), // 7.57:1 on primary
     primaryContainer = Color(0xFF2A3E6E),

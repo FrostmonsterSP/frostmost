@@ -81,8 +81,8 @@ internal fun powerRingTurns(status: HomeStatus): Boolean =
     status == HomeStatus.CONNECTING || status == HomeStatus.CHECKING || status == HomeStatus.RECOVERING
 
 /**
- * The round power control: an *indicator*, never a target. The whole card, or the button of the rail, is the
- * one toggle; this circle shows the state the way a switch does and is hidden from TalkBack.
+ * The round power control: an *indicator*, never a target. The whole card is the one
+ * toggle; this circle shows the state the way a switch does and is hidden from TalkBack.
  *
  * On a working connection it is a white disc with the glyph in the [accent]. Otherwise only the ring is drawn,
  * in the accent's own foreground: a full thin one at rest, a turning part while something is waited for, a

@@ -94,7 +94,7 @@ internal fun HomeSheetHost(
         HomeSheet.AddWithoutInput -> FrostModal(title = stringResource(R.string.home_add_other), onDismiss = close) {
             AddWaysContent(onAction = act, onNavigate = navigate)
         }
-        HomeSheet.More -> FrostModal(title = stringResource(R.string.home_menu), onDismiss = close) {
+        HomeSheet.More -> FrostModal(title = stringResource(R.string.home_menu), onDismiss = close, branded = true) {
             MoreSheetContent(onAction = act, onNavigate = navigate, onAdd = { onSheetChange(HomeSheet.Add) })
         }
         null -> Unit

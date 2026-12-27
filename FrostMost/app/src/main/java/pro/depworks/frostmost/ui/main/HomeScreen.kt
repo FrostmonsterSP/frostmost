@@ -69,7 +69,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.CompositionLocalProvider
+import pro.depworks.frostmost.ui.compose.FROST_BRAND_DARK
+import pro.depworks.frostmost.ui.compose.FROST_BRAND_LIGHT
 import pro.depworks.frostmost.ui.compose.FrostWindowClass
+import pro.depworks.frostmost.ui.compose.FrostWindowColors
 import pro.depworks.frostmost.ui.compose.LocalFrostWindowClass
 import pro.depworks.frostmost.ui.compose.frostWindowClass
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -105,9 +108,10 @@ import pro.depworks.frostmost.ui.compose.FrostSurfaceColors
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.HomeMotionEmphasisColorSpec
 import pro.depworks.frostmost.ui.compose.LocalDarkTheme
-import pro.depworks.frostmost.ui.compose.LocalFrostWindowScheme
+import pro.depworks.frostmost.ui.compose.LocalFrostWindowColors
 import pro.depworks.frostmost.ui.compose.LocalStatusColors
 import pro.depworks.frostmost.ui.compose.frostActionColors
+import pro.depworks.frostmost.ui.compose.frostNeutralWindowColors
 import pro.depworks.frostmost.ui.compose.frostPageColors
 import pro.depworks.frostmost.ui.compose.frostRaisedColors
 
@@ -197,16 +201,23 @@ internal fun HomeScreen(
     val windowClass = with(LocalDensity.current) { frostWindowClass(windowSize.width.toDp()) }
     val wide = windowSize.width > windowSize.height
     val atBottom = with(LocalDensity.current) { homeBlocksAtBottom(windowSize.width.toDp(), windowSize.height.toDp()) }
-    // A section covers the page with the neutral one, and its windows go with it.
+    // A section covers the page with the neutral one, and its windows go with it. Without a card they take the accent of the app.
     val scheme = MaterialTheme.colorScheme
     val danger = LocalStatusColors.current.danger
-    val windowScheme = remember(onAccent, filled, scheme, danger, navigator.selected) {
-        if (onAccent && navigator.selected == null) homeWindowScheme(scheme, filled, danger) else null
+    val windowAccent = when {
+        card != null -> accent
+        dark -> FROST_BRAND_DARK
+        else -> FROST_BRAND_LIGHT
+    }
+    val accentWindows = onAccent && navigator.selected == null
+    val windowColors = remember(accentWindows, filled, windowAccent, scheme, danger, dark) {
+        if (accentWindows) FrostWindowColors(homeWindowScheme(scheme, filled, danger), filled, onAccent = true)
+        else frostNeutralWindowColors(scheme, windowAccent, dark)
     }
     val addLabelled = with(LocalDensity.current) { homeAddIsLabelled(windowSize.width.toDp(), fontScale) }
     CompositionLocalProvider(
         LocalFrostWindowClass provides windowClass,
-        LocalFrostWindowScheme provides windowScheme,
+        LocalFrostWindowColors provides windowColors,
         LocalHomeAddLabelled provides addLabelled,
     ) {
         var sheet by rememberSaveable { mutableStateOf<HomeSheet?>(null) }
@@ -304,12 +315,8 @@ internal fun HomeScreen(
         FrostRailHost(
             wide = windowClass != FrostWindowClass.Compact,
             selected = navigator.selected,
-            connection = connection,
             page = page.copy(container = rail),
             onAccent = onAccent,
-            accent = accent,
-            undoMillis = uiState.undoMillis,
-            onAction = onAction,
             onNavigate = { if (it == null) navigator.home() else onNavigate(it) },
         ) {
             navigator.Content(uiState.selectedGuid.takeIf { uiState.isRunning }) {

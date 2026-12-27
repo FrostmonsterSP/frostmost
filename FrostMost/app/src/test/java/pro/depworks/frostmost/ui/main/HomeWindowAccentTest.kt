@@ -19,12 +19,14 @@ class HomeWindowAccentTest : HomeScreenTestCase() {
     private val accent = Color(accentColor(0, dark = false)).toArgb()
 
     /** The left edge of the open window, halfway between its rows and its side, near the bottom of the screen. */
-    private fun edgeOfTheWindow(): Int {
+    private fun edgeOfTheWindow(): Int = pictureOfTheWindow().run { getPixel(width / 40, height * 9 / 10) }
+
+    private fun pictureOfTheWindow(): Bitmap {
         compose.mainClock.advanceTimeBy(1000)
         val view = ShadowDialog.getShownDialogs().last { it.isShowing }.window!!.decorView
         val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         compose.runOnUiThread { view.draw(Canvas(picture)) }
-        return picture.getPixel(view.width / 40, view.height * 9 / 10)
+        return picture
     }
 
     private fun openMenu() {
@@ -58,6 +60,15 @@ class HomeWindowAccentTest : HomeScreenTestCase() {
         showHome()
         openMenu()
         assertNotEquals(accent, edgeOfTheWindow())
+    }
+
+    /** Its head is the accent all the same: that is what ties the window to the card. */
+    @Test
+    fun theHeadOfAWindowIsTheAccentWithoutAConnectionToo() {
+        showHome()
+        openMenu()
+        val picture = pictureOfTheWindow()
+        assertEquals(true, (0 until picture.height).any { picture.getPixel(picture.width / 4, it) == accent })
     }
 
     @Test

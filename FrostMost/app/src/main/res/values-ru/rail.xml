@@ -5,6 +5,4 @@
     <string name="rail_collapse">Свернуть панель</string>
     <string name="rail_expanded">Панель раскрыта</string>
     <string name="rail_collapsed">Панель свёрнута</string>
-    <string name="rail_server_status">%1$s · %2$s</string>
-    <string name="rail_vpn_action">%1$s VPN</string>
 </resources>
