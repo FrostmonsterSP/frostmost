@@ -183,7 +183,8 @@ abstract class ServiceTestCase {
 
     // ---------- What the screen hears ----------
 
-    private fun toUi() = shadowOf(app).broadcastIntents.filter { it.action == AppConfig.BROADCAST_ACTION_ACTIVITY }
+    // A copy: Robolectric gives its live list, and the threads of the service add to it meanwhile.
+    private fun toUi() = shadowOf(app).broadcastIntents.toList().filter { it.action == AppConfig.BROADCAST_ACTION_ACTIVITY }
 
     protected fun messages(): List<Int> = toUi().map { it.getIntExtra("key", 0) }
 
