@@ -270,13 +270,15 @@ them, and do not write a new clickable-plus-background combination by hand.
   (the pinned Save of every editor) and `FrostEmptyNote`. `SettingsItem.kt` — settings rows and
   `FrostSwitch`, the one switch of the app. `FrostSearchField.kt` — the one search field (servers, settings).
   `FrostChoiceModal` can draw a preview per option (`optionPicture`).
-- `FrostList.kt` — `FrostListGroup` and `FrostListItem`, the one list of the app: the menu, settings, choices, commands
+- `FrostList.kt` — `FrostListGroup` and `FrostListItem`, the one list of the app: settings, choices, commands
   and servers are Material's `SegmentedListItem` through it. A row that only commands, chooses or switches must be a
   `FrostListItem`; `FrostCardGroup` holds free content (forms, texts), not rows. A lazy list uses `frostListPlate`.
 - `FrostModal.kt` — the one window. On a phone it is Material's bottom sheet, closed by a swipe; a window with a text
   field (`hasTextField`), a confirmation and every window from 600 dp are a `Dialog`. The experimental `ModalBottomSheet`
   stays inside the private `FrostSheet`. `hasTextField` must not change while the window is open: the window would be
-  replaced and the keyboard would close. Commands in a window are `FrostModalItem` rows.
+  replaced and the keyboard would close. Commands in a window are `FrostModalItem` rows. The one exception is the menu of a
+  narrow window (`HomeMenu.kt`, `branded`): the accent and the mountains (`frostRange`) fill it, and it has large type with no
+  cards, lines or handle. Do not bring a list back into it.
 - `FrostWindowColors.kt` / `FrostWindowHead.kt` — the colours and the head of every window and of the open rail. The head is the
   accent of the shown subscription with the mountains (`frostRidge`); the page under it is tinted with it
   (`frostNeutralWindowColors`), or is the accent itself over a page filled with it (`homeWindowScheme`). The home screen provides
