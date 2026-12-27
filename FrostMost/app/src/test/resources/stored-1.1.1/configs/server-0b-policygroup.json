@@ -1,0 +1,273 @@
+{
+  "remarks": "Fastest of A",
+  "outbounds": [
+    {
+      "tag": "proxy-proxy-1-Provider A · Reality",
+      "protocol": "vless",
+      "settings": {
+        "address": "192.0.2.11",
+        "port": 443,
+        "level": 8,
+        "id": "b831381d-6324-4d53-ad4f-8cda48b30811",
+        "encryption": "none",
+        "flow": "xtls-rprx-vision",
+        "multiplex": {
+          "maxInnerConns": 0,
+          "xudpMaxInnerConns": 8,
+          "xudpProxyUDP443": "reject"
+        }
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "security": "reality",
+        "tcpSettings": {
+          "header": {
+            "type": "none"
+          }
+        },
+        "realitySettings": {
+          "allowInsecure": false,
+          "serverName": "www.example.invalid",
+          "fingerprint": "chrome",
+          "publicKey": "c3ludGhldGljLXB1YmxpYy1rZXktZm9yLXRlc3RzLTE",
+          "shortId": "0123abcd",
+          "spiderX": "/"
+        },
+        "sockopt": {
+          "tcpKeepAliveIdle": 300
+        }
+      }
+    },
+    {
+      "tag": "proxy-proxy-2-Provider A · WebSocket",
+      "protocol": "vmess",
+      "settings": {
+        "address": "192.0.2.12",
+        "port": 443,
+        "level": 8,
+        "id": "b831381d-6324-4d53-ad4f-8cda48b30811",
+        "security": "auto",
+        "multiplex": {
+          "maxInnerConns": 8,
+          "xudpMaxInnerConns": 8,
+          "xudpProxyUDP443": "reject"
+        }
+      },
+      "streamSettings": {
+        "network": "ws",
+        "security": "tls",
+        "wsSettings": {
+          "path": "/ws",
+          "host": "edge.example.invalid"
+        },
+        "tlsSettings": {
+          "allowInsecure": false,
+          "serverName": "edge.example.invalid",
+          "alpn": [
+            "http/1.1"
+          ],
+          "fingerprint": "chrome"
+        },
+        "sockopt": {
+          "tcpKeepAliveIdle": 300
+        }
+      }
+    },
+    {
+      "tag": "proxy-proxy-3-Provider A · gRPC",
+      "protocol": "trojan",
+      "settings": {
+        "address": "192.0.2.13",
+        "port": 8443,
+        "level": 8,
+        "password": "synthetic-trojan"
+      },
+      "streamSettings": {
+        "network": "grpc",
+        "security": "tls",
+        "tlsSettings": {
+          "allowInsecure": false,
+          "serverName": "edge.example.invalid",
+          "fingerprint": "chrome"
+        },
+        "grpcSettings": {
+          "serviceName": "tunnel",
+          "authority": "",
+          "multiMode": false,
+          "idle_timeout": 60,
+          "health_check_timeout": 20
+        },
+        "sockopt": {
+          "tcpKeepAliveIdle": 300
+        }
+      }
+    },
+    {
+      "tag": "direct",
+      "protocol": "freedom",
+      "streamSettings": {
+        "network": "tcp",
+        "sockopt": {
+          "tcpKeepAliveIdle": 300,
+          "domainStrategy": "UseIP",
+          "happyEyeballs": {
+            "maxConcurrentTry": 4,
+            "tryDelayMs": 250,
+            "interleave": 2
+          }
+        }
+      }
+    },
+    {
+      "tag": "block",
+      "protocol": "blackhole",
+      "settings": {}
+    },
+    {
+      "tag": "Provider B · Exit",
+      "protocol": "http",
+      "settings": {
+        "address": "203.0.113.32",
+        "port": 3128,
+        "level": 8
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "sockopt": {
+          "tcpKeepAliveIdle": 300,
+          "dialerProxy": "proxy-Provider B · Exit-1"
+        }
+      }
+    },
+    {
+      "tag": "proxy-Provider B · Exit-1",
+      "protocol": "shadowsocks",
+      "settings": {
+        "address": "198.51.100.21",
+        "port": 8388,
+        "level": 8,
+        "password": "synthetic-ss",
+        "method": "aes-256-gcm"
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "tcpSettings": {
+          "header": {
+            "type": "none"
+          }
+        },
+        "sockopt": {
+          "tcpKeepAliveIdle": 300,
+          "dialerProxy": "proxy-Provider B · Exit-2"
+        }
+      }
+    },
+    {
+      "tag": "proxy-Provider B · Exit-2",
+      "protocol": "socks",
+      "settings": {
+        "address": "203.0.113.31",
+        "port": 1080,
+        "level": 8,
+        "user": "user",
+        "pass": "synthetic-socks"
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "sockopt": {
+          "tcpKeepAliveIdle": 300
+        }
+      }
+    },
+    {
+      "tag": "dns-out",
+      "protocol": "dns",
+      "settings": {
+        "rules": [
+          {
+            "action": "hijack",
+            "qType": "1,28"
+          },
+          {
+            "action": "return",
+            "qType": "65"
+          },
+          {
+            "action": "direct"
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "sockopt": {
+          "dialerProxy": "proxy-proxy-1-Provider A · Reality"
+        }
+      }
+    }
+  ],
+  "routing": {
+    "domainStrategy": "AsIs",
+    "rules": [
+      {
+        "type": "field",
+        "outboundTag": "dns-out",
+        "port": "53",
+        "inboundTag": [
+          "socks"
+        ]
+      },
+      {
+        "type": "field",
+        "outboundTag": "block",
+        "port": "443",
+        "network": "udp"
+      },
+      {
+        "type": "field",
+        "ip": [
+          "ext:geoip-only-cn-private.dat:private"
+        ],
+        "outboundTag": "direct"
+      },
+      {
+        "type": "field",
+        "domain": [
+          "domain:example.invalid"
+        ],
+        "outboundTag": "Provider B · Exit"
+      },
+      {
+        "type": "field",
+        "balancerTag": "balancer-main",
+        "inboundTag": [
+          "dns-module"
+        ]
+      },
+      {
+        "type": "field",
+        "balancerTag": "balancer-main",
+        "network": "tcp,udp"
+      }
+    ],
+    "balancers": [
+      {
+        "tag": "balancer-main",
+        "selector": [
+          "proxy-proxy-"
+        ],
+        "fallbackTag": "proxy-proxy-1-Provider A · Reality",
+        "strategy": {
+          "type": "leastPing"
+        }
+      }
+    ]
+  },
+  "observatory": {
+    "subjectSelector": [
+      "proxy-proxy-"
+    ],
+    "probeUrl": "https://www.gstatic.com/generate_204",
+    "probeInterval": "3m",
+    "enableConcurrency": true
+  }
+}
