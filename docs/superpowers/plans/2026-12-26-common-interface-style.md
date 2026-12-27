@@ -80,4 +80,4 @@ checked: Boolean?, titleWeight, inset, trailing)`; `frostGridSpans(count, column
 `docs/superpowers/plans/2026-12-22-frostmost-legacy.md`, `AGENTS.md` (own commit), `app/build.gradle.kts`.
 
 - [x] Look at rendered screens (light, dark, phone, tablet) before merging.
-- [ ] `1.2rc1` / 776, push `develop`, confirm the published release.
+- [x] Published in a candidate of `1.2`. The plan named `1.2rc1` / 776; the work is part of `1.2rc2` and later builds.

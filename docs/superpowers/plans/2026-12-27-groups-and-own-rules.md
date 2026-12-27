@@ -2,6 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+**Status:** implemented and published in `1.2rc4` on 2026-12-27; checked on the JVM only. The device checks are listed in
+`docs/superpowers/specs/2026-12-08-current-build.md`.
+
 **Goal:** servers of the user live only in "Manual", subscriptions are read-only, and every group has its own rules and apps.
 
 **Architecture:** the storage of groups stays; one locked, repeatable migration moves what does not belong to a subscription.
