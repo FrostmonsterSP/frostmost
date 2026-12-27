@@ -94,8 +94,12 @@ internal fun HomeSheetHost(
         HomeSheet.AddWithoutInput -> FrostModal(title = stringResource(R.string.home_add_other), onDismiss = close) {
             AddWaysContent(onAction = act, onNavigate = navigate)
         }
-        HomeSheet.More -> FrostModal(title = stringResource(R.string.home_menu), onDismiss = close, branded = true) {
-            MoreSheetContent(onAction = act, onNavigate = navigate, onAdd = { onSheetChange(HomeSheet.Add) })
+        HomeSheet.More -> FrostModal(title = stringResource(R.string.app_name), onDismiss = close, branded = true) {
+            HomeMenu(
+                onUpdateAll = { act(MainAction.UpdateGroupSubscription(ALL_SUBSCRIPTIONS_ID)) },
+                onAdd = { onSheetChange(HomeSheet.Add) },
+                onNavigate = navigate,
+            )
         }
         null -> Unit
     }
@@ -206,34 +210,5 @@ private fun FrostModalScope.AddWaysContent(
             onClick = { onNavigate(MainDestination.BackupRestore) },
             iconRes = MainDestination.BackupRestore.iconRes,
         )
-    }
-}
-
-/** "Menu": subscriptions, connection and service screens; importing lives in "Add". */
-@Composable
-private fun FrostModalScope.MoreSheetContent(
-    onAction: (MainAction) -> Unit,
-    onNavigate: (MainDestination) -> Unit,
-    onAdd: () -> Unit,
-) {
-    menuModalGroups().forEach { group ->
-        FrostModalGroup(stringResource(group.titleRes)) {
-            group.items.forEach { item ->
-                val destination = item.destination
-                when {
-                    destination != null -> FrostModalItem(
-                        stringResource(destination.labelRes),
-                        onClick = { onNavigate(destination) },
-                        iconRes = destination.iconRes,
-                    )
-                    item == HomeMenuItem.UpdateAll -> FrostModalItem(
-                        stringResource(R.string.home_update_all),
-                        onClick = { onAction(MainAction.UpdateGroupSubscription(ALL_SUBSCRIPTIONS_ID)) },
-                        iconRes = R.drawable.ic_refresh_24dp,
-                    )
-                    else -> FrostModalItem(stringResource(R.string.home_menu_add), onClick = onAdd, iconRes = R.drawable.ic_add_24dp)
-                }
-            }
-        }
     }
 }

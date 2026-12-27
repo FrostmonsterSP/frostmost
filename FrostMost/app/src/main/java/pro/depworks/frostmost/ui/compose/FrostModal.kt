@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -116,7 +117,8 @@ import kotlin.math.roundToInt
  * [anchor], the bounds on the screen of the bar whose control opened the window, hangs the window under that bar:
  * the bar stays in sight, dimmed like the rest of the page. It is a window of its own, so nothing on the page moves for it.
  *
- * [branded] puts the mark of the app into the head: for the window that is the app's own menu.
+ * [branded] makes the window a page of the app itself, for its own menu: the accent and the mountains fill all of it, the
+ * mark stands beside the title, and there is neither a sheet for the content nor a handle above it.
  */
 @Composable
 fun FrostModal(
@@ -271,8 +273,9 @@ private fun ThemedFrame(
     }
 
     if (frostModalIsSheet(placement, hasTextField)) {
-        FrostSheet(onDismiss, head) { close ->
-            body(frostModalPinsChrome(tallest), close, Modifier.heightIn(max = tallest - SHEET_HANDLE_HEIGHT))
+        FrostSheet(onDismiss, head, hasHandle = !branded) { close ->
+            val height = if (branded) Modifier.height(tallest) else Modifier.heightIn(max = tallest - SHEET_HANDLE_HEIGHT)
+            body(frostModalPinsChrome(tallest), close, height)
         }
         return
     }
@@ -360,7 +363,12 @@ private fun ThemedFrame(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FrostSheet(onDismiss: () -> Unit, head: FrostSurfaceColors, content: @Composable (close: () -> Unit) -> Unit) {
+private fun FrostSheet(
+    onDismiss: () -> Unit,
+    head: FrostSurfaceColors,
+    hasHandle: Boolean,
+    content: @Composable (close: () -> Unit) -> Unit,
+) {
     val motion = rememberCoroutineScope()
     val state = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -375,7 +383,11 @@ private fun FrostSheet(onDismiss: () -> Unit, head: FrostSurfaceColors, content:
         containerColor = head.container,
         contentColor = head.content,
         scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = FROST_MODAL_SCRIM_ALPHA),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = head.content.copy(alpha = 0.7f)) },
+        dragHandle = if (hasHandle) {
+            { BottomSheetDefaults.DragHandle(color = head.content.copy(alpha = 0.7f)) }
+        } else {
+            null
+        },
         // The page of the window pads itself, or the head would show again under the navigation bar.
         contentWindowInsets = { WindowInsets(0) },
     ) {
@@ -451,14 +463,16 @@ private fun ModalBody(
         }
     }
     val page: @Composable (Modifier, @Composable ColumnScope.() -> Unit) -> Unit = { place, inside ->
-        FrostSurface(
+        if (branded) Column(place.fillMaxWidth().then(if (atBottom) Modifier.navigationBarsPadding() else Modifier), content = inside)
+        else FrostSurface(
             colors = frostPageColors(),
             modifier = place.fillMaxWidth(),
             shape = FrostRadius.card.copy(bottomEnd = ZeroCornerSize, bottomStart = ZeroCornerSize),
         ) { Column(if (atBottom) Modifier.navigationBarsPadding() else Modifier, content = inside) }
     }
+    val window = if (branded) modifier.frostRange() else modifier
     if (pinChrome) {
-        Column(modifier) {
+        Column(window) {
             ModalHeader(title, branded, onClose)
             page(Modifier.weight(1f, fill = false)) {
                 body(Modifier.weight(1f, fill = false).then(reading).verticalScroll(scroll))
@@ -468,7 +482,7 @@ private fun ModalBody(
     } else {
         // Too little height for a pinned header and button row: everything scrolls as one, so the
         // first and the last field stay reachable above the keyboard.
-        Column(modifier.then(reading).verticalScroll(scroll)) {
+        Column(window.then(reading).verticalScroll(scroll)) {
             ModalHeader(title, branded, onClose)
             page(Modifier) {
                 body(Modifier)
@@ -505,7 +519,7 @@ private fun ModalHeader(title: String?, branded: Boolean, onDismiss: () -> Unit)
     Row(
         Modifier
             .fillMaxWidth()
-            .frostRidge()
+            .then(if (branded) Modifier.padding(top = FrostSpacing.m) else Modifier.frostRidge())
             .padding(start = FrostSpacing.xl, end = FrostSpacing.s, top = FrostSpacing.s, bottom = FrostSpacing.s),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(FrostSpacing.m),
@@ -517,7 +531,7 @@ private fun ModalHeader(title: String?, branded: Boolean, onDismiss: () -> Unit)
                 modifier = Modifier
                     .weight(1f)
                     .semantics { heading() },
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                style = with(MaterialTheme.typography) { if (branded) headlineSmall else titleLarge }.copy(fontWeight = FontWeight.Bold),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

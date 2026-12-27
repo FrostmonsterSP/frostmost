@@ -39,12 +39,20 @@ class HomeWindowAccentTest : HomeScreenTestCase() {
         compose.mainClock.advanceTimeBy(3000)
     }
 
+    /** The menu is a page of the app: the accent fills it whatever the page is, and its mountains stand at the foot. */
     @Test
-    fun aSheetTakesTheAccentOfTheConnectedPage() {
+    fun theMenuIsFilledWithTheAccentInEveryState() {
         showHome()
-        connect()
-        openMenu()
-        assertEquals(accent, edgeOfTheWindow())
+        for (step in listOf({}, ::connect)) {
+            step()
+            openMenu()
+            val picture = pictureOfTheWindow()
+            fun at(share: Float) = picture.getPixel(picture.width / 40, (picture.height * share).toInt())
+            assertEquals(accent, at(0.5f))
+            assertNotEquals("the mountains", accent, at(0.97f))
+            compose.onNodeWithContentDescription(text(R.string.action_close)).performClick()
+            compose.mainClock.advanceTimeBy(1000)
+        }
     }
 
     @Test
@@ -58,7 +66,7 @@ class HomeWindowAccentTest : HomeScreenTestCase() {
     @Test
     fun aWindowOfADisconnectedPageStaysNeutral() {
         showHome()
-        openMenu()
+        press(R.string.home_rules)
         assertNotEquals(accent, edgeOfTheWindow())
     }
 
@@ -66,7 +74,7 @@ class HomeWindowAccentTest : HomeScreenTestCase() {
     @Test
     fun theHeadOfAWindowIsTheAccentWithoutAConnectionToo() {
         showHome()
-        openMenu()
+        press(R.string.home_rules)
         val picture = pictureOfTheWindow()
         assertEquals(true, (0 until picture.height).any { picture.getPixel(picture.width / 4, it) == accent })
     }

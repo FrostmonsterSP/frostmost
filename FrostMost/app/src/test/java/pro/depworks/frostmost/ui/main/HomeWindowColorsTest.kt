@@ -14,6 +14,7 @@ import pro.depworks.frostmost.ui.compose.FROST_BRAND_LIGHT
 import pro.depworks.frostmost.ui.compose.FROST_MUTED_ALPHA
 import pro.depworks.frostmost.ui.compose.LightColor
 import pro.depworks.frostmost.ui.compose.LightStatusDanger
+import pro.depworks.frostmost.ui.compose.RANGE_LIGHT
 import pro.depworks.frostmost.ui.compose.frostNeutralWindowColors
 
 /** Every pair of roles the windows draw text with stays readable on every accent a subscription can have. */
@@ -69,6 +70,9 @@ class HomeWindowColorsTest {
             // Both faces of two mountains under one letter of the title.
             val ridge = Color.White.copy(alpha = HOME_ON_ACCENT_OVERLAY).compositeOver(accent)
             assertTrue(ratio(colors.head.content, ridge) >= 4.5f)
+            // A tile of the menu over the light face of a mountain, in a low window.
+            val range = Color.White.copy(alpha = RANGE_LIGHT).compositeOver(accent)
+            assertTrue(ratio(colors.head.content, Color.White.copy(alpha = HOME_ON_ACCENT_OVERLAY).compositeOver(range)) >= 4.5f)
         }
     }
 

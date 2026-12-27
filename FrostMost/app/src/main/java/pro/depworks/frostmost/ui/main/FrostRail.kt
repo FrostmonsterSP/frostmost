@@ -1,6 +1,7 @@
 package pro.depworks.frostmost.ui.main
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
@@ -260,6 +261,10 @@ private fun Modifier.moreBelow(scroll: ScrollState, ground: Color): Modifier = d
     }
 }
 
+/** The name of a screen where the menu has one line for it. */
+internal val MainDestination.menuLabelRes: Int
+    @StringRes get() = if (this == MainDestination.BackupRestore) R.string.rail_backup else labelRes
+
 @Composable
 private fun RailItem(
     destination: MainDestination?,
@@ -269,11 +274,7 @@ private fun RailItem(
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    val label = stringResource(when (destination) {
-        null -> R.string.rail_home
-        MainDestination.BackupRestore -> R.string.rail_backup
-        else -> destination.labelRes
-    })
+    val label = stringResource(destination?.menuLabelRes ?: R.string.rail_home)
     RailButton(
         colors = colors,
         modifier = modifier.fillMaxWidth().semantics {
@@ -328,9 +329,9 @@ internal fun MenuButton(
     }
 }
 
-/** A button of the rail or the menu button: a ring marks the focus, and Space activates it like Enter. */
+/** A button of the rail, of the menu or the menu button: a ring marks the focus, and Space activates it like Enter. */
 @Composable
-private fun RailButton(
+internal fun RailButton(
     colors: FrostSurfaceColors,
     onClick: () -> Unit,
     modifier: Modifier,
