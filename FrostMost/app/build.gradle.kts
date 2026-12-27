@@ -25,7 +25,7 @@ android {
         minSdk = 24
         targetSdk = 37
         versionCode = 782
-        versionName = "1.2"
+        versionName = "1.2rc7+$commitSha"
 
         buildConfigField("String", "FORK_APPLICATION_ID", "\"${property("fork.applicationId")}\"")
         buildConfigField("String", "LINK_SCHEME", "\"${property("fork.linkScheme")}\"")
