@@ -34,6 +34,11 @@ concurrency:
   group: ${{ ((github.event_name == 'push' && github.ref_name == 'develop') || (inputs.release_tag != '' && inputs.channel == 'unstable')) && 'publish-unstable' || format('build-{0}', github.run_id) }}
   cancel-in-progress: false
 
+env:
+  # On 429 Gradle waits 1 s, then twice as long each time, and gives up after three attempts, in 3 s. Seven take a
+  # minute. The property is internal: after a Gradle upgrade check that ErrorHandlingModuleComponentRepository reads it.
+  GRADLE_RETRIES: -Dorg.gradle.internal.repository.max.tentatives=7
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -104,6 +109,16 @@ jobs:
         distribution: 'temurin'
         java-version: '21'
 
+    # See the same step of the check job.
+    - name: Cache dependencies
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper
+        key: gradle-${{ github.job }}-${{ runner.os }}-${{ hashFiles('FrostMost/gradle/libs.versions.toml', 'FrostMost/gradle/wrapper/gradle-wrapper.properties') }}
+        restore-keys: gradle-${{ github.job }}-${{ runner.os }}-
+
     - name: Decode Keystore
       uses: timheuer/base64-to-file@v2.0.0
       id: android_keystore
@@ -116,8 +131,8 @@ jobs:
         cd ${{ github.workspace }}/FrostMost
         echo "sdk.dir=${ANDROID_HOME}" > local.properties
         chmod 755 gradlew
-        ./gradlew licenseFdroidReleaseReport
-        ./gradlew assembleRelease -Pandroid.injected.signing.store.file=${{ steps.android_keystore.outputs.filePath }} -Pandroid.injected.signing.store.password=${{ secrets.APP_KEYSTORE_PASSWORD }} -Pandroid.injected.signing.key.alias=${{ secrets.APP_KEYSTORE_ALIAS }} -Pandroid.injected.signing.key.password=${{ secrets.APP_KEY_PASSWORD }}
+        ./gradlew "$GRADLE_RETRIES" licenseFdroidReleaseReport
+        ./gradlew "$GRADLE_RETRIES" assembleRelease -Pandroid.injected.signing.store.file=${{ steps.android_keystore.outputs.filePath }} -Pandroid.injected.signing.store.password=${{ secrets.APP_KEYSTORE_PASSWORD }} -Pandroid.injected.signing.key.alias=${{ secrets.APP_KEYSTORE_ALIAS }} -Pandroid.injected.signing.key.password=${{ secrets.APP_KEY_PASSWORD }}
     
     - name: Upload arm64-v8a APK
       uses: actions/upload-artifact@v7
@@ -183,13 +198,25 @@ jobs:
         distribution: 'temurin'
         java-version: '21'
 
+    # Maven Central answers a shared runner with 429 now and then, so a run downloads only what the last one did not
+    # have. Robolectric fetches its Android image into ~/.m2 by itself. The cache is saved when the job succeeds.
+    - name: Cache dependencies
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper
+          ~/.m2/repository/org/robolectric
+        key: gradle-${{ github.job }}-${{ runner.os }}-${{ hashFiles('FrostMost/gradle/libs.versions.toml', 'FrostMost/gradle/wrapper/gradle-wrapper.properties') }}
+        restore-keys: gradle-${{ github.job }}-${{ runner.os }}-
+
     # --continue: one run shows every failure of the four tasks.
     - name: Run unit tests and lint
       working-directory: FrostMost
       run: |
         echo "sdk.dir=${ANDROID_HOME}" > local.properties
         chmod 755 gradlew
-        ./gradlew --continue \
+        ./gradlew "$GRADLE_RETRIES" --continue \
           :app:testPlaystoreDebugUnitTest :app:testFdroidDebugUnitTest \
           :app:lintPlaystoreDebug :app:lintFdroidDebug
 
