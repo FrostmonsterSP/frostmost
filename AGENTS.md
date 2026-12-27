@@ -439,8 +439,8 @@ the file's timestamp before installing it.
   group must get the change through a service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.2` (code 782); `1.0.2` was never released. The last unstable build is `1.2rc6` (781); the next
-  build of `develop` needs a higher code and an `rc` name: `develop` does not publish a release name. A hotfix of an older version
+- The latest release is `1.1.1` (code 775); `1.0.2` was never released. `develop` holds `1.2rc7` (782), published as
+  `unstable`; its next build needs a higher code and an `rc` name: `develop` does not publish a release name. A hotfix of an older version
   needs a code below the one in `develop`, or unstable builds are offered it.
 - The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.
   It compares `commitTime` and `versionCode` of the release's `update.json` (`ReleaseManifest`) with
@@ -511,9 +511,9 @@ plus the old wordmark) inside the FrostMost package until they were replaced fro
 
 ## Open work
 
-- `1.2` is the code of `1.2rc6`. The owner confirmed on a phone the update over `1.1.1`, a connection on the new core and the
-  speed in the notification. The device checks it went out without are listed in the section on 1.2 of
-  `docs/superpowers/plans/2026-12-22-frostmost-legacy.md`. `1.3` is next.
+- The last candidate of `1.2` is `1.2rc7`; the pull request of the release, from `develop` to `master`, is a draft. The owner confirmed on a phone the update over `1.1.1`, a connection on the new core and the
+  speed in the notification. What is left before the release is listed in the section on 1.2 of
+  `docs/superpowers/plans/2026-12-22-frostmost-legacy.md`. `1.3` starts after it.
 - The common interface style of 2026-12-26 (`2026-12-26-common-interface-style-design.md`) was checked on the JVM only.
   Its device checks are listed at the end of the current-build document.
 - The changes of the 2026-12-15 design review were rendered on the JVM only. Their device checks are
