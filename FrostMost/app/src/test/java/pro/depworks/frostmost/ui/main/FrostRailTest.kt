@@ -15,10 +15,13 @@ class FrostRailTest {
             listOf(
                 MainDestination.BackupRestore,
                 MainDestination.CheckUpdate,
-                MainDestination.Logcat,
-                MainDestination.About,
             ),
             railService,
         )
+    }
+
+    @Test
+    fun appearanceLogsAndAboutStandAtTheBottom() {
+        assertEquals(listOf(MainDestination.Appearance, MainDestination.Logcat, MainDestination.About), railBottom)
     }
 }

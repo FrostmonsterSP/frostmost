@@ -55,6 +55,24 @@ class FrostRailHostTest : ComposeTestCase() {
         compose.onNodeWithContentDescription(text(R.string.rail_home)).assertIsDisplayed().assertIsSelected()
     }
 
+    /** The closed rail does not scroll, so on the lowest phone all of its buttons share the height. */
+    @Test
+    fun theLastButtonsStandAtTheBottomOfTheClosedRail() {
+        show(selected = null)
+        val height = compose.onRoot().fetchSemanticsNode().size.height
+        val nodes = listOf(R.string.settings_section_view, R.string.title_logcat, R.string.title_about)
+            .map { compose.onNodeWithContentDescription(text(it)).assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
+        assertEquals("in one column, in order", nodes.sortedBy { it.top }, nodes)
+        assertEquals("the last one is at the edge", true, height - nodes.last().bottom < 20 * compose.activity.resources.displayMetrics.density)
+        val settings = compose.onNodeWithContentDescription(text(R.string.title_settings)).fetchSemanticsNode().boundsInRoot
+        assertEquals("clear of the first ones", true, settings.bottom < nodes.first().top)
+
+        compose.onNodeWithContentDescription(text(R.string.title_logcat)).performClick()
+        assertEquals(listOf<MainDestination?>(MainDestination.Logcat), opened)
+    }
+
+    private val opened = mutableListOf<MainDestination?>()
+
     private fun show(selected: MainDestination?) {
         compose.setContent {
             MaterialTheme {
@@ -64,10 +82,11 @@ class FrostRailHostTest : ComposeTestCase() {
                         selected = selected,
                         connection = HomeConnection(HomeStatus.DISCONNECTED, serverName = null, delayMillis = null),
                         page = FrostSurfaceColors(accent, Color.White),
+                        onAccent = true,
                         accent = accent,
                         undoMillis = 0,
                         onAction = {},
-                        onNavigate = {},
+                        onNavigate = { opened += it },
                     ) {}
                 }
             }

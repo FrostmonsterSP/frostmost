@@ -9,6 +9,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -62,7 +63,14 @@ fun frostRaisedColors(): FrostSurfaceColors = FrostSurfaceColors(
 
 /** The muted foreground for secondary text on a given surface. */
 @Composable
-fun FrostSurfaceColors.muted(): Color = content.copy(alpha = FROST_MUTED_ALPHA)
+fun FrostSurfaceColors.muted(): Color =
+    content.copy(alpha = if (LocalFrostOnAccent.current) FROST_MUTED_ON_ACCENT_ALPHA else FROST_MUTED_ALPHA)
+
+/** True inside a window that wears the accent of the page under it, where the neutral roles are tones of that accent. */
+internal val LocalFrostOnAccent = compositionLocalOf { false }
+
+/** Secondary text on an accent and its plates: [FROST_MUTED_ALPHA] would leave 3.54:1 there. */
+internal const val FROST_MUTED_ON_ACCENT_ALPHA = 0.96f
 
 /**
  * Secondary text on a surface. 0.72 keeps every pairing above 4.5:1 for body-size text on the

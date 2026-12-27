@@ -105,6 +105,7 @@ import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostPrimaryButton
 import pro.depworks.frostmost.ui.compose.HomeMotionEmphasisColorSpec
 import pro.depworks.frostmost.ui.compose.LocalDarkTheme
+import pro.depworks.frostmost.ui.compose.LocalFrostWindowScheme
 import pro.depworks.frostmost.ui.compose.LocalStatusColors
 import pro.depworks.frostmost.ui.compose.frostActionColors
 import pro.depworks.frostmost.ui.compose.frostPageColors
@@ -196,104 +197,111 @@ internal fun HomeScreen(
     val windowClass = with(LocalDensity.current) { frostWindowClass(windowSize.width.toDp()) }
     val wide = windowSize.width > windowSize.height
     val atBottom = with(LocalDensity.current) { homeBlocksAtBottom(windowSize.width.toDp(), windowSize.height.toDp()) }
-    var sheet by rememberSaveable { mutableStateOf<HomeSheet?>(null) }
-    // A clipboard, QR or file result arrives after the Add sheet closed: reopen it with the text and its type.
-    LaunchedEffect(uiState.importDraft) { if (uiState.importDraft != null) sheet = HomeSheet.Add }
-    HomeSheetHost(
-        sheet = sheet,
-        onSheetChange = {
-            sheet = it
-            if (it != HomeSheet.Add) onAction(MainAction.ClearImportDraft)
-        },
-        pendingRules = uiState.pendingRules,
-        importDraft = uiState.importDraft,
-        importDraftFailure = uiState.importDraftFailure,
-        onAction = onAction,
-        onNavigate = onNavigate,
-    )
-
-    var choosingSubscription by rememberSaveable { mutableStateOf(false) }
-    if (choosingSubscription && shownId != null) {
-        SubscriptionsWindow(
-            cards, shownId,
-            onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, shownId)) },
-            onManage = { onNavigate(MainDestination.Subscriptions) },
-            onDismiss = { choosingSubscription = false },
-        )
+    // A section covers the page with the neutral one, and its windows go with it.
+    val scheme = MaterialTheme.colorScheme
+    val danger = LocalStatusColors.current.danger
+    val windowScheme = remember(onAccent, filled, scheme, danger, navigator.selected) {
+        if (onAccent && navigator.selected == null) homeWindowScheme(scheme, filled, danger) else null
     }
+    CompositionLocalProvider(LocalFrostWindowClass provides windowClass, LocalFrostWindowScheme provides windowScheme) {
+        var sheet by rememberSaveable { mutableStateOf<HomeSheet?>(null) }
+        // A clipboard, QR or file result arrives after the Add sheet closed: reopen it with the text and its type.
+        LaunchedEffect(uiState.importDraft) { if (uiState.importDraft != null) sheet = HomeSheet.Add }
+        HomeSheetHost(
+            sheet = sheet,
+            onSheetChange = {
+                sheet = it
+                if (it != HomeSheet.Add) onAction(MainAction.ClearImportDraft)
+            },
+            pendingRules = uiState.pendingRules,
+            importDraft = uiState.importDraft,
+            importDraftFailure = uiState.importDraftFailure,
+            onAction = onAction,
+            onNavigate = onNavigate,
+        )
 
-    val dialogs = rememberHomeDialogs(onAction)
-    dialogs.Show(qrBitmap = uiState.shareQRCodeBitmap)
-
-    // Hosted here, not in the rows: the window and its search text outlive the page that opened them.
-    val displayedGroup = shownId ?: uiState.selectedGroupId
-    var serversWindowGroup by rememberSaveable { mutableStateOf<String?>(null) }
-    serversWindowGroup?.let { groupId ->
-        if (groupId == displayedGroup) {
-            ServersWindow(
-                groupId, mainViewModel, uiState.selectedGuid, uiState.isTesting, uiState.isRunning, dialogs, onAction,
-                staleSince = uiState.updateIssue?.takeIf { it.groupId == groupId },
-                onDismiss = { serversWindowGroup = null },
+        var choosingSubscription by rememberSaveable { mutableStateOf(false) }
+        if (choosingSubscription && shownId != null) {
+            SubscriptionsWindow(
+                cards, shownId,
+                onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, shownId)) },
+                onManage = { onNavigate(MainDestination.Subscriptions) },
+                onDismiss = { choosingSubscription = false },
             )
-        } else if (uiState.groups.isNotEmpty()) {
-            LaunchedEffect(groupId, displayedGroup) { serversWindowGroup = null }
         }
-    }
-    (uiState.importState as? HomeImportState.Confirm)?.let { HomeLinkConfirm(it, onAction) }
 
-    // By subscription id: a card swiped away must not leave its window over another one.
-    var messageWindow by rememberSaveable { mutableStateOf<String?>(null) }
-    // The window hangs under the top bar, over the page: the picture and the card must not move for a message.
-    var topBar by remember { mutableStateOf<Rect?>(null) }
-    val bar = topBar
-    if (bar != null && messageWindow == card?.id.orEmpty()) {
-        FrostModal(
-            title = stringResource(R.string.home_announce_title),
-            onDismiss = { messageWindow = null },
-            anchor = bar,
-        ) {
-            val text = card?.announce ?: stringResource(R.string.home_announce_empty)
-            SelectionContainer { Text(text, style = MaterialTheme.typography.bodyLarge) }
+        val dialogs = rememberHomeDialogs(onAction)
+        dialogs.Show(qrBitmap = uiState.shareQRCodeBitmap)
+
+        // Hosted here, not in the rows: the window and its search text outlive the page that opened them.
+        val displayedGroup = shownId ?: uiState.selectedGroupId
+        var serversWindowGroup by rememberSaveable { mutableStateOf<String?>(null) }
+        serversWindowGroup?.let { groupId ->
+            if (groupId == displayedGroup) {
+                ServersWindow(
+                    groupId, mainViewModel, uiState.selectedGuid, uiState.isTesting, uiState.isRunning, dialogs, onAction,
+                    staleSince = uiState.updateIssue?.takeIf { it.groupId == groupId },
+                    onDismiss = { serversWindowGroup = null },
+                )
+            } else if (uiState.groups.isNotEmpty()) {
+                LaunchedEffect(groupId, displayedGroup) { serversWindowGroup = null }
+            }
         }
-    }
+        (uiState.importState as? HomeImportState.Confirm)?.let { HomeLinkConfirm(it, onAction) }
 
-    var showReason by rememberSaveable { mutableStateOf(false) }
-    uiState.connectionIssue?.takeIf { showReason }?.let { issue ->
-        IssueWindow(
-            issue = issue,
-            canUpdate = card != null && !card.isManual,
-            onUpdateAndRetry = { onAction(MainAction.UpdateAndRetry) },
-            onRetry = { onAction(MainAction.ToggleService) },
-            onOtherServer = { serversWindowGroup = displayedGroup },
-            onCopyReport = { onAction(MainAction.CopyIssueReport(issue)) },
-            onDismiss = { showReason = false },
-        )
-    }
-    if (uiState.vpnExplanation) {
-        FrostConfirmModal(
-            title = stringResource(R.string.home_permission_title),
-            message = stringResource(R.string.home_permission_text),
-            confirmLabel = stringResource(R.string.home_permission_continue),
-            onConfirm = { onAction(MainAction.RequestVpnPermission) },
-            onDismiss = { onAction(MainAction.DismissVpnExplanation) },
-        )
-    }
+        // By subscription id: a card swiped away must not leave its window over another one.
+        var messageWindow by rememberSaveable { mutableStateOf<String?>(null) }
+        // The window hangs under the top bar, over the page: the picture and the card must not move for a message.
+        var topBar by remember { mutableStateOf<Rect?>(null) }
+        val bar = topBar
+        if (bar != null && messageWindow == card?.id.orEmpty()) {
+            FrostModal(
+                title = stringResource(R.string.home_announce_title),
+                onDismiss = { messageWindow = null },
+                anchor = bar,
+            ) {
+                val text = card?.announce ?: stringResource(R.string.home_announce_empty)
+                SelectionContainer { Text(text, style = MaterialTheme.typography.bodyLarge) }
+            }
+        }
 
-    // Nobody asked for this window, so it waits for the home screen and for the windows the user opened.
-    uiState.appUpdate?.let { offer ->
-        val free = navigator.selected == null && sheet == null && serversWindowGroup == null && !dialogs.isOpen && !showReason &&
-            !choosingSubscription && messageWindow == null && !uiState.vpnExplanation &&
-            uiState.shareQRCodeBitmap == null && uiState.pendingRules == null &&
-            uiState.importState is HomeImportState.Idle
-        if (free) AppUpdateWindow(offer, onAction)
-    }
+        var showReason by rememberSaveable { mutableStateOf(false) }
+        uiState.connectionIssue?.takeIf { showReason }?.let { issue ->
+            IssueWindow(
+                issue = issue,
+                canUpdate = card != null && !card.isManual,
+                onUpdateAndRetry = { onAction(MainAction.UpdateAndRetry) },
+                onRetry = { onAction(MainAction.ToggleService) },
+                onOtherServer = { serversWindowGroup = displayedGroup },
+                onCopyReport = { onAction(MainAction.CopyIssueReport(issue)) },
+                onDismiss = { showReason = false },
+            )
+        }
+        if (uiState.vpnExplanation) {
+            FrostConfirmModal(
+                title = stringResource(R.string.home_permission_title),
+                message = stringResource(R.string.home_permission_text),
+                confirmLabel = stringResource(R.string.home_permission_continue),
+                onConfirm = { onAction(MainAction.RequestVpnPermission) },
+                onDismiss = { onAction(MainAction.DismissVpnExplanation) },
+            )
+        }
 
-    CompositionLocalProvider(LocalFrostWindowClass provides windowClass) {
+        // Nobody asked for this window, so it waits for the home screen and for the windows the user opened.
+        uiState.appUpdate?.let { offer ->
+            val free = navigator.selected == null && sheet == null && serversWindowGroup == null && !dialogs.isOpen && !showReason &&
+                !choosingSubscription && messageWindow == null && !uiState.vpnExplanation &&
+                uiState.shareQRCodeBitmap == null && uiState.pendingRules == null &&
+                uiState.importState is HomeImportState.Idle
+            if (free) AppUpdateWindow(offer, onAction)
+        }
+
         FrostRailHost(
             wide = windowClass != FrostWindowClass.Compact,
             selected = navigator.selected,
             connection = connection,
             page = page.copy(container = rail),
+            onAccent = onAccent,
             accent = accent,
             undoMillis = uiState.undoMillis,
             onAction = onAction,

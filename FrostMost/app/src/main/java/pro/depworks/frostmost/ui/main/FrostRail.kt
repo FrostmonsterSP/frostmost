@@ -71,9 +71,15 @@ import pro.depworks.frostmost.ui.compose.HomeMotionEnterSpec
 private val RailWidth = 80.dp
 private val PanelWidth = 280.dp
 
-// The closed rail has only what the page has no button for; the open one adds the service screens in the menu's order.
+// The closed rail has only what the page has no button for: the first items on top, the last ones at the bottom edge.
+// The open one adds the rest of the menu between them, in its order.
 internal val railPrimary: List<MainDestination?> = listOf(null, MainDestination.Settings)
-internal val railService = menuModalGroups().flatMap { group -> group.items.mapNotNull { it.destination } } - MainDestination.Settings
+internal val railBottom = listOf(MainDestination.Appearance, MainDestination.Logcat, MainDestination.About)
+internal val railService =
+    menuModalGroups().flatMap { group -> group.items.mapNotNull { it.destination } } - railPrimary.toSet() - railBottom.toSet()
+
+/** Below it the open menu scrolls as one: the menu button, the seven items, the title of their group and the VPN. */
+private val RailScrollsBelow = FrostSpacing.touchTarget * 10
 
 @Composable
 internal fun FrostRailHost(
@@ -81,6 +87,8 @@ internal fun FrostRailHost(
     selected: MainDestination?,
     connection: HomeConnection,
     page: FrostSurfaceColors,
+    /** The page is filled with the accent of the subscription, and [page] with it. */
+    onAccent: Boolean,
     accent: Color,
     undoMillis: Long,
     onAction: (MainAction) -> Unit,
@@ -97,7 +105,7 @@ internal fun FrostRailHost(
         menu.requestFocus()
     }
     // A screen opened from a button of the page has no item here: it belongs to the page.
-    val item = selected.takeIf { it in railPrimary || it in railService }
+    val item = selected.takeIf { it in railPrimary || it in railService || it in railBottom }
     val startInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
     Box(Modifier.fillMaxSize()) {
         // Keep the content slot and its width stable through expansion.
@@ -140,8 +148,18 @@ internal fun FrostRailHost(
                 ) {
                     // With a short window or open IME, keep all actions of the open menu in the same scroll range.
                     // The closed rail never scrolls: its items share the height there is.
-                    val short = expanded && maxHeight < FrostSpacing.touchTarget * 4
+                    val short = expanded && maxHeight < RailScrollsBelow
                     val scroll = rememberScrollState()
+                    val entry: @Composable (MainDestination?, Modifier) -> Unit = { destination, place ->
+                        val active = destination == item
+                        RailItem(
+                            destination, active, expanded, onAccent, page,
+                            place.then(if (active) Modifier.focusRequester(current) else Modifier),
+                        ) {
+                            open = false
+                            onNavigate(destination)
+                        }
+                    }
                     Column(
                         Modifier.fillMaxSize().then(if (short) Modifier.verticalScroll(scroll) else Modifier),
                         verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
@@ -161,7 +179,8 @@ internal fun FrostRailHost(
                         }
                         Column(
                             Modifier.fillMaxWidth()
-                                .then(if (short) Modifier else Modifier.weight(1f))
+                                // The closed rail divides its height by the number of items, so all of them are equally high.
+                                .then(if (short) Modifier else Modifier.weight(if (expanded) 1f else railPrimary.size.toFloat()))
                                 .then(if (expanded && !short) Modifier.verticalScroll(scroll) else Modifier)
                                 .padding(horizontal = FrostSpacing.s),
                             verticalArrangement = Arrangement.spacedBy(FrostSpacing.xs),
@@ -176,16 +195,18 @@ internal fun FrostRailHost(
                                             style = MaterialTheme.typography.labelLarge,
                                         )
                                     }
-                                    val active = destination == item
-                                    RailItem(
-                                        destination, active, expanded, page,
-                                        (if (expanded) Modifier else Modifier.weight(1f, fill = false))
-                                            .then(if (active) Modifier.focusRequester(current) else Modifier),
-                                    ) {
-                                        open = false
-                                        onNavigate(destination)
-                                    }
+                                    entry(destination, if (expanded) Modifier else Modifier.weight(1f, fill = false))
                                 }
+                            }
+                        }
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .then(if (expanded) Modifier else Modifier.weight(railBottom.size.toFloat()))
+                                .padding(horizontal = FrostSpacing.s),
+                            verticalArrangement = Arrangement.spacedBy(FrostSpacing.xs, Alignment.Bottom),
+                        ) {
+                            railBottom.forEach { destination ->
+                                key(destination) { entry(destination, if (expanded) Modifier else Modifier.weight(1f, fill = false)) }
                             }
                         }
                         if (selected != null) {
@@ -208,6 +229,7 @@ private fun RailItem(
     destination: MainDestination?,
     active: Boolean,
     expanded: Boolean,
+    onAccent: Boolean,
     page: FrostSurfaceColors,
     modifier: Modifier,
     onClick: () -> Unit,
@@ -218,7 +240,12 @@ private fun RailItem(
         else -> destination.labelRes
     })
     val scheme = MaterialTheme.colorScheme
-    val colors = if (active) FrostSurfaceColors(scheme.primaryContainer, scheme.onPrimaryContainer) else page
+    val colors = when {
+        !active -> page
+        // The tone of the panel inside the card: a colour of the scheme reads as a hole in the accent.
+        onAccent -> FrostSurfaceColors(Color.Black.copy(alpha = 0.22f), page.content)
+        else -> FrostSurfaceColors(scheme.primaryContainer, scheme.onPrimaryContainer)
+    }
     RailButton(
         colors = colors,
         modifier = modifier.fillMaxWidth().semantics {

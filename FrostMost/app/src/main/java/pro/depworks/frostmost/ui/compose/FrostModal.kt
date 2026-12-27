@@ -36,6 +36,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,6 +48,8 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -180,6 +183,12 @@ fun FrostModalScope.FrostModalItem(
 )
 
 /**
+ * The colours of a window over a page that is not neutral, null over a neutral one: a grey card on a page filled with
+ * an accent reads as a part of another app. Whoever paints the page provides them.
+ */
+internal val LocalFrostWindowScheme = compositionLocalOf<ColorScheme?> { null }
+
+/**
  * The window itself, shared by every variant. [title] null leaves only ✕ in the header (a bare
  * confirmation). [autoFocusFirstItem] false lets a variant place the initial focus itself.
  */
@@ -192,6 +201,27 @@ internal fun FrostModalFrame(
     anchor: Rect? = null,
     autoFocusFirstItem: Boolean = true,
     footer: (@Composable FrostModalScope.() -> Unit)? = null,
+    content: @Composable FrostModalScope.() -> Unit,
+) {
+    // Always wrapped, also over a neutral page: the page can take its colour while the window is open, and a new
+    // place in the composition would throw away what was typed in it.
+    val scheme = LocalFrostWindowScheme.current
+    MaterialTheme(colorScheme = scheme ?: MaterialTheme.colorScheme) {
+        CompositionLocalProvider(LocalFrostOnAccent provides (scheme != null)) {
+            ThemedFrame(title, onDismiss, kind, hasTextField, anchor, autoFocusFirstItem, footer, content)
+        }
+    }
+}
+
+@Composable
+private fun ThemedFrame(
+    title: String?,
+    onDismiss: () -> Unit,
+    kind: FrostModalKind,
+    hasTextField: Boolean,
+    anchor: Rect?,
+    autoFocusFirstItem: Boolean,
+    footer: (@Composable FrostModalScope.() -> Unit)?,
     content: @Composable FrostModalScope.() -> Unit,
 ) {
     // Read the app window before the dialog opens its own: the decision is about the app's window.

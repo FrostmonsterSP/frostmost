@@ -39,7 +39,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.ui.compose.FrostChoiceModal
-import pro.depworks.frostmost.ui.compose.FrostTextButton
+import pro.depworks.frostmost.ui.compose.FrostModalGroup
+import pro.depworks.frostmost.ui.compose.FrostModalItem
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.HOME_MOTION_STANDARD_MS
 import pro.depworks.frostmost.ui.compose.HomeMotionFadeSpec
@@ -166,10 +167,13 @@ internal fun SubscriptionsWindow(
         onSelected = { id -> if (id != shownId) onSwitch(id) },
         onDismiss = onDismiss,
         footer = {
-            FrostTextButton(label = stringResource(R.string.home_subscriptions_manage), onClick = {
-                onDismiss()
-                onManage()
-            })
+            FrostModalGroup(title = null) {
+                FrostModalItem(
+                    stringResource(R.string.home_subscriptions_manage),
+                    onClick = { onDismiss(); onManage() },
+                    iconRes = R.drawable.ic_subscriptions_24dp,
+                )
+            }
         },
     )
 }

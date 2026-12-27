@@ -189,8 +189,18 @@ fun FrostListItem(
 @Composable
 private fun frostListColors(danger: Boolean, inForm: Boolean, marksSelection: Boolean): ListItemColors {
     val card = frostCardColors()
-    val container = if (inForm) Color.Transparent else card.container
-    val content = if (danger) MaterialTheme.colorScheme.error else card.content
+    // No red is readable on an accent, so there a dangerous row brings its own plate.
+    val plate = danger && LocalFrostOnAccent.current
+    val container = when {
+        inForm -> Color.Transparent
+        plate -> MaterialTheme.colorScheme.errorContainer
+        else -> card.container
+    }
+    val content = when {
+        plate -> MaterialTheme.colorScheme.onErrorContainer
+        danger -> MaterialTheme.colorScheme.error
+        else -> card.content
+    }
     val muted = card.muted()
     val lead = if (danger) content else muted
     return ListItemDefaults.segmentedColors(

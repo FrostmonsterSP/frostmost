@@ -86,6 +86,11 @@ import kotlinx.coroutines.launch
 class SettingsActivity : SectionActivity() {
     @Composable
     override fun ScreenContent() = StandaloneSection(::SettingsSection)
+
+    companion object {
+        /** Opens only the section "Appearance", which has a button of its own in the menu and the rail. */
+        internal const val EXTRA_APPEARANCE_ONLY = "appearanceOnly"
+    }
 }
 
 internal class SettingsSection(environment: SectionEnvironment) : SectionController(environment) {
@@ -139,6 +144,7 @@ internal class SettingsSection(environment: SectionEnvironment) : SectionControl
                 onSystemVpnSettingsClicked = ::openSystemVpnSettings,
                 onCopyProxyAddress = ::copyProxyAddress,
                 onReset = ::resetSettings,
+                appearanceOnly = intent.getBooleanExtra(SettingsActivity.EXTRA_APPEARANCE_ONLY, false),
             )
         }
     }
@@ -153,6 +159,7 @@ fun SettingsScreen(
     onSystemVpnSettingsClicked: () -> Unit,
     onCopyProxyAddress: (String) -> Unit,
     onReset: () -> Unit,
+    appearanceOnly: Boolean = false,
 ) {
     val scrollState = rememberScrollState()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
@@ -716,7 +723,7 @@ fun SettingsScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             AppTopBar(
-                title = stringResource(R.string.title_settings),
+                title = stringResource(if (appearanceOnly) R.string.settings_section_view else R.string.title_settings),
                 onBackClick = onBackClick,
                 isLoading = isLoading
             )
@@ -733,6 +740,13 @@ fun SettingsScreen(
                 .navigationBarsPadding()
                 .padding(FrostScreenPadding)
         ) {
+            if (appearanceOnly) {
+                // The bar already says what these rows are.
+                FrostListGroup {
+                    sections.first { it.title == R.string.settings_section_view }.rows.forEach { row -> key(row.title) { row.content() } }
+                }
+                return@Column
+            }
             FrostSearchField(
                 query = search,
                 onQueryChange = { search = it },

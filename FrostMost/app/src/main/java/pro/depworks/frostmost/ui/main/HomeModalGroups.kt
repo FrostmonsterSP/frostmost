@@ -33,6 +33,7 @@ internal fun addModalGroups(): List<HomeModalGroup<ImportMenuAction>> = listOf(
 internal enum class HomeMenuItem(val destination: MainDestination?) {
     UpdateAll(null),
     Settings(MainDestination.Settings),
+    Appearance(MainDestination.Appearance),
     BackupRestore(MainDestination.BackupRestore),
     CheckUpdate(MainDestination.CheckUpdate),
     Logcat(MainDestination.Logcat),
@@ -45,7 +46,8 @@ internal fun menuModalGroups(): List<HomeModalGroup<HomeMenuItem>> = listOf(
     HomeModalGroup(
         R.string.modal_group_service,
         listOf(
-            HomeMenuItem.Settings, HomeMenuItem.BackupRestore, HomeMenuItem.CheckUpdate, HomeMenuItem.Logcat, HomeMenuItem.About,
+            HomeMenuItem.Settings, HomeMenuItem.Appearance, HomeMenuItem.BackupRestore, HomeMenuItem.CheckUpdate,
+            HomeMenuItem.Logcat, HomeMenuItem.About,
         ),
     ),
 )

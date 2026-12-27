@@ -51,6 +51,8 @@ import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostTextButton
 import pro.depworks.frostmost.ui.compose.frostCardColors
 import pro.depworks.frostmost.ui.compose.FrostActionModal
+import pro.depworks.frostmost.ui.compose.FrostModalGroup
+import pro.depworks.frostmost.ui.compose.FrostModalItem
 import pro.depworks.frostmost.ui.compose.frostListPlate
 
 /**
@@ -222,7 +224,13 @@ private fun RulesWindow(
         keepsInput = url != source.url,
         footer = {
             if (!allCountries) {
-                FrostTextButton(label = stringResource(R.string.home_rules_other), onClick = { allCountries = true })
+                FrostModalGroup(title = null) {
+                    FrostModalItem(
+                        stringResource(R.string.home_rules_other),
+                        onClick = { allCountries = true },
+                        iconRes = R.drawable.ic_expand_more_24dp,
+                    )
+                }
             }
             HomeListSourceFields(
                 label = stringResource(R.string.home_rules_url),
@@ -233,14 +241,18 @@ private fun RulesWindow(
                 onUpdate = { onAction(MainAction.UpdateList(groupId, HomeList.RULES, url)) },
                 onProtect = { onAction(MainAction.ProtectList(groupId, HomeList.RULES, it)) },
             )
-            FrostTextButton(label = stringResource(R.string.home_rules_add_own), onClick = {
-                onDismiss()
-                onAddOwnRules()
-            })
-            FrostTextButton(label = stringResource(R.string.home_rules_settings), onClick = {
-                onDismiss()
-                onOpenRouting()
-            })
+            FrostModalGroup(title = null) {
+                FrostModalItem(
+                    stringResource(R.string.home_rules_add_own),
+                    onClick = { onDismiss(); onAddOwnRules() },
+                    iconRes = R.drawable.ic_add_24dp,
+                )
+                FrostModalItem(
+                    stringResource(R.string.home_rules_settings),
+                    onClick = { onDismiss(); onOpenRouting() },
+                    iconRes = R.drawable.ic_routing_24dp,
+                )
+            }
         },
     )
 }
@@ -294,10 +306,13 @@ private fun AppsWindow(
                 onUpdate = { onAction(MainAction.UpdateList(groupId, HomeList.APPS, url)) },
                 onProtect = { onAction(MainAction.ProtectList(groupId, HomeList.APPS, it)) },
             )
-            FrostTextButton(label = stringResource(R.string.home_apps_choose), onClick = {
-                onDismiss()
-                onOpenApps()
-            })
+            FrostModalGroup(title = null) {
+                FrostModalItem(
+                    stringResource(R.string.home_apps_choose),
+                    onClick = { onDismiss(); onOpenApps() },
+                    iconRes = R.drawable.ic_per_apps_24dp,
+                )
+            }
         },
     )
 }

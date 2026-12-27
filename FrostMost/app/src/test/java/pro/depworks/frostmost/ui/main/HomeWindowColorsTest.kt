@@ -1,0 +1,44 @@
+package pro.depworks.frostmost.ui.main
+
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import pro.depworks.frostmost.ui.compose.DarkStatusDanger
+import pro.depworks.frostmost.ui.compose.LightStatusDanger
+
+/** Every pair of roles the windows draw text with stays readable on every accent a subscription can have. */
+class HomeWindowColorsTest {
+    @Test
+    fun theTextsOfAWindowAreReadableOnEveryAccent() {
+        for (dark in listOf(false, true)) for (index in 0 until 6) {
+            val accent = Color(accentColor(index, dark))
+            val scheme = homeWindowScheme(lightColorScheme(), accent, if (dark) DarkStatusDanger else LightStatusDanger)
+            val grounds = with(scheme) {
+                listOf(
+                    background, surface, surfaceVariant, surfaceContainerLowest, surfaceContainerLow, surfaceContainer,
+                    surfaceContainerHigh, surfaceContainerHighest,
+                )
+            }
+            for (ground in grounds) {
+                assertTrue(ground.alpha == 1f, "a sheet must cover the page")
+                for (text in listOf(scheme.onSurface, scheme.onSurfaceVariant, scheme.primary, scheme.error)) {
+                    val ratio = ratio(text, ground)
+                    assertTrue(ratio >= 4.5f, "$ratio:1 for accent $index, dark=$dark")
+                }
+                assertTrue(ratio(scheme.outline, ground) >= 3f, "the ring of a radio button on accent $index, dark=$dark")
+            }
+            assertTrue(ratio(scheme.onPrimary, scheme.primary) >= 4.5f)
+            assertTrue(ratio(scheme.onPrimaryContainer, scheme.primaryContainer) >= 4.5f)
+            assertTrue(ratio(scheme.onErrorContainer, scheme.errorContainer) >= 4.5f)
+        }
+    }
+
+    private fun ratio(text: Color, ground: Color): Float {
+        val a = text.compositeOver(ground).luminance()
+        val b = ground.luminance()
+        return (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
+    }
+}
