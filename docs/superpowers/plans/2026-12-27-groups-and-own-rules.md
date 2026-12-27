@@ -38,18 +38,18 @@ Rules and apps get one JSON record per group in the settings store; a group with
 **Interfaces:** Produces `isManualGroup(id: String?): Boolean`; `MmkvManager.moveUserServersToManual(): Boolean`;
 `SettingsManager.migrateStorage(context)`, called by `initApp` and after a restore.
 
-- [ ] Tests over the stored data of 1.1.1 and synthetic groups: a group without a link disappears and its servers are in
+- [x] Tests over the stored data of 1.1.1 and synthetic groups: a group without a link disappears and its servers are in
   Manual; a group server, a chain and a server newer than `lastUpdated` leave a subscription; `lastUpdated = -1` keeps all;
   the selection, the raw configuration and the delays stay; a policy group follows its members; a Manual with a link becomes
   a subscription; a second run changes nothing; a failed write leaves every server reachable and the next run finishes.
-- [ ] Implement, run `ManualServersMigrationTest`, `StoredDataTest`, `ReferenceConfigTest`.
+- [x] Implement, run `ManualServersMigrationTest`, `StoredDataTest`, `ReferenceConfigTest`.
 
 ### Task 2: Everything the user adds goes to Manual
 
 **Files:** Modify `ui/main/MainViewModel.kt`, `ui/main/MainActivity.kt`, `ui/shortcut/ScScannerActivity.kt`, `ui/server/*`.
 Test `ui/main/MainViewModelManualServersTest.kt`.
 
-- [ ] Test: with a subscription open, an imported link reaches `importBatchConfig(text, DEFAULT_SUBSCRIPTION_ID, true)` and
+- [x] Test: with a subscription open, an imported link reaches `importBatchConfig(text, DEFAULT_SUBSCRIPTION_ID, true)` and
   the Manual card opens. Implement.
 
 ### Task 3: Subscriptions are read-only
@@ -60,7 +60,7 @@ Test `ui/main/MainViewModelManualServersTest.kt`.
 
 **Interfaces:** `serversCommands(isTesting, isRunning, isManual)`, `serverModalGroups(isComplexProfile, isManual)`.
 
-- [ ] Tests: no edit, delete, clean-up or sorting for a subscription; the view model refuses them too; a subscription without
+- [x] Tests: no edit, delete, clean-up or sorting for a subscription; the view model refuses them too; a subscription without
   a link is not saved; Manual has no delete, no switch, no address and stays last after a drag. Implement. Commit.
 
 ### Task 4: One record of rules and one of apps per group
@@ -73,7 +73,7 @@ test `handler/GroupSettingsTest.kt`. Modify `SettingsManager.kt`, `MmkvManager.k
 isProtected)`; `GroupSettings.rules(id)`, `.apps(id)`, `.updateRules(id) { }`, `.updateApps(id) { }`, `.activeGroupId()`,
 `.remove(id)`. Every rule function of `SettingsManager` takes `groupId` first.
 
-- [ ] Tests: no record reads the global keys; a change of one group leaves the others; the configuration of a server uses the
+- [x] Tests: no record reads the global keys; a change of one group leaves the others; the configuration of a server uses the
   rules of its own group; the migration protects hand-made settings; a new subscription starts with Russia and all apps; a
   removed one leaves no record. The reference configurations do not change. Implement.
 
@@ -85,7 +85,7 @@ isProtected)`; `GroupSettings.rules(id)`, `.apps(id)`, `.updateRules(id) { }`, `
 **Interfaces:** Produces `GroupLists.offer(id, routingUrl, appsUrl)`, `GroupLists.refresh(id): Boolean` (true when a list
 changed) and `refreshRules(id)`, `refreshApps(id)` returning `ListUpdate { APPLIED, UNCHANGED, FAILED }`.
 
-- [ ] Tests: only HTTPS is taken; a typed address stays; a protected list is not touched even when the protection is turned on
+- [x] Tests: only HTTPS is taken; a typed address stays; a protected list is not touched even when the protection is turned on
   during the download; an error, an empty and a broken answer keep the list; `locked` of a downloaded rule is dropped; the
   service restarts only for the active group. Implement.
 
@@ -95,11 +95,11 @@ changed) and `refreshRules(id)`, `refreshApps(id)` returning `ListUpdate { APPLI
 `HomeConfiguration.kt`, `MainActivity.kt`, `FrostModal.kt`, `ui/perappproxy/*`, `ui/routing/*`, both `strings.xml`.
 Tests: `HomeGroupListsTest` (Compose), the view-model tests, `PerAppProxyImportTest`.
 
-- [ ] Tests: both windows show the address, the button and the checkbox at once; the values follow the shown card; a change
+- [x] Tests: both windows show the address, the button and the checkbox at once; the values follow the shown card; a change
   reaches only that group and restarts only the connected one; the screens of rules and apps open for the shown group.
   Implement. Commit.
 
 ### Task 7: Documents and version
 
-- [ ] Update the current-build document, the design map, the extension spec, `2026-12-08-split-subscription.md`; `AGENTS.md`
+- [x] Update the current-build document, the design map, the extension spec, `2026-12-08-split-subscription.md`; `AGENTS.md`
   in its own commit; version `1.2rc4` (779); full unit tests, compile, assemble.
