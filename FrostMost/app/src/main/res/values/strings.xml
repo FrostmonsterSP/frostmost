@@ -417,7 +417,8 @@
     <string name="routing_settings_locked">Locked; keep this rule when importing presets</string>
     <string name="routing_settings_domain" translatable="false">domain</string>
     <string name="routing_settings_ip" translatable="false">ip</string>
-    <string name="routing_settings_process">process (Package Name — only supported when using Xray TUN, routeOnly enabled, and Android 10+)</string>
+    <string name="routing_settings_process">App (process)</string>
+    <string name="routing_settings_process_note">Package names. Works only with Xray TUN, with routeOnly enabled and on Android 10+</string>
     <string name="routing_settings_process_select">Select package name</string>
     <string name="routing_settings_port" translatable="false">port</string>
     <string name="routing_settings_protocol" translatable="false">protocol</string>
@@ -723,7 +724,8 @@
     <string name="home_empty">No groups yet</string>
     <string name="home_empty_hint">Servers are here, but no group holds them. Add a link to see a subscription card.</string>
     <string name="home_update_all">Update all subscriptions</string>
-    <string name="home_add_input_label">Link, configuration or rules</string>
+    <string name="home_add_input_label">Link or text</string>
+    <string name="home_add_input_hint">Subscription, configuration or rules</string>
     <string name="home_add_kind_subscription">This is a subscription</string>
     <string name="home_add_kind_config">These are server configurations</string>
     <string name="home_add_kind_routing">These are routing rules</string>
@@ -776,6 +778,7 @@
 
     <!-- Shared chrome of the FrostMost rebuild -->
     <string name="acc_clear_search">Clear search</string>
+    <string name="acc_clear_field">Clear the field</string>
     <string name="acc_select_app">Select %1$s</string>
     <string name="acc_deselect_app">Deselect %1$s</string>
     <string name="acc_refresh_log">Refresh log</string>

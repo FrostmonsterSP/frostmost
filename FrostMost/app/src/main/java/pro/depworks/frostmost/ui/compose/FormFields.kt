@@ -1,13 +1,21 @@
 package pro.depworks.frostmost.ui.compose
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.TextSelectionColors
@@ -23,10 +31,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -37,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import pro.depworks.frostmost.R
 
@@ -99,7 +110,8 @@ private fun frostFieldColors(): androidx.compose.material3.TextFieldColors =
  * corner of the field, while a two-line label covered the value. The filled field reserves the
  * label's height. The outline is drawn here and only while it carries a state.
  *
- * [modifier] belongs to the input itself, so a menu anchor or a focus listener can be attached.
+ * [modifier] belongs to the input itself, so a menu anchor or a focus listener can be attached. [action] is the button
+ * this very text is for; it stands on the line of the field, and the [supportingText] goes under both.
  */
 @Composable
 internal fun FrostTextField(
@@ -115,6 +127,7 @@ internal fun FrostTextField(
     singleLine: Boolean = false,
     maxLines: Int = if (singleLine) 1 else 5,
     trailingIcon: (@Composable () -> Unit)? = null,
+    action: FrostFieldAction? = null,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
@@ -126,7 +139,7 @@ internal fun FrostTextField(
         focused -> MaterialTheme.colorScheme.primary
         else -> Color.Transparent
     }
-    Column(Modifier.fillMaxWidth()) {
+    val input: @Composable (Modifier) -> Unit = { place ->
         TextField(
             value = value,
             onValueChange = onValueChange,
@@ -145,11 +158,15 @@ internal fun FrostTextField(
             shape = FrostRadius.tile,
             textStyle = MaterialTheme.typography.bodyLarge,
             colors = frostFieldColors(),
-            modifier = modifier
+            modifier = place
+                .then(modifier)
                 .fillMaxWidth()
                 .border(if (focused) 2.dp else 1.dp, outline, FrostRadius.tile)
                 .semantics { if (isError) error(supportingText ?: label) },
         )
+    }
+    Column(Modifier.fillMaxWidth()) {
+        if (action == null) input(Modifier) else FrostFieldRow(action, input)
         if (supportingText != null) {
             Text(
                 supportingText,
@@ -161,8 +178,55 @@ internal fun FrostTextField(
     }
 }
 
+/** The button that belongs to the text of a field. [isPrimary] is for the one filled action of a screen or a window. */
+internal class FrostFieldAction(
+    val label: String,
+    @param:DrawableRes val iconRes: Int,
+    val enabled: Boolean = true,
+    val isPrimary: Boolean = false,
+    val onClick: () -> Unit,
+)
+
+/** The most of the line a labelled button may take. Above it the button is its icon, so the text keeps its room. */
+private const val FIELD_ACTION_SHARE = 0.4f
+
+/** The height of a field with one line of text, which is also the least width of its button. */
+private val FieldLineHeight = 56.dp
+
+/** [field] and its button on one line and of one height, whatever the width, the text and its size. */
 @Composable
-fun FormTextField(
+private fun FrostFieldRow(action: FrostFieldAction, field: @Composable (Modifier) -> Unit) {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelLarge
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val labelled = remember(action.label, style, density, maxWidth) {
+            val text = with(density) { (measurer.measure(action.label, style, softWrap = false, maxLines = 1).size.width + 1).toDp() }
+            text + FrostSpacing.l * 2 <= maxWidth * FIELD_ACTION_SHARE
+        }
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s)) {
+            field(Modifier.weight(1f))
+            FrostSurface(
+                colors = if (action.isPrimary) frostActionColors(action.enabled) else frostSecondaryActionColors(action.enabled),
+                modifier = Modifier.fillMaxHeight().widthIn(min = FieldLineHeight),
+                shape = FrostRadius.tile,
+                elevation = 0.dp,
+                onClick = action.onClick,
+                onClickLabel = action.label,
+                enabled = action.enabled,
+            ) {
+                if (labelled) {
+                    Text(action.label, Modifier.align(Alignment.Center).padding(horizontal = FrostSpacing.l), style = style, maxLines = 1)
+                } else {
+                    Icon(painterResource(action.iconRes), contentDescription = action.label, modifier = Modifier.align(Alignment.Center))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun FormTextField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
@@ -173,6 +237,7 @@ fun FormTextField(
     maxLines: Int = 5,
     isError: Boolean = false,
     supportingText: String? = null,
+    action: FrostFieldAction? = null,
 ) {
     Box(modifier.padding(vertical = FrostSpacing.xs)) {
         FrostTextField(
@@ -184,6 +249,7 @@ fun FormTextField(
             supportingText = supportingText,
             maxLines = maxLines,
             enabled = enabled,
+            action = action,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         )
     }

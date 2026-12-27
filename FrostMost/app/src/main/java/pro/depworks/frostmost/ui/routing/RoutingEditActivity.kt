@@ -48,9 +48,9 @@ import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FormDropdownField
 import pro.depworks.frostmost.ui.compose.FormTextField
 import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
+import pro.depworks.frostmost.ui.compose.FrostFieldAction
 import pro.depworks.frostmost.ui.compose.FrostFormSection
 import pro.depworks.frostmost.ui.compose.FrostSaveBar
-import pro.depworks.frostmost.ui.compose.FrostSecondaryButton
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.SettingsSwitchItem
 import pro.depworks.frostmost.ui.compose.frostPageColors
@@ -326,32 +326,27 @@ fun RoutingEditScreen(
                     placeholder = stringResource(R.string.routing_settings_comma_tip),
                     value = processText,
                     onValueChange = { processText = it },
-                    enabled = canUseProcess
-                )
-                if (canUseProcess) {
-                    FrostSecondaryButton(
-                        label = processSelectTitle,
-                        icon = painterResource(R.drawable.ic_per_apps_24dp),
-                        // The label already names the action; the glyph beside it is decorative.
-                        onClick = {
-                            val current = processText
-                                .split(",")
-                                .map { it.trim() }
-                                .filter { it.isNotEmpty() }
-                                .distinct()
-                            val launchPicker: (android.content.Intent) -> Unit = {
-                                if (navigator == null) processPickerLauncher.launch(it) else navigator.open(it)
-                            }
-                            launchPicker(
-                                AppPickerActivity.createIntent(
-                                    context = context,
-                                    selectedPackages = current,
-                                    title = processSelectTitle
-                                )
+                    enabled = canUseProcess,
+                    maxLines = 3,
+                    supportingText = stringResource(R.string.routing_settings_process_note),
+                    action = if (!canUseProcess) null else FrostFieldAction(processSelectTitle, R.drawable.ic_per_apps_24dp) {
+                        val current = processText
+                            .split(",")
+                            .map { it.trim() }
+                            .filter { it.isNotEmpty() }
+                            .distinct()
+                        val launchPicker: (android.content.Intent) -> Unit = {
+                            if (navigator == null) processPickerLauncher.launch(it) else navigator.open(it)
+                        }
+                        launchPicker(
+                            AppPickerActivity.createIntent(
+                                context = context,
+                                selectedPackages = current,
+                                title = processSelectTitle
                             )
-                        },
-                    )
-                }
+                        )
+                    },
+                )
                 FormTextField(
                     label = stringResource(R.string.routing_settings_port),
                     value = port,

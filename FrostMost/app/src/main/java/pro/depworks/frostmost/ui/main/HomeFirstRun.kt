@@ -18,9 +18,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -40,15 +42,16 @@ import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.SubscriptionFailure
 import pro.depworks.frostmost.handler.ImportKind
 import pro.depworks.frostmost.ui.compose.FrostConfirmModal
-import pro.depworks.frostmost.ui.compose.FrostPrimaryButton
+import pro.depworks.frostmost.ui.compose.FrostFieldAction
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostTextButton
 import pro.depworks.frostmost.ui.compose.FrostTextField
 import pro.depworks.frostmost.util.Utils
 
 /**
- * First run: no subscription and no server. Only a title, the import field with "Paste", the hint and a
- * quiet "Other ways" link. The keyboard never opens by itself (the field is not focused).
+ * First run: no subscription and no server. Only a title, the import field with its button, the hint and a
+ * quiet "Other ways" link. The button pastes while there is nothing to add, then adds or retries. The keyboard never
+ * opens by itself (the field is not focused).
  * [failed] is the last failed import; its address is put back into the field with the error and a retry.
  */
 @Composable
@@ -93,10 +96,24 @@ internal fun HomeFirstRun(
                     value = text,
                     onValueChange = { text = it },
                     label = stringResource(R.string.home_first_field),
-                    trailingIcon = {
-                        TextButton(onClick = { text = clipboardText(context) }) {
-                            Text(stringResource(R.string.home_first_paste))
+                    trailingIcon = if (text.isEmpty()) null else {
+                        {
+                            IconButton(onClick = { text = "" }) {
+                                Icon(painterResource(R.drawable.ic_close_24dp), stringResource(R.string.acc_clear_field))
+                            }
                         }
+                    },
+                    // One node in every state, so the remote stays on it and adds what it has just pasted.
+                    action = when {
+                        text.isBlank() || kind == ImportKind.Invalid -> FrostFieldAction(
+                            stringResource(R.string.home_first_paste), R.drawable.ic_paste_24dp, isPrimary = true,
+                        ) { text = clipboardText(context) }
+                        failure != null -> FrostFieldAction(
+                            stringResource(R.string.home_import_retry), R.drawable.ic_refresh_24dp, isPrimary = true,
+                        ) { onAction(MainAction.RetryImport) }
+                        else -> FrostFieldAction(
+                            stringResource(R.string.home_add), R.drawable.ic_add_24dp, isPrimary = true, onClick = add,
+                        )
                     },
                     isError = kind == ImportKind.Invalid || failure != null,
                     singleLine = true,
@@ -124,20 +141,6 @@ internal fun HomeFirstRun(
                         modifier = Modifier.padding(top = FrostSpacing.xs),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                // One filled action at a time: retry when the last address failed, otherwise add.
-                if (failure != null) {
-                    FrostPrimaryButton(
-                        label = stringResource(R.string.home_import_retry),
-                        onClick = { onAction(MainAction.RetryImport) },
-                        modifier = Modifier.padding(top = FrostSpacing.xs),
-                    )
-                } else if (canAdd) {
-                    FrostPrimaryButton(
-                        label = stringResource(R.string.home_add),
-                        onClick = add,
-                        modifier = Modifier.padding(top = FrostSpacing.xs),
                     )
                 }
                 FrostTextButton(

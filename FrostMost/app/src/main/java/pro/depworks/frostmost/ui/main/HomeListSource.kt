@@ -10,8 +10,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.enums.RoutingType
+import pro.depworks.frostmost.ui.compose.FrostFieldAction
 import pro.depworks.frostmost.ui.compose.FrostListGroup
-import pro.depworks.frostmost.ui.compose.FrostSecondaryButton
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostTextField
 import pro.depworks.frostmost.ui.compose.SettingsSwitchItem
@@ -44,7 +44,7 @@ enum class HomeListResult(val messageRes: Int, val isError: Boolean) {
 }
 
 /**
- * The address of a list, the button that loads it and the protection from updates. A protected list has nothing to load,
+ * The address of a list with the button that loads it, and the protection from updates. A protected list has nothing to load,
  * so the button waits until the protection is off.
  */
 @Composable
@@ -69,13 +69,9 @@ internal fun HomeListSourceFields(
             isError = update?.result?.isError == true,
             supportingText = update?.let { stringResource(it.result?.messageRes ?: R.string.home_list_loading) },
             singleLine = true,
+            action = FrostFieldAction(stringResource(R.string.home_list_update), R.drawable.ic_refresh_24dp, canUpdate, onClick = onUpdate),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { if (canUpdate) onUpdate() }),
-        )
-        FrostSecondaryButton(
-            label = stringResource(R.string.home_list_update),
-            onClick = onUpdate,
-            enabled = canUpdate,
         )
         FrostListGroup {
             SettingsSwitchItem(
