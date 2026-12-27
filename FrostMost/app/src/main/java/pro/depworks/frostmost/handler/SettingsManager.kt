@@ -11,7 +11,10 @@ import pro.depworks.frostmost.AppConfig.GEOIP_PRIVATE
 import pro.depworks.frostmost.AppConfig.GEOSITE_PRIVATE
 import pro.depworks.frostmost.AppConfig.TAG_DIRECT
 import pro.depworks.frostmost.AppConfig.VPN
+import pro.depworks.frostmost.FrostMostApplication
 import pro.depworks.frostmost.dto.V2rayConfig
+import pro.depworks.frostmost.dto.entities.GroupApps
+import pro.depworks.frostmost.dto.entities.GroupRules
 import pro.depworks.frostmost.dto.entities.ProfileItem
 import pro.depworks.frostmost.dto.entities.RulesetItem
 import pro.depworks.frostmost.dto.entities.SubscriptionItem
@@ -46,6 +49,7 @@ object SettingsManager {
         initRoutingRulesets(context)
         migrateServerListToSubscriptions()
         migrateUserServers()
+        giveGroupsTheirSettings(context)
         migrateHysteria2PinSHA256()
         migrateHevTunnelTimeout()
     }
@@ -65,6 +69,32 @@ object SettingsManager {
     }
 
     /**
+     * Up to 1.1.1 all groups had common rules and one list of apps: each of them starts with a copy. What the user made
+     * by hand is protected, so an address the provider sends later does not replace it. A repeated call changes nothing.
+     */
+    private fun giveGroupsTheirSettings(context: Context) {
+        val groups = decodeSubsList().filterNot(GroupSettings::isInitialized)
+        if (groups.isEmpty()) return
+        val preset = getPresetRoutingRulesets(context) ?: return
+        groups.forEach { id ->
+            val rules = GroupSettings.rules(id)
+            val isPreset = RoutingPresetMatcher.match(rules.rules, mapOf(RoutingType.WHITE_RUSSIA to preset)) != null
+            GroupSettings.initialize(id, rules.copy(isProtected = !isPreset), GroupSettings.apps(id))
+        }
+    }
+
+    /**
+     * Stores a new subscription. It starts with the default rules and with the VPN for all apps, whatever the others have.
+     * @return The id of the subscription.
+     */
+    fun createSubscription(item: SubscriptionItem, context: Context = FrostMostApplication.application): String {
+        val id = Utils.getUuid()
+        val rules = getPresetRoutingRulesets(context)?.also(::fillRoutingIds)?.let { GroupRules(rules = it) }
+        GroupSettings.initialize(id, rules, GroupApps())
+        return encodeSubscription(id, item)
+    }
+
+    /**
      * Get preset routing rulesets.
      * @param context The application context.
      * @param type The routing preset type.
@@ -80,50 +110,38 @@ object SettingsManager {
     }
 
     /**
-     * Detect which routing preset the current unlocked rules equal.
+     * Detect which routing preset the current unlocked rules of a group equal.
      * @param context The application context.
+     * @param groupId The subscription or "Manual".
      * @return The matching preset, or null for custom rules.
      */
-    fun currentRoutingPreset(context: Context): RoutingType? {
-        val current = MmkvManager.decodeRoutingRulesets() ?: return null
+    fun currentRoutingPreset(context: Context, groupId: String): RoutingType? {
         val presets = RoutingType.entries.mapNotNull { type ->
             getPresetRoutingRulesets(context, type)?.let { type to it }
         }.toMap()
-        return RoutingPresetMatcher.match(current, presets)
+        return RoutingPresetMatcher.match(GroupSettings.rules(groupId).rules, presets)
     }
 
     /**
-     * Reset routing rulesets from presets.
+     * Replaces the unlocked rules of a group with a preset.
      * @param context The application context.
+     * @param groupId The subscription or "Manual".
      * @param type The routing preset type.
      */
-    fun resetRoutingRulesetsFromPresets(context: Context, type: RoutingType) {
-        val rulesetList = getPresetRoutingRulesets(context, type) ?: return
-        resetRoutingRulesetsCommon(rulesetList)
+    fun resetRoutingRulesetsFromPresets(context: Context, groupId: String, type: RoutingType) {
+        val preset = getPresetRoutingRulesets(context, type) ?: return
+        editRules(groupId) { replaceUnlockedRules(it, preset) }
     }
 
     /**
-     * Reset routing rulesets.
+     * Replaces the unlocked rules of a group.
+     * @param groupId The subscription or "Manual".
      * @param content The content of the rulesets.
      * @return True if successful, false otherwise.
      */
-    fun resetRoutingRulesets(content: String?): Boolean {
-        if (content.isNullOrEmpty()) {
-            return false
-        }
-
-        try {
-            val rulesetList = JsonUtil.fromJsonSafe(content, Array<RulesetItem>::class.java)?.toMutableList()
-            if (rulesetList.isNullOrEmpty()) {
-                return false
-            }
-
-            resetRoutingRulesetsCommon(rulesetList)
-            return true
-        } catch (e: Exception) {
-            LogUtil.e(ANG_PACKAGE, "Failed to reset routing rulesets", e)
-            return false
-        }
+    fun resetRoutingRulesets(groupId: String, content: String?): Boolean {
+        val incoming = parseRoutingRulesets(content) ?: return false
+        return editRules(groupId) { replaceUnlockedRules(it, incoming) }
     }
 
     /**
@@ -131,44 +149,32 @@ object SettingsManager {
      * replacing any unlocked set (unlike [resetRoutingRulesets]). The JSON is parsed and validated
      * before storage is touched, so a malformed payload leaves the rules unchanged.
      *
+     * @param groupId The subscription or "Manual".
      * @param content The content of the rulesets, a JSON array of rulesets.
      * @return True when at least one incoming set was appended, false when the content held none.
      */
-    @Synchronized
-    fun addRoutingRulesets(content: String?): Boolean {
-        if (content.isNullOrEmpty()) return false
-        try {
-            val incoming = JsonUtil.fromJsonSafe(content, Array<RulesetItem>::class.java)?.toList()
-            if (incoming.isNullOrEmpty()) return false
-
-            val existing = MmkvManager.decodeRoutingRulesets() ?: mutableListOf()
-            val merged = RoutingRulesetAdd.merge(existing.toList(), incoming)
-            fillRoutingIds(merged)
-            MmkvManager.encodeRoutingRulesets(merged.toMutableList())
-            return true
-        } catch (e: Exception) {
-            LogUtil.e(ANG_PACKAGE, "Failed to add routing rulesets", e)
-            return false
-        }
+    fun addRoutingRulesets(groupId: String, content: String?): Boolean {
+        val incoming = parseRoutingRulesets(content) ?: return false
+        return editRules(groupId) { RoutingRulesetAdd.merge(it, incoming).also(::fillRoutingIds) }
     }
 
-    /**
-     * Common method to reset routing rulesets.
-     * @param rulesetList The list of rulesets.
-     */
-    @Synchronized
-    private fun resetRoutingRulesetsCommon(rulesetList: MutableList<RulesetItem>) {
-        val rulesetNew: MutableList<RulesetItem> = mutableListOf()
-        MmkvManager.decodeRoutingRulesets()?.forEach { key ->
-            if (key.locked == true) {
-                rulesetNew.add(key)
-            }
-        }
-
-        rulesetNew.addAll(rulesetList)
-        fillRoutingIds(rulesetNew)
-        MmkvManager.encodeRoutingRulesets(rulesetNew)
+    /** The rules in [content], null when it holds none or is not a list of rules. */
+    internal fun parseRoutingRulesets(content: String?): List<RulesetItem>? {
+        if (content.isNullOrBlank()) return null
+        // Gson keeps a null inside the list, whatever the type says.
+        return JsonUtil.fromJsonSafe(content, Array<RulesetItem?>::class.java)?.filterNotNull()?.takeIf { it.isNotEmpty() }
     }
+
+    /** The locked rules of [current] stay in front, everything else gives way to [incoming]. */
+    internal fun replaceUnlockedRules(current: List<RulesetItem>, incoming: List<RulesetItem>): List<RulesetItem> =
+        (current.filter { it.locked == true } + incoming).also(::fillRoutingIds)
+
+    /** A change by the user: it also protects the rules, or the next update would undo it. Null changes nothing. */
+    private fun editRules(groupId: String, change: (List<RulesetItem>) -> List<RulesetItem>?): Boolean =
+        GroupSettings.updateRules(groupId) { stored ->
+            fillRoutingIds(stored.rules)
+            change(stored.rules)?.let { stored.copy(rules = it, isProtected = true) }
+        }
 
     // A reimport can contain a retained locked rule. Keep the first ID and disambiguate copies.
     private fun fillRoutingIds(items: List<RulesetItem>): Boolean {
@@ -184,49 +190,41 @@ object SettingsManager {
         return changed
     }
 
-    @Synchronized
-    fun getRoutingRulesets(): List<RulesetItem> {
-        val rules = MmkvManager.decodeRoutingRulesets() ?: return emptyList()
-        if (fillRoutingIds(rules)) MmkvManager.encodeRoutingRulesets(rules)
-        return rules
+    /** The rules of a group. Older ones had no id, and it is stored at once: the screens tell the rules apart by it. */
+    fun getRoutingRulesets(groupId: String): List<RulesetItem> {
+        val rules = GroupSettings.rules(groupId).rules
+        if (!fillRoutingIds(rules)) return rules
+        GroupSettings.updateRules(groupId) { stored -> if (fillRoutingIds(stored.rules)) stored else null }
+        return GroupSettings.rules(groupId).rules
     }
 
-    fun getRoutingRuleset(id: String): RulesetItem? = getRoutingRulesets().find { it.id == id }
+    fun getRoutingRuleset(groupId: String, id: String): RulesetItem? = getRoutingRulesets(groupId).find { it.id == id }
 
-    @Synchronized
-    fun saveRoutingRuleset(id: String?, item: RulesetItem): Boolean {
-        val rules = getRoutingRulesets().toMutableList()
-        if (id == null) {
-            rules.add(0, item.copy(id = UUID.randomUUID().toString()))
-        } else {
-            val index = rules.indexOfFirst { it.id == id }
-            if (index < 0) return false
-            rules[index] = item.copy(id = id)
+    fun saveRoutingRuleset(groupId: String, id: String?, item: RulesetItem): Boolean = editRules(groupId) { rules ->
+        when {
+            id == null -> listOf(item.copy(id = UUID.randomUUID().toString())) + rules
+            rules.none { it.id == id } -> null
+            else -> rules.map { if (it.id == id) item.copy(id = id) else it }
         }
-        MmkvManager.encodeRoutingRulesets(rules)
-        return true
     }
 
-    @Synchronized
-    fun removeRoutingRuleset(id: String): Boolean {
-        val rules = getRoutingRulesets().toMutableList()
-        if (!rules.removeAll { it.id == id }) return false
-        MmkvManager.encodeRoutingRulesets(rules)
-        return true
+    fun removeRoutingRuleset(groupId: String, id: String): Boolean = editRules(groupId) { rules ->
+        rules.filter { it.id != id }.takeIf { it.size < rules.size }
     }
 
-    @Synchronized
-    fun setRoutingRuleEnabled(id: String, enabled: Boolean) {
-        val rule = getRoutingRuleset(id) ?: return
-        saveRoutingRuleset(id, rule.copy(enabled = enabled))
+    fun setRoutingRuleEnabled(groupId: String, id: String, enabled: Boolean) {
+        editRules(groupId) { rules ->
+            if (rules.none { it.id == id }) null else rules.map { if (it.id == id) it.copy(enabled = enabled) else it }
+        }
     }
 
-    @Synchronized
-    fun moveRoutingRule(fromId: String, toId: String) {
-        val rules = getRoutingRulesets().toMutableList()
-        val from = rules.indexOfFirst { it.id == fromId }
-        val to = rules.indexOfFirst { it.id == toId }
-        if (rules.moveItem(from, to)) MmkvManager.encodeRoutingRulesets(rules)
+    fun moveRoutingRule(groupId: String, fromId: String, toId: String) {
+        editRules(groupId) { stored ->
+            val rules = stored.toMutableList()
+            val from = rules.indexOfFirst { it.id == fromId }
+            val to = rules.indexOfFirst { it.id == toId }
+            rules.takeIf { it.moveItem(from, to) }
+        }
     }
 
     /**
@@ -252,11 +250,9 @@ object SettingsManager {
             return exist == true
         }
 
-        val rulesetItems = MmkvManager.decodeRoutingRulesets()
-        val exist = rulesetItems?.filter { it.enabled && it.outboundTag == TAG_DIRECT }?.any {
+        return GroupSettings.rules(config.subscriptionId).rules.filter { it.enabled && it.outboundTag == TAG_DIRECT }.any {
             it.domain?.contains(GEOSITE_PRIVATE) == true || it.ip?.contains(GEOIP_PRIVATE) == true
         }
-        return exist == true
     }
 
     /**

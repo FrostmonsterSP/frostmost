@@ -4,11 +4,13 @@ import android.content.Context
 import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.dto.CoreConfigContext
 import pro.depworks.frostmost.dto.entities.ProfileItem
+import pro.depworks.frostmost.dto.entities.RulesetItem
 import pro.depworks.frostmost.enums.BalancerStrategyType
 import pro.depworks.frostmost.enums.CoreResolvedType
 import pro.depworks.frostmost.enums.EConfigType
 import pro.depworks.frostmost.extension.isComplexType
 import pro.depworks.frostmost.extension.isNotNullEmpty
+import pro.depworks.frostmost.handler.GroupSettings
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.handler.isManualGroup
@@ -48,15 +50,17 @@ object CoreConfigContextBuilder {
         }
 
         // Step 2: Resolve all non-builtin routing outbound tags.
-        val routingResolvedOutbounds = resolveRoutingOutbounds()
+        val routingRules = GroupSettings.rules(config.subscriptionId).rules
+        val routingResolvedOutbounds = resolveRoutingOutbounds(routingRules)
         val resolvedOutbounds = listOf(primaryResolvedOutbound) + routingResolvedOutbounds
         val fallbackResolvedOutbounds = resolveFallbackOutbounds(resolvedOutbounds)
-        val routingDomainRules = collectRoutingDomainRulesForDns()
+        val routingDomainRules = collectRoutingDomainRulesForDns(routingRules)
 
         return CoreConfigContext(
             context = context,
             guid = guid,
             resolvedOutbounds = resolvedOutbounds + fallbackResolvedOutbounds,
+            routingRules = routingRules,
             routingDomainRules = routingDomainRules,
         )
     }
@@ -103,8 +107,7 @@ object CoreConfigContextBuilder {
      *
      * Invalid or empty targets are skipped and handled by fallback logic later.
      */
-    private fun resolveRoutingOutbounds(): List<CoreConfigContext.ResolvedOutbound> {
-        val rulesetItems = MmkvManager.decodeRoutingRulesets() ?: return emptyList()
+    private fun resolveRoutingOutbounds(rulesetItems: List<RulesetItem>): List<CoreConfigContext.ResolvedOutbound> {
         val resolvedOutbounds = mutableListOf<CoreConfigContext.ResolvedOutbound>()
         val processedTags = mutableSetOf<String>()
 
@@ -231,8 +234,7 @@ object CoreConfigContextBuilder {
      *
      * outbounds are normalized into three tags only: proxy / direct / block.
      */
-    private fun collectRoutingDomainRulesForDns(): List<CoreConfigContext.RoutingDomainRule> {
-        val rulesetItems = MmkvManager.decodeRoutingRulesets() ?: return emptyList()
+    private fun collectRoutingDomainRulesForDns(rulesetItems: List<RulesetItem>): List<CoreConfigContext.RoutingDomainRule> {
         val result = mutableListOf<CoreConfigContext.RoutingDomainRule>()
 
         rulesetItems

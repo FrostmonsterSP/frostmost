@@ -10,6 +10,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -30,9 +34,14 @@ abstract class HomeScreenTestCase : ComposeTestCase() {
 
     /** The screens the page asked for, in order. */
     protected val opened = mutableListOf<MainDestination>()
-    protected var ownRules = 0
+    /** The groups the rule editor was asked for. */
+    protected val ownRules = mutableListOf<String>()
+    /** The groups the screens of rules and apps were opened for. */
+    protected val openedFor = mutableListOf<String>()
+    protected val actions = mutableListOf<MainAction>()
+    protected lateinit var state: MutableStateFlow<MainUiState>
 
-    protected fun showHome() {
+    protected fun showHome(settings: HomeGroupSettings? = null) {
         val data = mock<MainDataSource>()
         whenever(data.mainServiceEvent).thenReturn(emptyFlow())
         whenever(data.getSelectedSubscriptionId()).thenReturn("g1")
@@ -54,7 +63,7 @@ abstract class HomeScreenTestCase : ComposeTestCase() {
         )
         // The state is loaded from the storage, which the JVM does not have, so the test puts it in place.
         @Suppress("UNCHECKED_CAST")
-        val state = MainViewModel::class.java.getDeclaredField("_uiState")
+        state = MainViewModel::class.java.getDeclaredField("_uiState")
             .apply { isAccessible = true }.get(viewModel) as MutableStateFlow<MainUiState>
         compose.setContent {
             val snackbar = AppSnackbarController(remember { SnackbarHostState() }, rememberCoroutineScope())
@@ -62,7 +71,10 @@ abstract class HomeScreenTestCase : ComposeTestCase() {
                 MaterialTheme {
                     val saved = rememberSaveableStateHolder()
                     val stack = remember { mutableStateOf<List<Intent>>(emptyList()) }
-                    HomeScreen(remember { FrostNavigator(mock(), SectionStores(), stack, saved) {} }, viewModel, {}, { opened += it }, {}, { ownRules++ })
+                    HomeScreen(
+                        remember { FrostNavigator(mock(), SectionStores(), stack, saved) {} },
+                        viewModel, { actions += it }, { opened += it }, {}, { screen, group -> opened += screen; openedFor += group }, { ownRules += it },
+                    )
                 }
             }
         }
@@ -73,7 +85,16 @@ abstract class HomeScreenTestCase : ComposeTestCase() {
             selectedGroupId = "g1",
             selectedGuid = "s1",
             serverCount = 4,
+            groupSettings = if (settings == null) emptyMap() else mapOf("g1" to settings),
         )
+        compose.waitForIdle()
+    }
+
+    /** Below the fold of a low window the button is scrolled to first, as a finger would. */
+    protected fun press(label: Int) {
+        val button = compose.onNode(hasText(text(label)) and hasClickAction())
+        runCatching { button.performScrollTo() }
+        button.performClick()
         compose.waitForIdle()
     }
 }

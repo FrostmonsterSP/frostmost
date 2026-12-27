@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.AppConfig.BUILTIN_OUTBOUND_TAGS
 import pro.depworks.frostmost.AppConfig.TAG_PROXY
 import pro.depworks.frostmost.R
@@ -40,6 +41,7 @@ import pro.depworks.frostmost.dto.entities.RulesetItem
 import pro.depworks.frostmost.extension.nullIfBlank
 import pro.depworks.frostmost.extension.toastError
 import pro.depworks.frostmost.extension.toastSuccess
+import pro.depworks.frostmost.handler.GroupSettings
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.ui.apppicker.AppPickerActivity
 import pro.depworks.frostmost.ui.compose.AppTopBar
@@ -74,7 +76,7 @@ internal class RoutingEditSection(environment: SectionEnvironment) : SectionCont
         val state by editor.state.collectAsStateWithLifecycle()
         when (val current = state) {
             RoutingEditState.Loading -> LaunchedEffect(editor) {
-                editor.load(intent.getStringExtra("ruleId"))
+                editor.load(groupId, intent.getStringExtra("ruleId"))
             }
             RoutingEditState.Missing -> LaunchedEffect(editor) {
                 toastError(R.string.routing_rule_missing)
@@ -112,15 +114,18 @@ internal sealed interface RoutingEditState {
 internal class RoutingEditViewModel : ViewModel() {
     private val _state = MutableStateFlow<RoutingEditState>(RoutingEditState.Loading)
     val state = _state.asStateFlow()
+    private var groupId = AppConfig.DEFAULT_SUBSCRIPTION_ID
     private var started = false
     private var submitting = false
 
-    fun load(id: String?) {
+    /** Opens the rule [id] of [groupId], or a new one. */
+    fun load(groupId: String, id: String?) {
         if (started) return
         started = true
+        this.groupId = groupId
         viewModelScope.launch {
             _state.value = withContext(Dispatchers.IO) {
-                val rule = id?.let(SettingsManager::getRoutingRuleset)
+                val rule = id?.let { SettingsManager.getRoutingRuleset(groupId, it) }
                 if (id != null && rule == null) return@withContext RoutingEditState.Missing
                 RoutingEditState.Ready(
                     rule,
@@ -134,19 +139,20 @@ internal class RoutingEditViewModel : ViewModel() {
     fun save(item: RulesetItem) {
         val ready = state.value as? RoutingEditState.Ready ?: return
         if (item.remarks.isNullOrBlank()) return
-        submit(RoutingEditState.Saved) { SettingsManager.saveRoutingRuleset(ready.rule?.id, item) }
+        submit(RoutingEditState.Saved) { SettingsManager.saveRoutingRuleset(groupId, ready.rule?.id, item) }
     }
 
     fun delete() {
         val id = (state.value as? RoutingEditState.Ready)?.rule?.id ?: return
-        submit(RoutingEditState.Deleted) { SettingsManager.removeRoutingRuleset(id) }
+        submit(RoutingEditState.Deleted) { SettingsManager.removeRoutingRuleset(groupId, id) }
     }
 
     private fun submit(success: RoutingEditState, write: () -> Boolean) {
         if (submitting) return
         submitting = true
         viewModelScope.launch {
-            _state.value = if (withContext(Dispatchers.IO) { write() }) success else RoutingEditState.Missing
+            val written = withContext(Dispatchers.IO) { write().also { if (it) GroupSettings.restartIfActive(groupId) } }
+            _state.value = if (written) success else RoutingEditState.Missing
         }
     }
 }

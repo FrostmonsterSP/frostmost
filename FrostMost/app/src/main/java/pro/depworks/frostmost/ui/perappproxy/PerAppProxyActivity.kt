@@ -45,7 +45,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,14 +55,11 @@ import pro.depworks.frostmost.dto.AppInfo
 import pro.depworks.frostmost.extension.toastError
 import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.ui.compose.AppTopBar
-import pro.depworks.frostmost.ui.compose.FormTextField
 import pro.depworks.frostmost.ui.compose.FrostActionModal
-import pro.depworks.frostmost.ui.compose.FrostCardGroup
 import pro.depworks.frostmost.ui.compose.FrostConfirmModal
 import pro.depworks.frostmost.ui.compose.FrostEmptyNote
 import pro.depworks.frostmost.ui.compose.FrostListGroup
 import pro.depworks.frostmost.ui.compose.FrostRadius
-import pro.depworks.frostmost.ui.compose.FrostTextButton
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostSurface
 import pro.depworks.frostmost.ui.compose.NavigationBarsBottomPadding
@@ -97,6 +93,7 @@ internal class PerAppProxySection(environment: SectionEnvironment) : SectionCont
     private val viewModel: PerAppProxyViewModel by sectionViewModel()
 
     override fun initialize() {
+        viewModel.open(groupId)
         viewModel.loadApps(this)
     }
 
@@ -107,8 +104,6 @@ internal class PerAppProxySection(environment: SectionEnvironment) : SectionCont
         val blacklist by viewModel.blacklist.collectAsStateWithLifecycle()
         val perAppProxyEnabled by viewModel.perAppProxyEnabled.collectAsStateWithLifecycle()
         val bypassApps by viewModel.bypassApps.collectAsStateWithLifecycle()
-        val subscriptionUrl by viewModel.subscriptionUrl.collectAsStateWithLifecycle()
-        val subscriptionError by viewModel.subscriptionError.collectAsStateWithLifecycle()
         val pendingImport by viewModel.pendingImport.collectAsStateWithLifecycle()
         val context = LocalContext.current
 
@@ -118,10 +113,6 @@ internal class PerAppProxySection(environment: SectionEnvironment) : SectionCont
             blacklist = blacklist,
             perAppProxyEnabled = perAppProxyEnabled,
             bypassApps = bypassApps,
-            subscriptionUrl = subscriptionUrl,
-            subscriptionError = subscriptionError,
-            onSubscriptionUrlChange = viewModel::setSubscriptionUrl,
-            onUpdateSubscription = viewModel::updateSplitSubscription,
             onBackClick = { finish() },
             onPerAppProxyChanged = { viewModel.setPerAppProxyEnabled(it) },
             onBypassAppsChanged = { viewModel.setBypassAppsEnabled(it) },
@@ -164,10 +155,6 @@ fun PerAppProxyScreen(
     blacklist: Set<String>,
     perAppProxyEnabled: Boolean,
     bypassApps: Boolean,
-    subscriptionUrl: String,
-    subscriptionError: Boolean,
-    onSubscriptionUrlChange: (String) -> Unit,
-    onUpdateSubscription: () -> Unit,
     onBackClick: () -> Unit,
     onPerAppProxyChanged: (Boolean) -> Unit,
     onBypassAppsChanged: (Boolean) -> Unit,
@@ -277,28 +264,6 @@ fun PerAppProxyScreen(
                                 icon = painterResource(R.drawable.ic_about_24dp),
                                 title = stringResource(R.string.acc_per_app_proxy_information),
                                 onClick = onInfoClick,
-                            )
-                        }
-                    }
-                }
-                item(key = "subscription") {
-                    FrostCardGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
-                        Column(Modifier.padding(FrostSpacing.l)) {
-                            FormTextField(
-                                label = stringResource(R.string.split_subscription_url),
-                                value = subscriptionUrl,
-                                onValueChange = onSubscriptionUrlChange,
-                                keyboardType = KeyboardType.Uri,
-                                isError = subscriptionError,
-                                supportingText = if (subscriptionError) {
-                                    stringResource(R.string.split_subscription_error)
-                                } else {
-                                    null
-                                },
-                            )
-                            FrostTextButton(
-                                label = stringResource(R.string.split_subscription_update),
-                                onClick = onUpdateSubscription,
                             )
                         }
                     }

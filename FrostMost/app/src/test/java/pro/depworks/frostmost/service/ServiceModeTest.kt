@@ -11,7 +11,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.shadows.ShadowVpnService
 import pro.depworks.frostmost.AppConfig
+import pro.depworks.frostmost.BuildConfig
 import pro.depworks.frostmost.core.StartFailure
+import pro.depworks.frostmost.handler.GroupSettings
 import pro.depworks.frostmost.handler.MmkvManager
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -43,6 +45,19 @@ class ServiceModeTest : ServiceTestCase() {
         )
         assertEquals(1, ShadowVpnBuilder.opened.size)
         assertEquals(0, starts())
+    }
+
+    @Test
+    fun theAppsOfTheConnectedGroupAreInForce() {
+        val group = GroupSettings.activeGroupId()
+        GroupSettings.updateApps(group) { it.copy(enabled = true, bypass = true, packages = setOf("org.example.bank")) }
+        GroupSettings.updateApps("another") { it.copy(enabled = true, bypass = false, packages = setOf("org.example.other")) }
+
+        create(CoreVpnService::class.java).command()
+        awaitMessage(AppConfig.MSG_STATE_START_SUCCESS)
+
+        assertEquals(setOf("org.example.bank", BuildConfig.APPLICATION_ID), ShadowVpnBuilder.disallowed.toSet())
+        assertTrue(ShadowVpnBuilder.allowed.isEmpty())
     }
 
     @Test

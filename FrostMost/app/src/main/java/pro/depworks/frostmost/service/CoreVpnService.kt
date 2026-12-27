@@ -21,6 +21,7 @@ import pro.depworks.frostmost.core.LostReason
 import pro.depworks.frostmost.core.StartDecision
 import pro.depworks.frostmost.core.StartFailure
 import pro.depworks.frostmost.handler.AppLocaleManager
+import pro.depworks.frostmost.handler.GroupSettings
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.NotificationManager
 import pro.depworks.frostmost.handler.SettingsManager
@@ -233,19 +234,20 @@ class CoreVpnService : VpnService(), ServiceControl {
         val selfPackageName = BuildConfig.APPLICATION_ID
 
         // If per-app proxy is not enabled, disallow the VPN service's own package and return
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY) == false) {
+        val settings = GroupSettings.apps(GroupSettings.activeGroupId())
+        if (!settings.enabled) {
             builder.addDisallowedApplication(selfPackageName)
             return
         }
 
         // If no apps are selected, disallow the VPN service's own package and return
-        val apps = MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET)
-        if (apps.isNullOrEmpty()) {
+        val apps = settings.packages.toMutableSet()
+        if (apps.isEmpty()) {
             builder.addDisallowedApplication(selfPackageName)
             return
         }
 
-        val bypassApps = MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS)
+        val bypassApps = settings.bypass
         // Handle the VPN service's own package according to the mode
         if (bypassApps) apps.add(selfPackageName) else apps.remove(selfPackageName)
 

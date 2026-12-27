@@ -496,8 +496,8 @@ object ProfileConfigManager {
             val requestHeaders = it.subscription.requestHeaders
 
             val fetched = fetchSubscription(url, userAgent, requestHeaders)
-            val configText = fetched.first
-            val usageInfo = fetched.second
+            val configText = fetched.text
+            val usageInfo = fetched.usageInfo
             if (configText.isEmpty()) {
                 return SubscriptionUpdateResult(failureCount = 1, failure = SubscriptionFailure.DOWNLOAD)
             }
@@ -530,6 +530,8 @@ object ProfileConfigManager {
                     stored = stored,
                     fetched = usageInfo?.announce,
                 )
+                GroupLists.offer(it.guid, fetched.routingUrl, fetched.appsUrl)
+                GroupLists.refresh(it.guid)
                 LogUtil.i(AppConfig.TAG, "Subscription updated: ${it.subscription.remarks}, $count configs")
                 return SubscriptionUpdateResult(
                     configCount = count,
@@ -545,19 +547,27 @@ object ProfileConfigManager {
         }
     }
 
-    /**
-     * Downloads a subscription: first through the local proxy, then directly.
-     *
-     * @return The response body (empty on failure) and the account info from the response headers.
-     */
+    /** The body of a subscription, empty on failure, and what the provider sent in the headers. */
+    private class FetchedSubscription(
+        val text: String,
+        val usageInfo: SubscriptionUsageInfo?,
+        val routingUrl: String?,
+        val appsUrl: String?,
+    )
+
+    /** Downloads a subscription: first through the local proxy, then directly. */
     private fun fetchSubscription(
         url: String,
         userAgent: String?,
         requestHeaders: String?,
-    ): Pair<String, SubscriptionUsageInfo?> {
+    ): FetchedSubscription {
         // Account info (traffic, expiry, support link) the panel sends in the response headers.
         var usageInfo: SubscriptionUsageInfo? = null
-        val captureUsageInfo: (Headers) -> Unit = { headers ->
+        var routingUrl: String? = null
+        var appsUrl: String? = null
+        val captureHeaders: (Headers) -> Unit = { headers ->
+            routingUrl = headers[GroupLists.ROUTING_HEADER]
+            appsUrl = headers[GroupLists.APPS_HEADER]
             usageInfo = SubscriptionInfoParser.parse(
                 userInfo = headers["Subscription-Userinfo"],
                 profileTitle = headers["Profile-Title"],
@@ -579,7 +589,7 @@ object ProfileConfigManager {
                     proxyUsername = SettingsManager.getSocksUsername(),
                     proxyPassword = SettingsManager.getSocksPassword()
                 ),
-                captureUsageInfo
+                captureHeaders
             )
         } catch (e: Exception) {
             LogUtil.e(AppConfig.ANG_PACKAGE, "Update subscription: proxy not ready or other error", e)
@@ -593,14 +603,14 @@ object ProfileConfigManager {
                         userAgent = userAgent,
                         requestHeaders = requestHeaders
                     ),
-                    captureUsageInfo
+                    captureHeaders
                 )
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Update subscription: Failed to get URL content with user agent", e)
                 ""
             }
         }
-        return configText to usageInfo
+        return FetchedSubscription(configText, usageInfo, routingUrl, appsUrl)
     }
 
     /**
@@ -612,7 +622,7 @@ object ProfileConfigManager {
         return try {
             val target = HttpUtil.toIdnUrl(url)
             if (!Utils.isValidUrl(target) || !Utils.isValidSubUrl(target)) return null
-            fetchSubscription(target, null, null).second?.title
+            fetchSubscription(target, null, null).usageInfo?.title
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to preview subscription title", e)
             null
@@ -630,7 +640,7 @@ object ProfileConfigManager {
         val subItem = SubscriptionItem()
         subItem.remarks = subscriptionLinkName(url) ?: IMPORTED_SUB_REMARKS
         subItem.url = url
-        val guid = MmkvManager.encodeSubscription("", subItem)
+        val guid = SettingsManager.createSubscription(subItem)
         var result: SubscriptionImportResult = SubscriptionImportResult.DownloadFailed
         try {
             val update = updateConfigViaSub(SubscriptionCache(guid, subItem))
@@ -702,7 +712,7 @@ object ProfileConfigManager {
         val subItem = SubscriptionItem()
         subItem.remarks = subscriptionLinkName(url) ?: IMPORTED_SUB_REMARKS
         subItem.url = url
-        MmkvManager.encodeSubscription("", subItem)
+        SettingsManager.createSubscription(subItem)
         return 1
     }
 

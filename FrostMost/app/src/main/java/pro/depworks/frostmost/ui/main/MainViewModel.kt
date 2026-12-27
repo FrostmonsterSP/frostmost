@@ -130,8 +130,8 @@ class MainViewModel(
     )
     @Volatile
     private var switchServerJob: Job? = null
-    private var routingPresetJob: Job? = null
-    private var appBypassJob: Job? = null
+    private var groupSettingsJob: Job? = null
+    private var sceneJob: Job? = null
 
     // ---------- Service events ----------
     init {
@@ -155,7 +155,6 @@ class MainViewModel(
             }
         }
         setupGroupTab()
-        refreshRoutingPreset()
     }
 
     private fun collectServiceEvents() {
@@ -362,7 +361,13 @@ class MainViewModel(
             MainAction.UpdateAndRetry -> updateAndRetry()
             MainAction.RecheckServer -> recheckServer()
             is MainAction.ReadMessage -> readMessage(action.groupId)
-            is MainAction.ApplyAppsMode -> applyAppsMode(action.mode)
+            is MainAction.ApplyAppsMode -> applyAppsMode(action.groupId, action.mode)
+            MainAction.OpenListWindow -> {
+                _uiState.update { it.copy(listUpdate = null) }
+                refreshGroupSettings()
+            }
+            is MainAction.UpdateList -> updateList(action)
+            is MainAction.ProtectList -> protectList(action)
             MainAction.RefreshAppUpdate -> refreshAppUpdate()
             is MainAction.DismissAppUpdate -> dismissAppUpdate(action.version)
             MainAction.StartAppUpdate -> _uiState.update { it.copy(appUpdate = null) }
@@ -384,7 +389,8 @@ class MainViewModel(
                 }
             }
             MainAction.RetryImport -> (uiState.value.importState as? HomeImportState.Failed)?.let { applyImport(it.url) }
-            is MainAction.ApplyRoutingPreset -> _uiState.update { it.copy(pendingRules = PendingRules.Preset(action.type)) }
+            is MainAction.ApplyRoutingPreset ->
+                _uiState.update { it.copy(pendingRules = PendingRules.Preset(action.groupId, action.type)) }
             MainAction.ConfirmRules -> confirmRules()
             MainAction.DismissRules -> _uiState.update { it.copy(pendingRules = null) }
             MainAction.LocateHandled -> consumeLocateTarget()
@@ -452,34 +458,29 @@ class MainViewModel(
                 confirmRemove = dataSource.getConfirmRemove(),
             )
         }
-        appBypassJob?.cancel()
-        appBypassJob = viewModelScope.launch {
-            val (apps, scene) = withContext(Dispatchers.IO) {
-                homeApps(
-                    perApp = MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY),
-                    bypass = MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS),
-                    count = MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET).orEmpty().size,
-                ) to MmkvManager.decodeSettingsString(AppConfig.PREF_HOME_SCENE)
-            }
-            _uiState.update { it.copy(apps = apps, homeScene = scene) }
+        sceneJob?.cancel()
+        sceneJob = viewModelScope.launch {
+            val scene = withContext(Dispatchers.IO) { MmkvManager.decodeSettingsString(AppConfig.PREF_HOME_SCENE) }
+            _uiState.update { it.copy(homeScene = scene) }
         }
-        refreshRoutingPreset()
+        refreshGroupSettings()
     }
 
-    /** Re-detects the active routing preset; the routing screen may have changed the rules. */
-    private fun refreshRoutingPreset() {
-        routingPresetJob?.cancel()
-        routingPresetJob = viewModelScope.launch {
+    /** Reads the rules and the apps of every group again; a screen or an update may have changed them. */
+    private fun refreshGroupSettings(): Job {
+        groupSettingsJob?.cancel()
+        return viewModelScope.launch {
             try {
-                val preset = withContext(ioDispatcher) { dataSource.currentRoutingPreset() }
-                _uiState.update { it.copy(routingPreset = preset, routingPresetLoaded = true) }
+                val settings = withContext(ioDispatcher) {
+                    dataSource.getSubscriptions().associate { it.guid to dataSource.groupSettings(it.guid) }
+                }
+                _uiState.update { it.copy(groupSettings = settings) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to detect the routing preset", error)
-                _uiState.update { it.copy(routingPreset = null, routingPresetLoaded = true) }
+                LogUtil.e(AppConfig.TAG, "Failed to read the rules and the apps of the groups", error)
             }
-        }
+        }.also { groupSettingsJob = it }
     }
 
     // ---------- Group & server loading ----------
@@ -610,6 +611,7 @@ class MainViewModel(
                     )
                 }
                 groups.forEach { mutableServerGroupState(it.id) }
+                refreshGroupSettings()
 
                 if (groups.isEmpty()) {
                     cacheMutex.withLock { groupDataCache.clear() }
@@ -655,7 +657,7 @@ class MainViewModel(
                         is ImportKind.Subscription -> importSubscription(kind.url)
                         ImportKind.Config -> importConfigText(text)
                         ImportKind.Routing ->
-                            _uiState.update { it.copy(pendingRules = PendingRules.Import(text.trim())) }
+                            _uiState.update { it.copy(pendingRules = PendingRules.Import(uiState.value.selectedGroupId, text.trim())) }
                         ImportKind.Invalid -> toastError(R.string.home_import_invalid)
                     }
                 } catch (cancelled: CancellationException) {
@@ -735,7 +737,7 @@ class MainViewModel(
                     toastError(R.string.home_import_rules_failed)
                     return@launch
                 }
-                _uiState.update { it.copy(pendingRules = PendingRules.AddRouting(content)) }
+                _uiState.update { it.copy(pendingRules = PendingRules.AddRouting(uiState.value.selectedGroupId, content)) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
@@ -747,7 +749,7 @@ class MainViewModel(
 
     /**
      * Entry for a `split` deep link: downloads the app-bypass list over HTTPS, parses package names,
-     * applies them as the Split Tunneling bypass list (enabling bypass mode), and restarts the service.
+     * applies them as the bypass list of the shown group (enabling bypass mode), and restarts a VPN connected to it.
      * A failed download or an empty/invalid list only shows an error and never changes stored settings.
      */
     private fun openSplitLink(url: String) {
@@ -762,10 +764,8 @@ class MainViewModel(
                     toastError(R.string.home_split_failed)
                     return@launch
                 }
-                val applied = withContext(Dispatchers.IO) {
-                    MmkvManager.applySplitBypassApps(entries.entries.toSet())
-                }
-                if (!applied) {
+                val groupId = uiState.value.selectedGroupId
+                if (!dataSource.applyBypassApps(groupId, entries.entries.toSet())) {
                     toastError(R.string.home_split_failed)
                     return@launch
                 }
@@ -778,11 +778,8 @@ class MainViewModel(
                         skippedCount,
                     )
                 )
-                dataSource.restartService { handled ->
-                    if (!handled) {
-                        LogUtil.w(AppConfig.TAG, "Split bypass list applied, but no service received the restart")
-                    }
-                }
+                refreshGroupSettings()
+                restartIfConnected(groupId)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
@@ -860,7 +857,7 @@ class MainViewModel(
         }
     }
 
-    /** Applies the confirmed rules replacement, then re-detects the preset and restarts a running service. */
+    /** Applies the confirmed rules replacement, then shows them and restarts a VPN connected to their group. */
     private fun confirmRules() {
         val pending = uiState.value.pendingRules ?: return
         _uiState.update { it.copy(pendingRules = null) }
@@ -869,23 +866,19 @@ class MainViewModel(
                 try {
                     val applied = when (pending) {
                         is PendingRules.Preset -> {
-                            dataSource.applyRoutingPreset(pending.type)
+                            dataSource.applyRoutingPreset(pending.groupId, pending.type)
                             true
                         }
-                        is PendingRules.Import -> dataSource.resetRoutingRulesets(pending.json)
-                        is PendingRules.AddRouting -> dataSource.addRoutingRulesets(pending.json)
+                        is PendingRules.Import -> dataSource.resetRoutingRulesets(pending.groupId, pending.json)
+                        is PendingRules.AddRouting -> dataSource.addRoutingRulesets(pending.groupId, pending.json)
                     }
                     if (!applied) {
                         toastError(R.string.home_import_rules_failed)
                         return@withContext
                     }
                     toastSuccess(R.string.toast_success)
-                    refreshRoutingPreset()
-                    if (uiState.value.isRunning) {
-                        dataSource.restartService { handled ->
-                            if (!handled) LogUtil.w(AppConfig.TAG, "Rules changed, but no service received the restart")
-                        }
-                    }
+                    refreshGroupSettings()
+                    restartIfConnected(pending.groupId)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (e: Exception) {
@@ -952,17 +945,43 @@ class MainViewModel(
         }
     }
 
-    /** The chosen apps and, for [HomeAppsMode.ALL], the direction stay stored for the next change of mode. */
-    private fun applyAppsMode(mode: HomeAppsMode) {
+    private fun applyAppsMode(groupId: String, mode: HomeAppsMode) {
         viewModelScope.launch {
-            withContext(ioDispatcher) {
-                if (mode != HomeAppsMode.ALL) {
-                    MmkvManager.encodeSettings(AppConfig.PREF_BYPASS_APPS, mode == HomeAppsMode.BYPASS)
-                }
-                MmkvManager.encodeSettings(AppConfig.PREF_PER_APP_PROXY, mode != HomeAppsMode.ALL)
+            withContext(ioDispatcher) { dataSource.applyAppsMode(groupId, mode) }
+            refreshGroupSettings()
+            restartIfConnected(groupId)
+        }
+    }
+
+    /** The rules and the apps of the connected server are in force; a change of another group waits for its turn. */
+    private suspend fun restartIfConnected(groupId: String) {
+        if (!uiState.value.isRunning || !withContext(ioDispatcher) { dataSource.isActiveGroup(groupId) }) return
+        withContext(Dispatchers.Main.immediate) { switchModel.restartOnPick() }
+    }
+
+    /** The window shows the progress and the result; when it was closed meanwhile, only the list changes. */
+    private fun updateList(action: MainAction.UpdateList) {
+        val progress = HomeListUpdate(action.groupId, action.list, result = null)
+        _uiState.update { it.copy(listUpdate = progress) }
+        viewModelScope.launch {
+            val result = try {
+                withContext(ioDispatcher) { dataSource.updateList(action.groupId, action.list, action.url) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to update the ${action.list} of a group", e)
+                HomeListResult.UNAVAILABLE
             }
-            refreshUiSettings()
-            if (uiState.value.isRunning) switchModel.restartOnPick()
+            refreshGroupSettings().join()
+            _uiState.update { if (it.listUpdate == progress) it.copy(listUpdate = progress.copy(result = result)) else it }
+            if (result == HomeListResult.APPLIED) restartIfConnected(action.groupId)
+        }
+    }
+
+    private fun protectList(action: MainAction.ProtectList) {
+        viewModelScope.launch {
+            withContext(ioDispatcher) { dataSource.protectList(action.groupId, action.list, action.isProtected) }
+            refreshGroupSettings()
         }
     }
 

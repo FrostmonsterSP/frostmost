@@ -3,6 +3,7 @@ package pro.depworks.frostmost.ui.routing
 import pro.depworks.frostmost.ui.base.SectionEnvironment
 import pro.depworks.frostmost.ui.base.SectionActivity
 import pro.depworks.frostmost.ui.base.SectionController
+import pro.depworks.frostmost.ui.base.EXTRA_GROUP_ID
 import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +48,7 @@ import pro.depworks.frostmost.dto.entities.RulesetItem
 import pro.depworks.frostmost.enums.RoutingType
 import pro.depworks.frostmost.extension.toastError
 import pro.depworks.frostmost.extension.toastSuccess
+import pro.depworks.frostmost.handler.GroupSettings
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.ui.compose.AppTopBar
@@ -102,6 +104,7 @@ internal class RoutingSettingSection(environment: SectionEnvironment) : SectionC
 
     override fun initialize() {
         domainStrategyState.value = getDomainStrategy()
+        viewModel.open(groupId)
     }
 
     @Composable
@@ -111,9 +114,9 @@ internal class RoutingSettingSection(environment: SectionEnvironment) : SectionC
             domainStrategyState = domainStrategyState,
             onBackClick = { finish() },
             onOpenAssets = { startActivity(Intent(this, UserAssetActivity::class.java)) },
-            onAddRule = { startActivity(Intent(this, RoutingEditActivity::class.java)) },
+            onAddRule = { startActivity(editor()) },
             onEditRule = { ruleId ->
-                startActivity(Intent(this, RoutingEditActivity::class.java).putExtra("ruleId", ruleId))
+                startActivity(editor().putExtra("ruleId", ruleId))
             },
             onDomainStrategySelected = { value ->
                 MmkvManager.encodeSettings(AppConfig.PREF_ROUTING_DOMAIN_STRATEGY, value)
@@ -125,6 +128,8 @@ internal class RoutingSettingSection(environment: SectionEnvironment) : SectionC
             onExportClipboard = { export2Clipboard() }
         )
     }
+
+    private fun editor() = Intent(this, RoutingEditActivity::class.java).putExtra(EXTRA_GROUP_ID, groupId)
 
     override fun onResume() {
         viewModel.reload()
@@ -138,7 +143,8 @@ internal class RoutingSettingSection(environment: SectionEnvironment) : SectionC
     private fun importPredefined(type: RoutingType) {
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                SettingsManager.resetRoutingRulesetsFromPresets(this@RoutingSettingSection, type)
+                SettingsManager.resetRoutingRulesetsFromPresets(this@RoutingSettingSection, groupId, type)
+                GroupSettings.restartIfActive(groupId)
                 launch(Dispatchers.Main) {
                     viewModel.reload()
                     toastSuccess(R.string.toast_success)
@@ -157,7 +163,8 @@ internal class RoutingSettingSection(environment: SectionEnvironment) : SectionC
             return
         }
         lifecycleScope.launch(Dispatchers.IO) {
-            val result = SettingsManager.resetRoutingRulesets(clipboard)
+            val result = SettingsManager.resetRoutingRulesets(groupId, clipboard)
+            GroupSettings.restartIfActive(groupId)
             withContext(Dispatchers.Main) {
                 if (result) {
                     viewModel.reload()
@@ -173,7 +180,8 @@ internal class RoutingSettingSection(environment: SectionEnvironment) : SectionC
         launchQRCodeScanner { scanResult ->
             if (scanResult != null) {
                 lifecycleScope.launch(Dispatchers.IO) {
-                    val result = SettingsManager.resetRoutingRulesets(scanResult)
+                    val result = SettingsManager.resetRoutingRulesets(groupId, scanResult)
+                    GroupSettings.restartIfActive(groupId)
                     withContext(Dispatchers.Main) {
                         if (result) {
                             viewModel.reload()
@@ -188,8 +196,8 @@ internal class RoutingSettingSection(environment: SectionEnvironment) : SectionC
     }
 
     private fun export2Clipboard() {
-        val rulesetList = MmkvManager.decodeRoutingRulesets()
-        if (rulesetList.isNullOrEmpty()) {
+        val rulesetList = GroupSettings.rules(groupId).rules
+        if (rulesetList.isEmpty()) {
             toastError(R.string.toast_failure)
         } else {
             Utils.setClipboard(this, JsonUtil.toJson(rulesetList))

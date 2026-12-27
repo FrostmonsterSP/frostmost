@@ -1,7 +1,6 @@
 package pro.depworks.frostmost.handler
 
 import android.util.Log
-import pro.depworks.frostmost.AppConfig.PREF_ROUTING_RULESET
 import pro.depworks.frostmost.dto.entities.RulesetItem
 import pro.depworks.frostmost.util.JsonUtil
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -28,12 +27,10 @@ class RoutingRulesetAddStorageTest : MmkvStorageTestCase() {
     fun appendsNewSetWithoutDroppingUnlockedOnes() {
         MmkvManager.encodeRoutingRulesets(existing().toMutableList())
 
-        val added = SettingsManager.addRoutingRulesets(
-            """[{"remark":"n/a","outboundTag":"direct"}]""",
-        )
+        val added = SettingsManager.addRoutingRulesets(GROUP, """[{"remark":"n/a","outboundTag":"direct"}]""")
 
         assertTrue(added)
-        val stored = MmkvManager.decodeRoutingRulesets()!!
+        val stored = GroupSettings.rules(GROUP).rules
         assertEquals(3, stored.size)
         assertEquals(listOf("a", "b"), stored.subList(0, 2).map { it.id })
         assertEquals("locked", stored[0].remarks)
@@ -44,11 +41,9 @@ class RoutingRulesetAddStorageTest : MmkvStorageTestCase() {
     fun autoEnablesAndUnlocksTheNewSet() {
         MmkvManager.encodeRoutingRulesets(existing().toMutableList())
 
-        SettingsManager.addRoutingRulesets(
-            """[{"id":"","remarks":"new","outboundTag":"direct","enabled":false,"locked":true}]""",
-        )
+        SettingsManager.addRoutingRulesets(GROUP, """[{"id":"","remarks":"new","outboundTag":"direct","enabled":false,"locked":true}]""")
 
-        val stored = MmkvManager.decodeRoutingRulesets()!!
+        val stored = GroupSettings.rules(GROUP).rules
         val incoming = stored.last()
         assertTrue(incoming.enabled)
         assertFalse(incoming.locked == true)
@@ -59,45 +54,47 @@ class RoutingRulesetAddStorageTest : MmkvStorageTestCase() {
     @Test
     fun invalidJsonLeavesStorageUntouched() {
         MmkvManager.encodeRoutingRulesets(existing().toMutableList())
-        val before = settingsValues[PREF_ROUTING_RULESET]
+        val before = settingsValues.toMap()
 
         mockStatic(Log::class.java).use {
-            assertFalse(SettingsManager.addRoutingRulesets("not json {"))
+            assertFalse(SettingsManager.addRoutingRulesets(GROUP, "not json {"))
         }
 
-        assertEquals(before, settingsValues[PREF_ROUTING_RULESET])
-        assertEquals(2, MmkvManager.decodeRoutingRulesets()!!.size)
+        assertEquals(before, settingsValues.toMap())
+        assertEquals(2, GroupSettings.rules(GROUP).rules.size)
     }
 
     @Test
     fun emptyOrNullJsonLeavesStorageUntouched() {
         MmkvManager.encodeRoutingRulesets(existing().toMutableList())
-        val before = settingsValues[PREF_ROUTING_RULESET]
+        val before = settingsValues.toMap()
 
-        assertFalse(SettingsManager.addRoutingRulesets(""))
-        assertFalse(SettingsManager.addRoutingRulesets(null))
-        assertFalse(SettingsManager.addRoutingRulesets("[]"))
+        assertFalse(SettingsManager.addRoutingRulesets(GROUP, ""))
+        assertFalse(SettingsManager.addRoutingRulesets(GROUP, null))
+        assertFalse(SettingsManager.addRoutingRulesets(GROUP, "[]"))
 
-        assertEquals(before, settingsValues[PREF_ROUTING_RULESET])
+        assertEquals(before, settingsValues.toMap())
     }
 
     @Test
     fun addsToEmptyRulesets() {
         // No stored rulesets yet: the incoming set becomes the only one.
-        val result = SettingsManager.addRoutingRulesets(
-            """[{"remarks":"first","outboundTag":"proxy"}]""",
-        )
+        val result = SettingsManager.addRoutingRulesets(GROUP, """[{"remarks":"first","outboundTag":"proxy"}]""")
         assertTrue(result)
-        assertEquals(1, MmkvManager.decodeRoutingRulesets()!!.size)
+        assertEquals(1, GroupSettings.rules(GROUP).rules.size)
     }
 
     @Test
     fun preservesExistingFieldValuesExactly() {
         MmkvManager.encodeRoutingRulesets(existing().toMutableList())
 
-        SettingsManager.addRoutingRulesets("""[{"remarks":"extra","outboundTag":"direct"}]""")
+        SettingsManager.addRoutingRulesets(GROUP, """[{"remarks":"extra","outboundTag":"direct"}]""")
 
-        val stored = MmkvManager.decodeRoutingRulesets()!!
+        val stored = GroupSettings.rules(GROUP).rules
         assertEquals(existing(), stored.subList(0, 2))
+    }
+
+    private companion object {
+        const val GROUP = "provider"
     }
 }

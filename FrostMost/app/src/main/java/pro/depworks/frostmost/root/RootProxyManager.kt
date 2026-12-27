@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Process
 import android.util.AtomicFile
 import pro.depworks.frostmost.AppConfig
+import pro.depworks.frostmost.handler.GroupSettings
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.root.RootProxyManager.TABLE
@@ -133,11 +134,11 @@ object RootProxyManager {
         val cfgPath = cfgFile.absolutePath
 
         // Per-app proxy/bypass (mirrors what VpnService does via allowed/disallowed apps).
-        val perAppEnabled = MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY)
-        val bypassApps = MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS)
-        val selectedUids = if (perAppEnabled) {
-            val pkgs = MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET)?.toList().orEmpty()
-            if (pkgs.isNotEmpty()) PackageUidResolver.packageNamesToUids(context, pkgs) else emptyList()
+        val apps = GroupSettings.apps(GroupSettings.activeGroupId())
+        val perAppEnabled = apps.enabled
+        val bypassApps = apps.bypass
+        val selectedUids = if (perAppEnabled && apps.packages.isNotEmpty()) {
+            PackageUidResolver.packageNamesToUids(context, apps.packages.toList())
         } else {
             emptyList()
         }

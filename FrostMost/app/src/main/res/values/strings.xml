@@ -612,9 +612,6 @@
     <!-- Home screen -->
     <string name="home_add">Add</string>
     <string name="home_menu">Menu</string>
-    <string name="split_subscription_url">App bypass list URL</string>
-    <string name="split_subscription_update">Update bypass list</string>
-    <string name="split_subscription_error">Could not load the app list. Check its HTTPS address and contents.</string>
     <string name="home_open_menu">Open menu</string>
     <string name="home_subscriptions_manage">Manage subscriptions</string>
     <string name="home_subscriptions">Subscriptions</string>
@@ -734,6 +731,18 @@
     <string name="home_add_other">Other ways</string>
     <string name="home_rules_settings">Routing settings</string>
     <string name="home_rules_add_own">Add your own rules</string>
+    <string name="home_rules_url">Rules list URL</string>
+    <string name="home_apps_url">App list URL</string>
+    <string name="home_list_update">Update</string>
+    <string name="home_list_protect">Protect from updates</string>
+    <string name="home_list_protect_note">Only you change the list. Turns on by itself after your edit</string>
+    <string name="home_list_loading">Loading…</string>
+    <string name="home_list_applied">List updated</string>
+    <string name="home_list_unchanged">No changes</string>
+    <string name="home_list_cleared">Address removed, the list stays as it was</string>
+    <string name="home_list_bad_address">Enter a full address that starts with https://</string>
+    <string name="home_list_unavailable">Could not load the list. The former one stays</string>
+    <string name="home_list_rejected">There is no suitable list at this address. The former one stays</string>
     <string name="home_import_invalid">This doesn’t look like a subscription link</string>
     <string name="home_import_insecure_url">The subscription link must start with https://</string>
     <string name="home_import_download_failed">Couldn’t download the subscription. Check your internet</string>

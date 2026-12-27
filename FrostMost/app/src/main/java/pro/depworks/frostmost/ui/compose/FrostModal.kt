@@ -621,6 +621,9 @@ fun <T> FrostChoiceModal(
     /** A small decorative preview at the end of the option. */
     optionPicture: (@Composable (T) -> Unit)? = null,
     optionEnabled: (T) -> Boolean = { true },
+    /** The [footer] has a text field, and [keepsInput] while it holds text that is not saved; see [FrostModal]. */
+    hasTextField: Boolean = false,
+    keepsInput: Boolean = false,
     footer: (@Composable FrostModalScope.() -> Unit)? = null,
 ) {
     val focus = remember { FocusRequester() }
@@ -628,7 +631,8 @@ fun <T> FrostChoiceModal(
     FrostModalFrame(
         title = title,
         onDismiss = onDismiss,
-        kind = FrostModalKind.Choice,
+        kind = if (keepsInput) FrostModalKind.Input else FrostModalKind.Choice,
+        hasTextField = hasTextField,
         autoFocusFirstItem = false,
     ) {
         FrostListGroup {

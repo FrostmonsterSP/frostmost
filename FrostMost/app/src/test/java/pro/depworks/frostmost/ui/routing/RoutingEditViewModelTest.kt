@@ -29,7 +29,7 @@ class RoutingEditViewModelTest : MmkvStorageTestCase() {
     private suspend fun open(id: String?): RoutingEditViewModel {
         val editor = RoutingEditViewModel()
         assertEquals(RoutingEditState.Loading, editor.state.value)
-        editor.load(id)
+        editor.load("p", id)
         editor.state.first { it != RoutingEditState.Loading }
         return editor
     }
@@ -38,12 +38,12 @@ class RoutingEditViewModelTest : MmkvStorageTestCase() {
     fun missingIdsNeverCreateRules() = checkEditor {
         assertEquals(RoutingEditState.Missing, open("gone").state.value)
         assertEquals(RoutingEditState.Missing, open("").state.value)
-        SettingsManager.resetRoutingRulesets("""[{"id":"a"}]""")
+        SettingsManager.resetRoutingRulesets("p", """[{"id":"a"}]""")
         val editor = open("a")
-        SettingsManager.removeRoutingRuleset("a")
+        SettingsManager.removeRoutingRuleset("p", "a")
         editor.save(RulesetItem(remarks = "deleted"))
         editor.state.first { it == RoutingEditState.Missing }
-        assertTrue(SettingsManager.getRoutingRulesets().isEmpty())
+        assertTrue(SettingsManager.getRoutingRulesets("p").isEmpty())
     }
 
     @Test
@@ -52,14 +52,14 @@ class RoutingEditViewModelTest : MmkvStorageTestCase() {
         editor.delete()
         editor.save(RulesetItem(remarks = " "))
         assertTrue(editor.state.value is RoutingEditState.Ready)
-        assertTrue(SettingsManager.getRoutingRulesets().isEmpty())
+        assertTrue(SettingsManager.getRoutingRulesets("p").isEmpty())
         editor.save(RulesetItem(remarks = "new"))
         editor.state.first { it == RoutingEditState.Saved }
-        val id = SettingsManager.getRoutingRulesets().single().id
+        val id = SettingsManager.getRoutingRulesets("p").single().id
         val reopened = open(id)
         assertEquals("new", (reopened.state.value as RoutingEditState.Ready).rule?.remarks)
         reopened.delete()
         reopened.state.first { it == RoutingEditState.Deleted }
-        assertTrue(SettingsManager.getRoutingRulesets().isEmpty())
+        assertTrue(SettingsManager.getRoutingRulesets("p").isEmpty())
     }
 }

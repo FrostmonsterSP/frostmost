@@ -5,15 +5,12 @@ import android.content.Context
 import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.AppInfo
-import pro.depworks.frostmost.dto.UrlContentRequest
-import pro.depworks.frostmost.handler.MmkvManager
-import pro.depworks.frostmost.handler.SettingsChangeManager
+import pro.depworks.frostmost.dto.entities.GroupApps
+import pro.depworks.frostmost.handler.GroupSettings
 import pro.depworks.frostmost.handler.SplitAppList
-import pro.depworks.frostmost.handler.SubscriptionUpdater
 import pro.depworks.frostmost.ui.AppSelection
 import pro.depworks.frostmost.ui.base.BaseViewModel
 import pro.depworks.frostmost.util.AppManagerUtil
-import pro.depworks.frostmost.util.HttpUtil
 import pro.depworks.frostmost.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -29,29 +26,21 @@ import java.text.Collator
  */
 class PerAppProxyViewModel(application: Application) : BaseViewModel(application) {
 
+    private var groupId: String? = null
+
     // Blacklist (apps to be proxied or bypassed)
-    private val _blacklist = MutableStateFlow(loadBlacklist())
+    private val _blacklist = MutableStateFlow<Set<String>>(emptySet())
     val blacklist: StateFlow<Set<String>> = _blacklist.asStateFlow()
 
     // UI states
     private val _displayedApps = MutableStateFlow<List<AppInfo>>(emptyList())
     val displayedApps: StateFlow<List<AppInfo>> = _displayedApps.asStateFlow()
 
-    private val _perAppProxyEnabled = MutableStateFlow(
-        MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY, false)
-    )
+    private val _perAppProxyEnabled = MutableStateFlow(false)
     val perAppProxyEnabled: StateFlow<Boolean> = _perAppProxyEnabled.asStateFlow()
 
-    private val _bypassApps = MutableStateFlow(
-        MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS, false)
-    )
+    private val _bypassApps = MutableStateFlow(false)
     val bypassApps: StateFlow<Boolean> = _bypassApps.asStateFlow()
-
-    private val _subscriptionUrl = MutableStateFlow(MmkvManager.decodeSettingsString(AppConfig.PREF_SPLIT_APP_LIST_URL).orEmpty())
-    val subscriptionUrl: StateFlow<String> = _subscriptionUrl.asStateFlow()
-
-    private val _subscriptionError = MutableStateFlow(false)
-    val subscriptionError: StateFlow<Boolean> = _subscriptionError.asStateFlow()
 
     /** Package names read from the clipboard that wait for "add" or "replace"; null when none. */
     private val _pendingImport = MutableStateFlow<Set<String>?>(null)
@@ -62,6 +51,23 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
     private var currentQuery = ""
     private var isAppListLoading = false
 
+    /** Shows the choice of [groupId]; called before anything else, a repeated call after a rotation changes nothing. */
+    fun open(groupId: String) {
+        if (this.groupId != null) return
+        this.groupId = groupId
+        val apps = GroupSettings.apps(groupId)
+        _blacklist.value = apps.packages
+        _perAppProxyEnabled.value = apps.enabled
+        _bypassApps.value = apps.bypass
+    }
+
+    /** Stores a change by the user: it protects the list, or the next update would undo it. */
+    private fun edit(change: (GroupApps) -> GroupApps) {
+        val id = groupId ?: return
+        GroupSettings.updateApps(id) { change(it).copy(isProtected = true) }
+        GroupSettings.restartIfActive(id)
+    }
+
     // Blacklist operations
     fun toggle(packageName: String) {
         val currentSelection = _blacklist.value
@@ -71,71 +77,27 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
             currentSelection + packageName
         }
         replaceBlacklist(newSelection)
-        SettingsChangeManager.makeRestartService()
-    }
-
-    private fun loadBlacklist(): Set<String> {
-        return MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET)?.toSet() ?: emptySet()
     }
 
     private fun replaceBlacklist(newBlacklist: Set<String>) {
         if (newBlacklist == _blacklist.value) return
 
         _blacklist.value = newBlacklist
-        MmkvManager.encodeSettings(AppConfig.PREF_PER_APP_PROXY_SET, newBlacklist.toMutableSet())
+        edit { it.copy(packages = newBlacklist) }
     }
 
     // Per‑app proxy switch
     fun setPerAppProxyEnabled(enabled: Boolean) {
         if (_perAppProxyEnabled.value != enabled) {
             _perAppProxyEnabled.value = enabled
-            MmkvManager.encodeSettings(AppConfig.PREF_PER_APP_PROXY, enabled)
+            edit { it.copy(enabled = enabled) }
         }
     }
 
     fun setBypassAppsEnabled(enabled: Boolean) {
         if (_bypassApps.value != enabled) {
             _bypassApps.value = enabled
-            MmkvManager.encodeSettings(AppConfig.PREF_BYPASS_APPS, enabled)
-        }
-    }
-
-    fun setSubscriptionUrl(url: String) {
-        _subscriptionUrl.value = url
-        _subscriptionError.value = false
-    }
-
-    fun updateSplitSubscription() {
-        val url = _subscriptionUrl.value.trim()
-        if (!url.startsWith("https://")) {
-            _subscriptionError.value = true
-            return
-        }
-        launchLoading {
-            try {
-                withContext(Dispatchers.IO) {
-                    check(MmkvManager.encodeSettings(AppConfig.PREF_SPLIT_APP_LIST_URL, url))
-                    SubscriptionUpdater.scheduleSplitApps(getApplication(), manualRefresh = true)
-                }
-                val content = withContext(Dispatchers.IO) {
-                    HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = 15000), httpsOnly = true)
-                }
-                val packages = withContext(Dispatchers.Default) { content?.let(SplitAppList::parse) }
-                if (packages == null || !withContext(Dispatchers.IO) { MmkvManager.applySplitBypassApps(packages) }) {
-                    _subscriptionError.value = true
-                    return@launchLoading
-                }
-                _blacklist.value = packages
-                _bypassApps.value = true
-                _perAppProxyEnabled.value = true
-                _subscriptionError.value = false
-                SettingsChangeManager.makeRestartService()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to update split bypass subscription", e)
-                _subscriptionError.value = true
-            }
+            edit { it.copy(bypass = enabled) }
         }
     }
 
@@ -205,13 +167,13 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
             }
         }
         replaceBlacklist(newSelection)
-        enablePerAppProxyAndRestart()
+        setPerAppProxyEnabled(true)
     }
 
     fun invertSelection() {
         val packageNames = _displayedApps.value.map { it.packageName }
         replaceBlacklist(AppSelection.invert(_blacklist.value, packageNames))
-        enablePerAppProxyAndRestart()
+        setPerAppProxyEnabled(true)
     }
 
     /**
@@ -231,7 +193,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
     fun applyImport(packages: Set<String>, replace: Boolean) {
         _pendingImport.value = null
         replaceBlacklist(if (replace) packages else _blacklist.value + packages)
-        enablePerAppProxyAndRestart()
+        setPerAppProxyEnabled(true)
     }
 
     fun dismissImport() {
@@ -239,9 +201,4 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
     }
 
     fun exportSelection(): String = SplitAppList.write(_blacklist.value)
-
-    private fun enablePerAppProxyAndRestart() {
-        setPerAppProxyEnabled(true)
-        SettingsChangeManager.makeRestartService()
-    }
 }

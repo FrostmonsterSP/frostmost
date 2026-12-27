@@ -661,6 +661,7 @@ object MmkvManager {
         encodeSubsList(subsList)
 
         removeServerViaSubid(subid)
+        GroupSettings.remove(subid)
     }
 
     /**
@@ -952,27 +953,17 @@ object MmkvManager {
         return settingsStorage.encode(key, value)
     }
 
-    /** Applies a downloaded bypass list together with its mode, restoring prior values on failure. */
-    fun applySplitBypassApps(packageNames: Set<String>): Boolean {
+    /**
+     * Changes one setting as it is now, so that a change made meanwhile, here or in another process, is not lost.
+     *
+     * @param change Gets the stored value and returns the new one, or null to leave the stored one.
+     * @return Whether a new value was stored.
+     */
+    fun updateSettings(key: String, change: (String?) -> String?): Boolean {
         synchronized(settingsStorage) {
             settingsStorage.lock()
-            val previous = settingsStorage.decodeStringSet(pro.depworks.frostmost.AppConfig.PREF_PER_APP_PROXY_SET)?.toMutableSet()
-            val enabled = settingsStorage.decodeBool(pro.depworks.frostmost.AppConfig.PREF_PER_APP_PROXY)
-            val bypass = settingsStorage.decodeBool(pro.depworks.frostmost.AppConfig.PREF_BYPASS_APPS)
             try {
-                if (!settingsStorage.encode(pro.depworks.frostmost.AppConfig.PREF_PER_APP_PROXY_SET, packageNames.toMutableSet()) ||
-                    !settingsStorage.encode(pro.depworks.frostmost.AppConfig.PREF_BYPASS_APPS, true) ||
-                    !settingsStorage.encode(pro.depworks.frostmost.AppConfig.PREF_PER_APP_PROXY, true)) {
-                    error("Failed to save split bypass settings")
-                }
-                return true
-            } catch (e: Exception) {
-                if (previous == null) settingsStorage.removeValueForKey(pro.depworks.frostmost.AppConfig.PREF_PER_APP_PROXY_SET)
-                else settingsStorage.encode(pro.depworks.frostmost.AppConfig.PREF_PER_APP_PROXY_SET, previous)
-                settingsStorage.encode(pro.depworks.frostmost.AppConfig.PREF_BYPASS_APPS, bypass)
-                settingsStorage.encode(pro.depworks.frostmost.AppConfig.PREF_PER_APP_PROXY, enabled)
-                pro.depworks.frostmost.util.LogUtil.e(pro.depworks.frostmost.AppConfig.TAG, "Failed to apply split bypass list", e)
-                return false
+                return settingsStorage.encode(key, change(settingsStorage.decodeString(key)) ?: return false)
             } finally {
                 settingsStorage.unlock()
             }

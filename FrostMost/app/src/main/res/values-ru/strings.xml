@@ -615,9 +615,6 @@
     <!-- Home screen -->
     <string name="home_add">Добавить</string>
     <string name="home_menu">Меню</string>
-    <string name="split_subscription_url">Адрес списка приложений для обхода VPN</string>
-    <string name="split_subscription_update">Обновить список обхода</string>
-    <string name="split_subscription_error">Не удалось загрузить список приложений. Проверьте HTTPS-адрес и содержимое.</string>
     <string name="home_open_menu">Открыть меню</string>
     <string name="home_subscriptions_manage">Управление подписками</string>
     <string name="home_subscriptions">Подписки</string>
@@ -737,6 +734,18 @@
     <string name="home_add_other">Другие способы</string>
     <string name="home_rules_settings">Настройки маршрутизации</string>
     <string name="home_rules_add_own">Добавить свои правила</string>
+    <string name="home_rules_url">Адрес списка правил</string>
+    <string name="home_apps_url">Адрес списка приложений</string>
+    <string name="home_list_update">Обновить</string>
+    <string name="home_list_protect">Защитить от обновлений</string>
+    <string name="home_list_protect_note">Список меняете только вы. Включается само после вашей правки</string>
+    <string name="home_list_loading">Загружаю…</string>
+    <string name="home_list_applied">Список обновлён</string>
+    <string name="home_list_unchanged">Изменений нет</string>
+    <string name="home_list_cleared">Адрес удалён, список остался прежним</string>
+    <string name="home_list_bad_address">Нужен полный адрес, который начинается с https://</string>
+    <string name="home_list_unavailable">Не удалось загрузить список. Прежний остался</string>
+    <string name="home_list_rejected">По этому адресу нет подходящего списка. Прежний остался</string>
     <string name="home_import_invalid">Это не похоже на ссылку подписки</string>
     <string name="home_import_insecure_url">Ссылка на подписку должна начинаться с https://</string>
     <string name="home_import_download_failed">Не удалось скачать подписку. Проверьте интернет</string>

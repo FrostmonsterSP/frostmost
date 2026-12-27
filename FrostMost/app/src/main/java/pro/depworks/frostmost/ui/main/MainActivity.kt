@@ -31,6 +31,7 @@ import pro.depworks.frostmost.ui.backup.BackupActivity
 import pro.depworks.frostmost.ui.base.HelperBaseComponentActivity
 import pro.depworks.frostmost.ui.checkupdate.CheckUpdateActivity
 import pro.depworks.frostmost.ui.logcat.LogcatActivity
+import pro.depworks.frostmost.ui.base.EXTRA_GROUP_ID
 import pro.depworks.frostmost.ui.perappproxy.PerAppProxyActivity
 import pro.depworks.frostmost.ui.routing.RoutingEditActivity
 import pro.depworks.frostmost.ui.routing.RoutingSettingActivity
@@ -187,7 +188,8 @@ class MainActivity : HelperBaseComponentActivity() {
             },
             onNavigate = { route -> navigateTo(route) },
             onEditSubscription = { id -> editSubscription(id) },
-            onAddRoutingRule = { addRoutingRule() },
+            onOpenForGroup = { route, groupId -> navigateTo(route, groupId) },
+            onAddRoutingRule = { groupId -> addRoutingRule(groupId) },
         )
     }
 
@@ -197,9 +199,9 @@ class MainActivity : HelperBaseComponentActivity() {
     }
 
     /** The rule editor over the list of rules, so the saved rule is seen among the others. */
-    private fun addRoutingRule() {
-        navigateTo(MainDestination.Routing)
-        navigator?.open(Intent(this, RoutingEditActivity::class.java))
+    private fun addRoutingRule(groupId: String) {
+        navigateTo(MainDestination.Routing, groupId)
+        navigator?.open(Intent(this, RoutingEditActivity::class.java).putExtra(EXTRA_GROUP_ID, groupId))
     }
 
     private fun shareToClipboard(guid: String): Boolean =
@@ -221,7 +223,7 @@ class MainActivity : HelperBaseComponentActivity() {
         Utils.openUri(this, safeUrl)
     }
 
-    private fun navigateTo(destination: MainDestination) {
+    private fun navigateTo(destination: MainDestination, groupId: String? = null) {
         val intent = when (destination) {
             MainDestination.Subscriptions -> Intent(this, SubSettingActivity::class.java)
             MainDestination.PerAppProxy -> Intent(this, PerAppProxyActivity::class.java)
@@ -232,6 +234,7 @@ class MainActivity : HelperBaseComponentActivity() {
             MainDestination.BackupRestore -> Intent(this, BackupActivity::class.java)
             MainDestination.About -> Intent(this, AboutActivity::class.java)
         }
+        if (groupId != null) intent.putExtra(EXTRA_GROUP_ID, groupId)
         navigator?.open(intent, destination)
     }
 

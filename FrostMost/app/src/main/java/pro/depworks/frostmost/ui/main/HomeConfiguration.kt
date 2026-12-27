@@ -40,7 +40,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pro.depworks.frostmost.R
-import pro.depworks.frostmost.enums.RoutingType
 import pro.depworks.frostmost.handler.isManualGroup
 import pro.depworks.frostmost.ui.compose.FrostChoiceModal
 import pro.depworks.frostmost.ui.compose.FrostModal
@@ -65,8 +64,6 @@ internal fun HomeConfigurationList(
     onOpenApps: () -> Unit,
     onOpenRouting: () -> Unit,
     routingAvailable: Boolean,
-    preset: RoutingType?,
-    presetLoaded: Boolean,
     onAction: (MainAction) -> Unit,
     mainViewModel: MainViewModel,
     uiState: MainUiState,
@@ -84,23 +81,25 @@ internal fun HomeConfigurationList(
     // The window of one server outlives the servers window that opened it: ⋯ on a row closes the
     // list and leaves this one open, so it is hosted here, beside the rows on the home screen.
     dialogs.ServerWindow(rows = serverRows.rows, confirmRemove = uiState.confirmRemove)
+    val settings = uiState.groupSettings[groupId]
+    val listUpdate = uiState.listUpdate?.takeIf { it.groupId == groupId }
     // Held above the arrangements, so the window of the rules survives a change of arrangement.
     var choosingRules by rememberSaveable(routingAvailable) { mutableStateOf(false) }
     if (choosingRules && routingAvailable) {
-        RulesWindow(preset, presetLoaded, onAction, onAddOwnRules, onOpenRouting, onDismiss = { choosingRules = false })
+        RulesWindow(groupId, settings, listUpdate, onAction, onAddOwnRules, onOpenRouting, onDismiss = { choosingRules = false })
     }
     var choosingApps by rememberSaveable { mutableStateOf(false) }
     if (choosingApps) {
-        AppsWindow(uiState.apps, onAction, onOpenApps, onDismiss = { choosingApps = false })
+        AppsWindow(groupId, settings, listUpdate, onAction, onOpenApps, onDismiss = { choosingApps = false })
     }
     val rulesTitle = stringResource(R.string.home_rules)
     val rulesValue = when {
         !routingAvailable -> stringResource(R.string.home_rules_no_subscription)
-        !presetLoaded -> stringResource(R.string.home_rules_choose)
-        else -> stringResource(routingPresetLabelRes(preset))
+        settings == null -> stringResource(R.string.home_rules_choose)
+        else -> stringResource(routingPresetLabelRes(settings.preset))
     }
     val appsTitle = stringResource(R.string.home_apps)
-    val appsValue = appsValue(uiState.apps)
+    val appsValue = appsValue(settings?.apps ?: HomeApps.All)
     val fit = rememberHomeTextFit()
     val titles = listOf(rulesTitle, appsTitle)
     val values = listOf(rulesValue, appsValue)
@@ -116,13 +115,13 @@ internal fun HomeConfigurationList(
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s)) {
             CompactButton(
                 rulesTitle, rulesValue, titleStyle, valueStyle,
-                onOpen = { choosingRules = true }, onAccent = onAccent,
+                onOpen = { onAction(MainAction.OpenListWindow); choosingRules = true }, onAccent = onAccent,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 enabled = routingAvailable,
             )
             CompactButton(
                 appsTitle, appsValue, titleStyle, valueStyle,
-                onOpen = { choosingApps = true }, onAccent = onAccent, modifier = Modifier.weight(1f).fillMaxHeight(),
+                onOpen = { onAction(MainAction.OpenListWindow); choosingApps = true }, onAccent = onAccent, modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
     }
@@ -190,31 +189,50 @@ internal fun homePlateColors(onAccent: Boolean, neutral: FrostSurfaceColors = fr
 private fun sectionMuted(onAccent: Boolean): Color =
     if (onAccent) ACCENT_ON_PAGE_MUTED else MaterialTheme.colorScheme.onSurfaceVariant
 
-/** The choice of a routing preset, with the ways to add an own rule and to all of the routing settings below it. */
+/**
+ * The rules of one group: a preset, the address they are updated from, and below them the ways to add an own rule and
+ * to all of the routing settings.
+ */
 @Composable
 private fun RulesWindow(
-    preset: RoutingType?,
-    presetLoaded: Boolean,
+    groupId: String,
+    /** Null until the settings of the group are read. */
+    settings: HomeGroupSettings?,
+    update: HomeListUpdate?,
     onAction: (MainAction) -> Unit,
     onAddOwnRules: () -> Unit,
     onOpenRouting: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     // The presets of other countries concern few users here, so they wait behind one item.
+    val preset = settings?.preset
+    val source = settings?.rulesSource ?: HomeListSource()
     var allCountries by rememberSaveable { mutableStateOf(isOtherCountry(preset)) }
+    var url by rememberSaveable(source.url) { mutableStateOf(source.url) }
     FrostChoiceModal(
         title = stringResource(R.string.home_rules),
-        options = routingChoices(preset, presetLoaded, allCountries),
+        options = routingChoices(preset, settings != null, allCountries),
         optionLabel = { stringResource(routingPresetLabelRes(it.type)) },
         optionNote = { choice -> routingPresetNoteRes(choice.type)?.let { stringResource(it) } },
-        selected = if (presetLoaded) HomeRuleChoice(preset) else null,
+        selected = if (settings != null) HomeRuleChoice(preset) else null,
         optionEnabled = { it.enabled },
-        onSelected = { choice -> choice.type?.let { onAction(MainAction.ApplyRoutingPreset(it)) } },
+        onSelected = { choice -> choice.type?.let { onAction(MainAction.ApplyRoutingPreset(groupId, it)) } },
         onDismiss = onDismiss,
+        hasTextField = true,
+        keepsInput = url != source.url,
         footer = {
             if (!allCountries) {
                 FrostTextButton(label = stringResource(R.string.home_rules_other), onClick = { allCountries = true })
             }
+            HomeListSourceFields(
+                label = stringResource(R.string.home_rules_url),
+                url = url,
+                onUrlChange = { url = it },
+                isProtected = source.isProtected,
+                update = update?.takeIf { it.list == HomeList.RULES },
+                onUpdate = { onAction(MainAction.UpdateList(groupId, HomeList.RULES, url)) },
+                onProtect = { onAction(MainAction.ProtectList(groupId, HomeList.RULES, it)) },
+            )
             FrostTextButton(label = stringResource(R.string.home_rules_add_own), onClick = {
                 onDismiss()
                 onAddOwnRules()
@@ -227,9 +245,19 @@ private fun RulesWindow(
     )
 }
 
-/** Which apps use the VPN: one of three modes, and the way to the list the last two work with. */
+/** Which apps the servers of one group work for: a mode, the address of the list, and the way to the list itself. */
 @Composable
-private fun AppsWindow(apps: HomeApps, onAction: (MainAction) -> Unit, onOpenApps: () -> Unit, onDismiss: () -> Unit) {
+private fun AppsWindow(
+    groupId: String,
+    /** Null until the settings of the group are read. */
+    settings: HomeGroupSettings?,
+    update: HomeListUpdate?,
+    onAction: (MainAction) -> Unit,
+    onOpenApps: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val source = settings?.appsSource ?: HomeListSource()
+    var url by rememberSaveable(source.url) { mutableStateOf(source.url) }
     FrostChoiceModal(
         title = stringResource(R.string.home_apps),
         options = HomeAppsMode.entries,
@@ -251,10 +279,21 @@ private fun AppsWindow(apps: HomeApps, onAction: (MainAction) -> Unit, onOpenApp
                 },
             )
         },
-        selected = apps.mode,
-        onSelected = { onAction(MainAction.ApplyAppsMode(it)) },
+        selected = settings?.apps?.mode,
+        onSelected = { onAction(MainAction.ApplyAppsMode(groupId, it)) },
         onDismiss = onDismiss,
+        hasTextField = true,
+        keepsInput = url != source.url,
         footer = {
+            HomeListSourceFields(
+                label = stringResource(R.string.home_apps_url),
+                url = url,
+                onUrlChange = { url = it },
+                isProtected = source.isProtected,
+                update = update?.takeIf { it.list == HomeList.APPS },
+                onUpdate = { onAction(MainAction.UpdateList(groupId, HomeList.APPS, url)) },
+                onProtect = { onAction(MainAction.ProtectList(groupId, HomeList.APPS, it)) },
+            )
             FrostTextButton(label = stringResource(R.string.home_apps_choose), onClick = {
                 onDismiss()
                 onOpenApps()

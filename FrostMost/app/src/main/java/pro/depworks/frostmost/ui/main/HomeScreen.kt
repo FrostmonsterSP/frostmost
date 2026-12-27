@@ -129,7 +129,9 @@ internal fun HomeScreen(
     onAction: (MainAction) -> Unit,
     onNavigate: (MainDestination) -> Unit,
     onEditSubscription: (String) -> Unit,
-    onAddRoutingRule: () -> Unit,
+    /** The rules and the apps belong to a group, so their screens open for one. */
+    onOpenForGroup: (MainDestination, groupId: String) -> Unit,
+    onAddRoutingRule: (groupId: String) -> Unit,
 ) {
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
@@ -379,17 +381,15 @@ internal fun HomeScreen(
                             // The card on screen, so the list always matches it; with no card at all the
                             // stored selection is the only group there is to show.
                             groupId = displayedGroup,
-                            onOpenApps = { onNavigate(MainDestination.PerAppProxy) },
-                            onOpenRouting = { onNavigate(MainDestination.Routing) },
+                            onOpenApps = { onOpenForGroup(MainDestination.PerAppProxy, displayedGroup) },
+                            onOpenRouting = { onOpenForGroup(MainDestination.Routing, displayedGroup) },
                             // Routing needs a card: with no subscription there is no preset to change.
                             routingAvailable = card != null,
-                            preset = uiState.routingPreset,
-                            presetLoaded = uiState.routingPresetLoaded,
                             onAction = onAction,
                             mainViewModel = mainViewModel,
                             uiState = uiState,
                             dialogs = dialogs,
-                            onAddOwnRules = onAddRoutingRule,
+                            onAddOwnRules = { onAddRoutingRule(displayedGroup) },
                             // The same flag every other block reads, passed rather than derived again:
                             // with the scheme's opaque surface the rows read as holes in the accent.
                             onAccent = onAccent,

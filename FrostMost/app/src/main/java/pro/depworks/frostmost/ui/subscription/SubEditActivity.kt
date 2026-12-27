@@ -107,7 +107,11 @@ internal class SubEditSection(environment: SectionEnvironment) : SectionControll
             subItem.remarks,
             getString(R.string.subscription_default_name),
         )
-        val savedId = MmkvManager.encodeSubscription(editSubId, subItem)
+        val savedId = if (editSubId.isEmpty()) {
+            SettingsManager.createSubscription(subItem)
+        } else {
+            MmkvManager.encodeSubscription(editSubId, subItem)
+        }
         if (!isManual) SubscriptionUpdater.syncOne(subId = savedId)
         SettingsChangeManager.makeSetupGroupTab()
         toastSuccess(R.string.toast_success)

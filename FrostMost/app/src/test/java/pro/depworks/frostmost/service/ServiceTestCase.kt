@@ -23,6 +23,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
 import org.robolectric.shadows.ShadowNetwork
 import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.shadows.ShadowVpnService
@@ -54,15 +55,24 @@ class ShadowVpnBuilder {
         @Volatile
         var requests = 0
 
+        /** The packages kept out of the VPN and the ones let into it. */
+        val disallowed: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        val allowed: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
         fun allClosed() = opened.toList().all { !it.fileDescriptor.valid() }
 
         fun reset() {
             opened.clear()
+            disallowed.clear()
+            allowed.clear()
             gate = CountDownLatch(0)
             refuses = false
             requests = 0
         }
     }
+
+    @RealObject
+    private lateinit var builder: VpnService.Builder
 
     @Implementation
     fun establish(): ParcelFileDescriptor? {
@@ -83,7 +93,16 @@ class ShadowVpnBuilder {
     fun addDnsServer(address: String): VpnService.Builder? = null
 
     @Implementation
-    fun addDisallowedApplication(packageName: String): VpnService.Builder? = null
+    fun addDisallowedApplication(packageName: String): VpnService.Builder {
+        disallowed += packageName
+        return builder
+    }
+
+    @Implementation
+    fun addAllowedApplication(packageName: String): VpnService.Builder {
+        allowed += packageName
+        return builder
+    }
 }
 
 /**

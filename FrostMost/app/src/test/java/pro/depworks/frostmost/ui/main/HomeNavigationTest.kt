@@ -19,7 +19,7 @@ class HomeNavigationTest : HomeScreenTestCase() {
         showHome()
         press(R.string.home_rules)
         press(R.string.home_rules_add_own)
-        assertEquals(1, ownRules)
+        assertEquals(listOf("g1"), ownRules)
         // Neither the window of the rules nor "Add" is left over the page.
         compose.onAllNodes(isRoot()).assertCountEquals(1)
     }
@@ -30,6 +30,7 @@ class HomeNavigationTest : HomeScreenTestCase() {
         press(R.string.home_rules)
         press(R.string.home_rules_settings)
         assertEquals(listOf(MainDestination.Routing), opened)
+        assertEquals(listOf("g1"), openedFor)
     }
 
     @Test
@@ -38,6 +39,7 @@ class HomeNavigationTest : HomeScreenTestCase() {
         press(R.string.home_apps)
         press(R.string.home_apps_choose)
         assertEquals(listOf(MainDestination.PerAppProxy), opened)
+        assertEquals(listOf("g1"), openedFor)
     }
 
     @Test
@@ -48,8 +50,4 @@ class HomeNavigationTest : HomeScreenTestCase() {
         assertEquals(listOf(MainDestination.Subscriptions), opened)
     }
 
-    private fun press(label: Int) {
-        compose.onNode(hasText(text(label)) and hasClickAction()).performClick()
-        compose.waitForIdle()
-    }
 }
