@@ -243,17 +243,21 @@ class MainRepository(
             it.copy(enabled = true, bypass = true, packages = packages, isProtected = true)
         }
 
-    override fun updateList(groupId: String, list: HomeList, url: String): HomeListResult {
+    override fun saveListAddress(groupId: String, list: HomeList, url: String): HomeListResult {
         val stored = when (list) {
             HomeList.RULES -> GroupLists.setRulesUrl(groupId, url)
             HomeList.APPS -> GroupLists.setAppsUrl(groupId, url)
         }
         if (!stored) return HomeListResult.BAD_ADDRESS
         scheduleManualLists(groupId)
-        if (url.isBlank()) return HomeListResult.CLEARED
+        return if (url.isBlank()) HomeListResult.CLEARED else HomeListResult.SAVED
+    }
+
+    override fun updateList(groupId: String, list: HomeList): HomeListResult {
+        scheduleManualLists(groupId)
         val update = when (list) {
-            HomeList.RULES -> GroupLists.refreshRules(groupId)
-            HomeList.APPS -> GroupLists.refreshApps(groupId)
+            HomeList.RULES -> GroupLists.refreshRules(groupId, byUser = true)
+            HomeList.APPS -> GroupLists.refreshApps(groupId, byUser = true)
         }
         return when (update) {
             ListUpdate.APPLIED -> HomeListResult.APPLIED

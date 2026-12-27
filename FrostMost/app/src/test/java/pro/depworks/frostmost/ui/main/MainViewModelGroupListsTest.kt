@@ -52,8 +52,8 @@ class MainViewModelGroupListsTest : MainViewModelTestCase() {
 
     @Test
     fun onlyAnAppliedUpdateRestarts() = connected { viewModel ->
-        whenever(data.updateList(any(), any(), any())).thenReturn(HomeListResult.REJECTED, HomeListResult.APPLIED)
-        val action = MainAction.UpdateList("provider", HomeList.RULES, "https://lists.test/r")
+        whenever(data.updateList(any(), any())).thenReturn(HomeListResult.REJECTED, HomeListResult.APPLIED)
+        val action = MainAction.UpdateList("provider", HomeList.RULES)
 
         viewModel.onAction(action)
         assertEquals(HomeListUpdate("provider", HomeList.RULES, null), viewModel.uiState.value.listUpdate)
@@ -69,24 +69,36 @@ class MainViewModelGroupListsTest : MainViewModelTestCase() {
 
     @Test
     fun aWindowOpenedAgainDoesNotShowAFormerResult() = run(shown = "provider") { viewModel ->
-        whenever(data.updateList(any(), any(), any())).thenAnswer {
+        whenever(data.updateList(any(), any())).thenAnswer {
             viewModel.onAction(MainAction.OpenListWindow)
             HomeListResult.UNAVAILABLE
         }
-        viewModel.onAction(MainAction.UpdateList("provider", HomeList.APPS, "https://lists.test/a"))
+        viewModel.onAction(MainAction.UpdateList("provider", HomeList.APPS))
         testScheduler.advanceUntilIdle()
-        verify(data).updateList("provider", HomeList.APPS, "https://lists.test/a")
+        verify(data).updateList("provider", HomeList.APPS)
         assertNull(viewModel.uiState.value.listUpdate)
     }
 
     @Test
-    fun twoListsAreUpdatedSideBySide() = run(shown = "provider") { viewModel ->
-        whenever(data.updateList(any(), any(), any())).thenReturn(HomeListResult.APPLIED)
-        viewModel.onAction(MainAction.UpdateList("provider", HomeList.RULES, "https://lists.test/r"))
-        viewModel.onAction(MainAction.UpdateList("provider", HomeList.APPS, "https://lists.test/a"))
+    fun savingAnAddressLoadsNothingAndRestartsNothing() = connected { viewModel ->
+        whenever(data.saveListAddress(any(), any(), any())).thenReturn(HomeListResult.SAVED)
+        viewModel.onAction(MainAction.SaveListAddress("provider", HomeList.APPS, "https://lists.test/a"))
         testScheduler.advanceUntilIdle()
-        verify(data).updateList("provider", HomeList.RULES, "https://lists.test/r")
-        verify(data).updateList("provider", HomeList.APPS, "https://lists.test/a")
+        verify(data).saveListAddress("provider", HomeList.APPS, "https://lists.test/a")
+        verify(data, never()).updateList(any(), any())
+        verify(data, never()).protectList(any(), any(), any())
+        verify(data, never()).restartService(any())
+        assertEquals(HomeListUpdate("provider", HomeList.APPS, HomeListResult.SAVED), viewModel.uiState.value.listUpdate)
+    }
+
+    @Test
+    fun twoListsAreUpdatedSideBySide() = run(shown = "provider") { viewModel ->
+        whenever(data.updateList(any(), any())).thenReturn(HomeListResult.APPLIED)
+        viewModel.onAction(MainAction.UpdateList("provider", HomeList.RULES))
+        viewModel.onAction(MainAction.UpdateList("provider", HomeList.APPS))
+        testScheduler.advanceUntilIdle()
+        verify(data).updateList("provider", HomeList.RULES)
+        verify(data).updateList("provider", HomeList.APPS)
         assertEquals(HomeListUpdate("provider", HomeList.APPS, HomeListResult.APPLIED), viewModel.uiState.value.listUpdate)
     }
 

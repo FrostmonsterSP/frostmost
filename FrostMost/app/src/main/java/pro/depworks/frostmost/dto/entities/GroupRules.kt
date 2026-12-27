@@ -7,6 +7,6 @@ data class GroupRules(
     val url: String = "",
     /** The user typed [url], so the one the provider sends does not replace it. */
     val urlByUser: Boolean = false,
-    /** An update must not replace the rules: the user changed them or said so. */
+    /** An automatic update must not replace the rules: the user changed them or said so. */
     val isProtected: Boolean = false,
 )

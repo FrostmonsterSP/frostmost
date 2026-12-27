@@ -366,6 +366,7 @@ class MainViewModel(
                 _uiState.update { it.copy(listUpdate = null) }
                 refreshGroupSettings()
             }
+            is MainAction.SaveListAddress -> saveListAddress(action)
             is MainAction.UpdateList -> updateList(action)
             is MainAction.ProtectList -> protectList(action)
             MainAction.RefreshAppUpdate -> refreshAppUpdate()
@@ -959,13 +960,21 @@ class MainViewModel(
         withContext(Dispatchers.Main.immediate) { switchModel.restartOnPick() }
     }
 
+    private fun saveListAddress(action: MainAction.SaveListAddress) {
+        viewModelScope.launch {
+            val result = withContext(ioDispatcher) { dataSource.saveListAddress(action.groupId, action.list, action.url) }
+            refreshGroupSettings().join()
+            _uiState.update { it.copy(listUpdate = HomeListUpdate(action.groupId, action.list, result)) }
+        }
+    }
+
     /** The window shows the progress and the result; when it was closed meanwhile, only the list changes. */
     private fun updateList(action: MainAction.UpdateList) {
         val progress = HomeListUpdate(action.groupId, action.list, result = null)
         _uiState.update { it.copy(listUpdate = progress) }
         viewModelScope.launch {
             val result = try {
-                withContext(ioDispatcher) { dataSource.updateList(action.groupId, action.list, action.url) }
+                withContext(ioDispatcher) { dataSource.updateList(action.groupId, action.list) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {

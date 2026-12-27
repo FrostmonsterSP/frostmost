@@ -73,8 +73,11 @@ interface MainDataSource : Closeable {
     fun applyAppsMode(groupId: String, mode: HomeAppsMode)
     /** Lets [packages] go around the VPN; false when that was not stored. */
     fun applyBypassApps(groupId: String, packages: Set<String>): Boolean
-    /** Stores the address of a list and loads the list. Blocking: call off the main thread. */
-    fun updateList(groupId: String, list: HomeList, url: String): HomeListResult
+    /** Stores the address of a list, an empty one to erase it. It neither loads the list nor minds its protection. */
+    fun saveListAddress(groupId: String, list: HomeList, url: String): HomeListResult
+    /** Loads a list from its stored address, a protected one too. Blocking: call off the main thread. */
+    fun updateList(groupId: String, list: HomeList): HomeListResult
+    /** Protects a list from automatic updates or lets them in again. */
     fun protectList(groupId: String, list: HomeList, isProtected: Boolean)
     /** Downloads [url] and returns its content when it parses as a non-empty ruleset array; null otherwise. */
     fun downloadRoutingRuleset(url: String): String?

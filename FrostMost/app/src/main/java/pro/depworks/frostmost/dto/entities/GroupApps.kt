@@ -11,6 +11,6 @@ data class GroupApps(
     val url: String = "",
     /** The user typed [url], so the one the provider sends does not replace it. */
     val urlByUser: Boolean = false,
-    /** An update must not replace the list: the user changed it or said so. */
+    /** An automatic update must not replace the list: the user changed it or said so. */
     val isProtected: Boolean = false,
 )

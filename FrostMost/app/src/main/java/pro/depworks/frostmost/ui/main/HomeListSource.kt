@@ -24,18 +24,23 @@ data class HomeGroupSettings(
     val appsSource: HomeListSource = HomeListSource(),
 )
 
-/** Where a list is updated from, and whether an update may replace it. */
-data class HomeListSource(val url: String = "", val isProtected: Boolean = false)
+/** Where a list is updated from, and whether an automatic update may replace it. */
+data class HomeListSource(val url: String = "", val isProtected: Boolean = false) {
+    /** Whether [text] in the field of the address is not saved yet. */
+    fun isChangedBy(text: String): Boolean = text.trim() != url
+}
 
 /** The two lists a group can get from an address. */
 enum class HomeList { RULES, APPS }
 
-/** An update the user asked for in the window of [list]; [result] is null while it is loading. */
+/** What the user asked for in the window of [list], an address to keep or an update; [result] is null while it is loading. */
 data class HomeListUpdate(val groupId: String, val list: HomeList, val result: HomeListResult?)
 
 enum class HomeListResult(val messageRes: Int, val isError: Boolean) {
     APPLIED(R.string.home_list_applied, false),
     UNCHANGED(R.string.home_list_unchanged, false),
+    /** The address was stored; the list was not loaded. */
+    SAVED(R.string.home_list_saved, false),
     /** The address was erased, so the provider's one is accepted again. */
     CLEARED(R.string.home_list_cleared, false),
     BAD_ADDRESS(R.string.home_list_bad_address, true),
@@ -44,22 +49,23 @@ enum class HomeListResult(val messageRes: Int, val isError: Boolean) {
 }
 
 /**
- * The address of a list with the button that loads it, and the protection from updates. A protected list has nothing to load,
- * so the button waits until the protection is off.
+ * Three things that do not depend on each other: the address of a list, its update right now, and its protection from
+ * automatic updates. The button on the line of the address saves a changed one and otherwise loads the list from it.
  */
 @Composable
 internal fun HomeListSourceFields(
     label: String,
+    source: HomeListSource,
     url: String,
     onUrlChange: (String) -> Unit,
-    isProtected: Boolean,
     /** The last update of this very list, null when there was none since the window opened. */
     update: HomeListUpdate?,
+    onSave: () -> Unit,
     onUpdate: () -> Unit,
     onProtect: (Boolean) -> Unit,
 ) {
     val loading = update != null && update.result == null
-    val canUpdate = !isProtected && !loading
+    val isChanged = source.isChangedBy(url)
     Column(verticalArrangement = Arrangement.spacedBy(FrostSpacing.s)) {
         FrostTextField(
             value = url,
@@ -69,15 +75,24 @@ internal fun HomeListSourceFields(
             isError = update?.result?.isError == true,
             supportingText = update?.let { stringResource(it.result?.messageRes ?: R.string.home_list_loading) },
             singleLine = true,
-            action = FrostFieldAction(stringResource(R.string.home_list_update), R.drawable.ic_refresh_24dp, canUpdate, onClick = onUpdate),
+            action = if (isChanged) {
+                FrostFieldAction(stringResource(R.string.acc_save), R.drawable.ic_save_24dp, onClick = onSave)
+            } else {
+                FrostFieldAction(
+                    stringResource(R.string.home_list_update),
+                    R.drawable.ic_refresh_24dp,
+                    enabled = source.url.isNotEmpty() && !loading,
+                    onClick = onUpdate,
+                )
+            },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { if (canUpdate) onUpdate() }),
+            keyboardActions = KeyboardActions(onDone = { if (isChanged) onSave() else defaultKeyboardAction(ImeAction.Done) }),
         )
         FrostListGroup {
             SettingsSwitchItem(
                 title = stringResource(R.string.home_list_protect),
                 summary = stringResource(R.string.home_list_protect_note),
-                checked = isProtected,
+                checked = source.isProtected,
                 onCheckedChange = onProtect,
             )
         }

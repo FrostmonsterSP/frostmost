@@ -105,10 +105,65 @@ class GroupListsTest : MmkvStorageTestCase() {
     }
 
     @Test
-    fun aProtectedListIsNotLoaded() {
+    fun aProtectedListIsNotLoadedByItself() {
         offer()
-        GroupSettings.updateRules("p") { it.copy(isProtected = true) }
+        protectBoth()
         assertEquals(ListUpdate.UNCHANGED, GroupLists.refreshRules("p") { error("loaded") })
+        assertEquals(ListUpdate.UNCHANGED, GroupLists.refreshApps("p") { error("loaded") })
+    }
+
+    private fun protectBoth() {
+        GroupSettings.updateRules("p") { it.copy(isProtected = true) }
+        GroupSettings.updateApps("p") { it.copy(isProtected = true) }
+    }
+
+    @Test
+    fun theUserUpdatesAProtectedListAndItStaysProtected() {
+        offer()
+        protectBoth()
+        assertEquals(ListUpdate.APPLIED, GroupLists.refreshRules("p", byUser = true) { rules })
+        assertEquals(ListUpdate.APPLIED, GroupLists.refreshApps("p", byUser = true) { "org.example.bank" })
+        assertEquals(listOf("theirs"), GroupSettings.rules("p").rules.map { it.remarks })
+        assertEquals(setOf("org.example.bank"), GroupSettings.apps("p").packages)
+        assertTrue(GroupSettings.rules("p").isProtected && GroupSettings.apps("p").isProtected)
+    }
+
+    @Test
+    fun theAddressOfAProtectedListIsSavedAndErasedWithoutTouchingTheRest() {
+        offer()
+        protectBoth()
+        val before = GroupSettings.rules("p") to GroupSettings.apps("p")
+        assertTrue(GroupLists.setRulesUrl("p", "https://mine.test/r") && GroupLists.setAppsUrl("p", "https://mine.test/a"))
+        assertEquals(before.first.copy(url = "https://mine.test/r", urlByUser = true), GroupSettings.rules("p"))
+        assertEquals(before.second.copy(url = "https://mine.test/a", urlByUser = true), GroupSettings.apps("p"))
+        assertTrue(GroupLists.setRulesUrl("p", "") && GroupLists.setAppsUrl("p", ""))
+        assertEquals(before.first.copy(url = ""), GroupSettings.rules("p"))
+        assertEquals(before.second.copy(url = ""), GroupSettings.apps("p"))
+    }
+
+    @Test
+    fun anEditDuringAnUpdateByTheUserWins() {
+        offer()
+        val rulesUpdate = GroupLists.refreshRules("p", byUser = true) {
+            SettingsManager.saveRoutingRuleset("p", null, RulesetItem(remarks = "mine"))
+            rules
+        }
+        assertEquals(ListUpdate.UNCHANGED, rulesUpdate)
+        assertEquals(listOf("mine"), GroupSettings.rules("p").rules.map { it.remarks })
+
+        val appsUpdate = GroupLists.refreshApps("p", byUser = true) {
+            GroupSettings.updateApps("p") { it.copy(packages = setOf("org.example.mine"), isProtected = true) }
+            "org.example.bank"
+        }
+        assertEquals(ListUpdate.UNCHANGED, appsUpdate)
+        assertEquals(setOf("org.example.mine"), GroupSettings.apps("p").packages)
+    }
+
+    @Test
+    fun theProtectionTurnedOnDuringAnUpdateByTheUserDoesNotStopIt() {
+        offer()
+        assertEquals(ListUpdate.APPLIED, GroupLists.refreshApps("p", byUser = true) { protectBoth(); "org.example.bank" })
+        assertTrue(GroupSettings.apps("p").isProtected)
     }
 
     @Test

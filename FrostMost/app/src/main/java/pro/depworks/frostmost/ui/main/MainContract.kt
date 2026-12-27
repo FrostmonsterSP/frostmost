@@ -161,8 +161,11 @@ sealed interface MainAction {
     data class ApplyAppsMode(val groupId: String, val mode: HomeAppsMode) : MainAction
     /** The window of the rules or the apps opened: its values are read again and a former result is forgotten. */
     data object OpenListWindow : MainAction
-    /** Stores [url] as the address of the list and loads the list from it; an empty one is only erased. */
-    data class UpdateList(val groupId: String, val list: HomeList, val url: String) : MainAction
+    /** Stores [url] as the address of the list, an empty one to erase it. The list itself stays as it is. */
+    data class SaveListAddress(val groupId: String, val list: HomeList, val url: String) : MainAction
+    /** Loads the list from its stored address, whether or not it is protected from automatic updates. */
+    data class UpdateList(val groupId: String, val list: HomeList) : MainAction
+    /** Whether automatic updates may replace the list. */
     data class ProtectList(val groupId: String, val list: HomeList, val isProtected: Boolean) : MainAction
 
     /** The app came to the foreground: reads the offer again, as the notification may have been answered. */

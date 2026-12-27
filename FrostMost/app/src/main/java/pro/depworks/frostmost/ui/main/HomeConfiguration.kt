@@ -221,7 +221,7 @@ private fun RulesWindow(
         onSelected = { choice -> choice.type?.let { onAction(MainAction.ApplyRoutingPreset(groupId, it)) } },
         onDismiss = onDismiss,
         hasTextField = true,
-        keepsInput = url != source.url,
+        keepsInput = source.isChangedBy(url),
         footer = {
             if (!allCountries) {
                 FrostModalGroup(title = null) {
@@ -234,11 +234,12 @@ private fun RulesWindow(
             }
             HomeListSourceFields(
                 label = stringResource(R.string.home_rules_url),
+                source = source,
                 url = url,
                 onUrlChange = { url = it },
-                isProtected = source.isProtected,
                 update = update?.takeIf { it.list == HomeList.RULES },
-                onUpdate = { onAction(MainAction.UpdateList(groupId, HomeList.RULES, url)) },
+                onSave = { onAction(MainAction.SaveListAddress(groupId, HomeList.RULES, url)) },
+                onUpdate = { onAction(MainAction.UpdateList(groupId, HomeList.RULES)) },
                 onProtect = { onAction(MainAction.ProtectList(groupId, HomeList.RULES, it)) },
             )
             FrostModalGroup(title = null) {
@@ -295,15 +296,16 @@ private fun AppsWindow(
         onSelected = { onAction(MainAction.ApplyAppsMode(groupId, it)) },
         onDismiss = onDismiss,
         hasTextField = true,
-        keepsInput = url != source.url,
+        keepsInput = source.isChangedBy(url),
         footer = {
             HomeListSourceFields(
                 label = stringResource(R.string.home_apps_url),
+                source = source,
                 url = url,
                 onUrlChange = { url = it },
-                isProtected = source.isProtected,
                 update = update?.takeIf { it.list == HomeList.APPS },
-                onUpdate = { onAction(MainAction.UpdateList(groupId, HomeList.APPS, url)) },
+                onSave = { onAction(MainAction.SaveListAddress(groupId, HomeList.APPS, url)) },
+                onUpdate = { onAction(MainAction.UpdateList(groupId, HomeList.APPS)) },
                 onProtect = { onAction(MainAction.ProtectList(groupId, HomeList.APPS, it)) },
             )
             FrostModalGroup(title = null) {

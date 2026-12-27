@@ -739,11 +739,12 @@
     <string name="home_rules_url">Адрес списка правил</string>
     <string name="home_apps_url">Адрес списка приложений</string>
     <string name="home_list_update">Обновить</string>
-    <string name="home_list_protect">Защитить от обновлений</string>
-    <string name="home_list_protect_note">Список меняете только вы. Включается само после вашей правки</string>
+    <string name="home_list_protect">Защитить от автообновления</string>
+    <string name="home_list_protect_note">Список не меняется сам. Кнопка «Обновить» его заменит. Включается после вашей правки</string>
     <string name="home_list_loading">Загружаю…</string>
     <string name="home_list_applied">Список обновлён</string>
     <string name="home_list_unchanged">Изменений нет</string>
+    <string name="home_list_saved">Адрес сохранён</string>
     <string name="home_list_cleared">Адрес удалён, список остался прежним</string>
     <string name="home_list_bad_address">Нужен полный адрес, который начинается с https://</string>
     <string name="home_list_unavailable">Не удалось загрузить список. Прежний остался</string>

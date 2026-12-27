@@ -14,6 +14,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextReplacement
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -32,8 +33,11 @@ class HomeGroupListsTest : HomeScreenTestCase() {
     )
 
     private val address get() = compose.onNode(hasSetTextAction())
-    private val update get() = compose.onNode(hasText(text(R.string.home_list_update)) and hasClickAction() and hasAnyAncestor(isDialog()))
+    private val update get() = button(R.string.home_list_update)
+    private val save get() = button(R.string.acc_save)
     private val protection get() = compose.onNode(isToggleable() and hasText(text(R.string.home_list_protect)))
+
+    private fun button(label: Int) = compose.onNode(hasText(text(label)) and hasClickAction() and hasAnyAncestor(isDialog()))
 
     private fun open(window: Int) {
         press(window)
@@ -50,12 +54,11 @@ class HomeGroupListsTest : HomeScreenTestCase() {
         update.assertIsDisplayed().assertIsEnabled()
         protection.assertIsDisplayed().assertIsOff()
 
-        address.performTextReplacement("https://mine.test/r")
         update.performClick()
         press(R.string.home_list_protect)
         assertEquals(
             listOf(
-                MainAction.UpdateList("g1", HomeList.RULES, "https://mine.test/r"),
+                MainAction.UpdateList("g1", HomeList.RULES),
                 MainAction.ProtectList("g1", HomeList.RULES, true),
             ),
             actions,
@@ -63,17 +66,44 @@ class HomeGroupListsTest : HomeScreenTestCase() {
     }
 
     @Test
-    fun aProtectedListOfAppsHasNothingToUpdate() {
+    fun theProtectionStopsNeitherTheAddressNorTheUpdate() {
         showHome(settings)
         open(R.string.home_apps)
 
         address.assertIsDisplayed()
         compose.onNodeWithText("https://lists.test/apps").assertIsDisplayed()
-        update.assertIsDisplayed().assertIsNotEnabled()
         protection.assertIsDisplayed().assertIsOn()
+        update.assertIsDisplayed().assertIsEnabled().performClick()
 
+        address.performTextReplacement("https://mine.test/a")
+        update.assertDoesNotExist()
+        save.assertIsDisplayed().assertIsEnabled().performClick()
+        address.performImeAction()
         press(R.string.home_apps_all)
-        assertEquals(listOf(MainAction.ApplyAppsMode("g1", HomeAppsMode.ALL)), actions)
+        assertEquals(
+            listOf(
+                MainAction.UpdateList("g1", HomeList.APPS),
+                MainAction.SaveListAddress("g1", HomeList.APPS, "https://mine.test/a"),
+                MainAction.SaveListAddress("g1", HomeList.APPS, "https://mine.test/a"),
+                MainAction.ApplyAppsMode("g1", HomeAppsMode.ALL),
+            ),
+            actions,
+        )
+    }
+
+    @Test
+    fun anErasedAddressIsSavedAndNothingIsLeftToUpdate() {
+        showHome(settings)
+        open(R.string.home_apps)
+
+        address.performTextReplacement("")
+        save.performClick()
+        assertEquals(listOf(MainAction.SaveListAddress("g1", HomeList.APPS, "")), actions)
+
+        val erased = settings.copy(appsSource = HomeListSource(isProtected = true))
+        state.value = state.value.copy(groupSettings = mapOf("g1" to erased))
+        update.assertIsDisplayed().assertIsNotEnabled()
+        protection.assertIsOn()
     }
 
     @Test

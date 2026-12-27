@@ -14,7 +14,7 @@ import pro.depworks.frostmost.util.LogUtil
 /** What an update of one list ended with. Only [APPLIED] changes the stored list. */
 enum class ListUpdate {
     APPLIED,
-    /** The same list, a protected one, or no address to load it from. */
+    /** The same list, one protected from this update, or no address to load it from. */
     UNCHANGED,
     /** No answer: worth another try. */
     UNAVAILABLE,
@@ -58,30 +58,33 @@ object GroupLists {
 
     private fun typedUrl(text: String): String? = if (text.isBlank()) "" else listUrl(text)
 
-    /** Blocking: loads the rules of a group. The protection is read again after the download, which takes seconds. */
-    fun refreshRules(groupId: String, fetch: (String) -> String? = ::download): ListUpdate {
+    /**
+     * Blocking: loads the rules of a group. The protection is only from automatic updates, so one the user asked for
+     * ([byUser]) goes past it and leaves it as it is. A change made during the download, which takes seconds, wins.
+     */
+    fun refreshRules(groupId: String, byUser: Boolean = false, fetch: (String) -> String? = ::download): ListUpdate {
         val before = GroupSettings.rules(groupId)
-        if (before.isProtected || before.url.isEmpty()) return ListUpdate.UNCHANGED
+        if ((before.isProtected && !byUser) || before.url.isEmpty()) return ListUpdate.UNCHANGED
         val content = fetch(before.url) ?: return ListUpdate.UNAVAILABLE
         val incoming = readRules(content) ?: return ListUpdate.REJECTED.also { logRejected("rules", groupId) }
         return updated(
             GroupSettings.updateRules(groupId) { stored ->
                 val rules = SettingsManager.replaceUnlockedRules(stored.rules, incoming)
-                if (stored.isStale(before) || withoutIds(rules) == withoutIds(stored.rules)) null else stored.copy(rules = rules)
+                if (stored.isStale(before, byUser) || withoutIds(rules) == withoutIds(stored.rules)) null else stored.copy(rules = rules)
             },
         )
     }
 
-    /** Blocking: loads the list of apps of a group, which then go around the VPN. */
-    fun refreshApps(groupId: String, fetch: (String) -> String? = ::download): ListUpdate {
+    /** Blocking: loads the list of apps of a group, which then go around the VPN. [byUser] is as in [refreshRules]. */
+    fun refreshApps(groupId: String, byUser: Boolean = false, fetch: (String) -> String? = ::download): ListUpdate {
         val before = GroupSettings.apps(groupId)
-        if (before.isProtected || before.url.isEmpty()) return ListUpdate.UNCHANGED
+        if ((before.isProtected && !byUser) || before.url.isEmpty()) return ListUpdate.UNCHANGED
         val content = fetch(before.url) ?: return ListUpdate.UNAVAILABLE
         val packages = SplitAppList.parse(content) ?: return ListUpdate.REJECTED.also { logRejected("apps", groupId) }
         return updated(
             GroupSettings.updateApps(groupId) { stored ->
                 val apps = stored.copy(enabled = true, bypass = true, packages = packages)
-                if (stored.isStale(before) || apps == stored) null else apps
+                if (stored.isStale(before, byUser) || apps == stored) null else apps
             },
         )
     }
@@ -95,7 +98,7 @@ object GroupLists {
         fetch: (String) -> String? = ::download,
         restart: () -> Unit = { LauncherManager.restartService(FrostMostApplication.application) },
     ): List<ListUpdate> = try {
-        listOf(refreshRules(groupId, fetch), refreshApps(groupId, fetch)).also {
+        listOf(refreshRules(groupId, fetch = fetch), refreshApps(groupId, fetch = fetch)).also {
             if (ListUpdate.APPLIED in it && groupId == GroupSettings.activeGroupId()) restart()
         }
     } catch (e: Exception) {
@@ -120,9 +123,11 @@ object GroupLists {
 
     private fun withoutIds(rules: List<RulesetItem>) = rules.map { it.copy(id = "") }
 
-    private fun GroupRules.isStale(before: GroupRules) = isProtected || url != before.url
+    private fun GroupRules.isStale(before: GroupRules, byUser: Boolean) =
+        (isProtected && !byUser) || url != before.url || withoutIds(rules) != withoutIds(before.rules)
 
-    private fun GroupApps.isStale(before: GroupApps) = isProtected || url != before.url
+    private fun GroupApps.isStale(before: GroupApps, byUser: Boolean) =
+        (isProtected && !byUser) || copy(isProtected = before.isProtected, urlByUser = before.urlByUser) != before
 
     private fun updated(changed: Boolean) = if (changed) ListUpdate.APPLIED else ListUpdate.UNCHANGED
 
