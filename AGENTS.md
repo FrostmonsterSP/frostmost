@@ -425,7 +425,8 @@ the file's timestamp before installing it.
 - CI runs the unit tests and lint of both distributions (job `check`) next to the build; without either nothing is
   published.
 - CI publishes every push to `master` as a stable release tagged with `versionName`, and every push to `develop`
-  replaces the one release tagged `unstable` (`.github/scripts/publish-unstable.sh`; its test needs no network). Both
+  replaces the release tagged `unstable` and then deletes every other prerelease with its tag
+  (`.github/scripts/publish-unstable.sh`; its test needs no network): never mark a release to keep as a prerelease. Both
   carry `update.json`; change its fields together with `ReleaseManifest`. Builds up to
   `1.0.2rc4` do not know the tag `unstable`: they are offered only a release whose tag equals its `versionName`. `rc5`
   was never published; `1.1` is the release that moves them on.
