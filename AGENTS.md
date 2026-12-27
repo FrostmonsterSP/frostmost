@@ -296,7 +296,9 @@ them, and do not write a new clickable-plus-background combination by hand.
 - A status label never sits directly on a saturated accent: it travels in a chip with its own
   background (measured 1.08–1.29:1 otherwise, at every hue).
 - The menu button carries only the menu glyph, in the top bar and in the rail; the brand mark lives in the picture.
-  It opens the compact menu or expands the wide rail. Rules and Apps open windows. There is no Servers row: the
+  It opens the compact menu or expands the wide rail. Neither repeats what the page has a button for: the name in the
+  card leads to the subscriptions, "Rules" to an own rule and the routing settings (the asset files are a row there),
+  "Apps" to the list of apps. Rules and Apps open windows. There is no Servers row: the
   second line of the card's panel opens the servers window or does what it says (cancel, choose another server,
   explain the failure). The subscription name opens the list of subscriptions. The rest of the card, the power glyph
   included, toggles the VPN. So does a tap on the picture; a long press on it opens the servers window in every state
