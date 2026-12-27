@@ -760,6 +760,7 @@
     <string name="server_section_transport">Транспорт</string>
     <string name="server_section_security">TLS</string>
     <string name="server_section_extra">Дополнительно</string>
+    <string name="sub_section_advanced">Расширенные</string>
     <string name="server_section_chain_members">Участники цепочки</string>
     <string name="server_field_required">Поле обязательно для заполнения</string>
 

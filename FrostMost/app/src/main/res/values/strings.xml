@@ -757,6 +757,7 @@
     <string name="server_section_transport">Transport</string>
     <string name="server_section_security">TLS</string>
     <string name="server_section_extra">Additional</string>
+    <string name="sub_section_advanced">Advanced</string>
     <string name="server_section_chain_members">Chain members</string>
     <string name="server_field_required">This field is required</string>
 

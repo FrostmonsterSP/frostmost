@@ -39,7 +39,6 @@ import pro.depworks.frostmost.handler.subscriptionDisplayName
 import pro.depworks.frostmost.handler.subscriptionStoredName
 import pro.depworks.frostmost.handler.SubscriptionUpdater
 import pro.depworks.frostmost.ui.compose.AppTopBar
-import pro.depworks.frostmost.ui.compose.FormDropdownField
 import pro.depworks.frostmost.ui.compose.FormTextField
 import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
 import pro.depworks.frostmost.ui.compose.FrostFormSection
@@ -283,31 +282,18 @@ fun SubEditScreen(
                     supportingText = if (isUpdateIntervalError) stringResource(R.string.toast_invalid_update_interval) else null
                 )
             }
-            FrostFormSection(title = stringResource(R.string.server_title_proxy_chain)) {
-                FormDropdownField(
-                    label = stringResource(R.string.sub_setting_pre_profile),
-                    placeholder = stringResource(R.string.sub_setting_pre_profile_tip),
-                    value = prevProfile,
-                    options = profileSuggestions,
-                    onValueChange = { prevProfile = it },
-                    editable = true,
-                    supportingText = stringResource(R.string.sub_setting_entry_proxy_tip)
-                )
-                FormDropdownField(
-                    label = stringResource(R.string.sub_setting_next_profile),
-                    placeholder = stringResource(R.string.sub_setting_pre_profile_tip),
-                    value = nextProfile,
-                    options = profileSuggestions,
-                    onValueChange = { nextProfile = it },
-                    editable = true,
-                    supportingText = stringResource(R.string.sub_setting_exit_proxy_tip)
-                )
-            }
             FrostFormSection(title = stringResource(R.string.server_section_extra)) {
                 FormTextField(stringResource(R.string.sub_setting_filter), filter, { filter = it })
                 FormTextField(stringResource(R.string.sub_setting_user_agent), userAgent, { userAgent = it })
                 FormTextField(stringResource(R.string.sub_setting_request_headers), requestHeaders, { requestHeaders = it })
             }
+            SubscriptionAdvancedSection(
+                prevProfile = prevProfile,
+                nextProfile = nextProfile,
+                profileSuggestions = profileSuggestions,
+                onPrevProfileChange = { prevProfile = it },
+                onNextProfileChange = { nextProfile = it },
+            )
         }
     }
 
