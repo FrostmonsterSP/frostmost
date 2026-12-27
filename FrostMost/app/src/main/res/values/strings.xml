@@ -34,6 +34,7 @@
     <string name="notification_vpn_lost_blocked">Android blocks the internet while the VPN is off.</string>
     <string name="notification_action_disconnect">Disconnect</string>
     <string name="notification_action_reconnect">Reconnect</string>
+    <string name="notification_speed_line">"↓ %1$s/s  ↑ %2$s/s"</string>
     <string name="toast_services_start">Starting service</string>
     <string name="toast_services_stop">Stopping service</string>
 

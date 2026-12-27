@@ -21,6 +21,8 @@ public final class CoreController {
     public static volatile int created;
     /** The core was started, stopped or waited for on the main thread. */
     public static volatile boolean blockedMain;
+    /** What the core counted since the last question, in its own format. */
+    public static volatile String stats = "";
     private static volatile boolean up;
 
     public CoreController(CoreCallbackHandler handler) {
@@ -32,6 +34,7 @@ public final class CoreController {
         gate = new CountDownLatch(0);
         rejects = false;
         blockedMain = false;
+        stats = "";
         up = false;
     }
 
@@ -77,6 +80,6 @@ public final class CoreController {
     }
 
     public String queryAllOutboundTrafficStats() {
-        return "";
+        return stats;
     }
 }
