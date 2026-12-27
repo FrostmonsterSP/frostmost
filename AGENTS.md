@@ -264,9 +264,18 @@ them, and do not write a new clickable-plus-background combination by hand.
 - `FrostShapes.kt` / `FrostSpacing.kt` — closed scales for radii, elevation and spacing. Every gap and
   corner comes from here.
 - `FrostComponents.kt` — buttons and chips. `FrostStructure.kt` — `FrostSectionTitle`, `FrostSaveBar`
-  (the pinned Save of every editor) and `FrostEmptyNote`. `SettingsItem.kt` — settings rows, cards and
+  (the pinned Save of every editor) and `FrostEmptyNote`. `SettingsItem.kt` — settings rows and
   `FrostSwitch`, the one switch of the app. `FrostSearchField.kt` — the one search field (servers, settings).
   `FrostChoiceModal` can draw a preview per option (`optionPicture`).
+- `FrostList.kt` — `FrostListGroup` and `FrostListItem`, the one list of the app: the menu, settings, choices, commands
+  and servers are Material's `SegmentedListItem` through it. A row that only commands, chooses or switches must be a
+  `FrostListItem`; `FrostCardGroup` holds free content (forms, texts), not rows. A lazy list uses `frostListPlate`.
+- `FrostModal.kt` — the one window. On a phone it is Material's bottom sheet, closed by a swipe; a window with a text
+  field (`hasTextField`), a confirmation and every window from 600 dp are a `Dialog`. The experimental `ModalBottomSheet`
+  stays inside the private `FrostSheet`. `hasTextField` must not change while the window is open: the window would be
+  replaced and the keyboard would close.
+- `material3` is pinned apart from the Compose BOM in `libs.versions.toml`, because the BOM's version has no
+  `SegmentedListItem`. The comment there names when to drop the pin.
 - `FrostTextField` in `FormFields.kt` is the one labelled text field. Do not go back to a filled
   `OutlinedTextField`: its label cuts a gap that shows the page colour, and a two-line label covers
   the value.
@@ -322,6 +331,8 @@ them, and do not write a new clickable-plus-background combination by hand.
 - Gaps shrink in a low window through `homeGap`; a new block on this page must use it.
 - The provider's message is never on the page. The bell in the top bar is always there; it opens the shown
   subscription's message, or says there is none, and a dot marks a text nobody has opened (`readAnnounceHash`). The
+  message is a window that comes out from under the top bar and lies over the page: nothing on the page, the picture
+  first of all, may move or change its size for it (`HomeMessageWindowTest`). The
   card carries no control for it. An update that brings a new text posts one notification per subscription
   (`ProviderMessageNotice`) and tells the open screen to read the subscriptions again; the first download and an
   already read text are not notified.
@@ -372,6 +383,11 @@ the file's timestamp before installing it.
   `NoSuchMethodError`. The stand-in must never run the command it is given.
 - Robolectric downloads its Android image to `~/.m2` on the first run, outside of Gradle and `--offline`.
 
+## Tests of the interface
+
+- `FrostListTest`, `FrostModalWindowTest` and `HomeMessageWindowTest` run Compose on the JVM with Robolectric and JUnit 4:
+  extend `ComposeTestCase`. `captureToImage` sees only one window; a dialog or a sheet is a window of its own.
+
 ## Current fork behavior and versioning
 
 - The home row “Приложения” offers three modes over the two existing keys (`pref_per_app_proxy`,
@@ -395,8 +411,8 @@ the file's timestamp before installing it.
   The applied selection enables bypass and must reach a running VPN through service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.1.1` (code 775); `1.0.2` was never released. The next build in `develop` needs a code of 776
-  or higher and an `rc` name: `develop` does not publish a release name. A hotfix of an older version
+- The latest release is `1.1.1` (code 775); `1.0.2` was never released. `develop` holds `1.2rc1` (776); its
+  next build needs a higher code and an `rc` name: `develop` does not publish a release name. A hotfix of an older version
   needs a code below the one in `develop`, or unstable builds are offered it.
 - The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.
   It compares `commitTime` and `versionCode` of the release's `update.json` (`ReleaseManifest`) with
@@ -463,6 +479,8 @@ plus the old wordmark) inside the FrostMost package until they were replaced fro
 
 ## Open work
 
+- The common interface style of 2026-12-26 (`2026-12-26-common-interface-style-design.md`) was checked on the JVM only.
+  Its device checks are listed at the end of the current-build document.
 - The changes of the 2026-12-15 design review were rendered on the JVM only. Their device checks are
   listed in section 12 of the design map.
 - The home screen of 2026-12-25 (`2026-12-25-home-honest-states-design.md`) is implemented except provider branding
