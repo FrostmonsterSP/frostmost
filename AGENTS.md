@@ -415,8 +415,9 @@ the file's timestamp before installing it.
   keys of 1.1.1 are only read, for a group without a record: never write or delete them. Create a subscription through
   `SettingsManager.createSubscription`, which gives it the preset Russia and the VPN for all apps.
 - `GroupLists` loads both lists, over HTTPS only. The provider names them in `FrostMost-Routing-URL` and
-  `FrostMost-Split-Apps-URL`; an address the user typed is never replaced. Every change by the user sets `isProtected`, and a
-  protected list is not updated. There is no merge and no common setting on top.
+  `FrostMost-Split-Apps-URL`; an address the user typed is never replaced. Every change of a list by the user sets `isProtected`,
+  which keeps only automatic updates away. The address, "Update" and the protection are three separate things: saving an address
+  loads nothing, "Update" loads a protected list too, and none of them changes another. There is no merge and no common setting on top.
 - Traffic and expiry alerts are on by default only for a new install (`SettingsManager.ensureDefaultSettings`);
   an existing install keeps what it had. “Reset settings” clears only `RESETTABLE_KEYS`: a new setting on the
   settings page must be added there, and data (subscriptions, servers, rules, chosen apps) must not.
