@@ -273,7 +273,8 @@ them, and do not write a new clickable-plus-background combination by hand.
 - `FrostModal.kt` — the one window. On a phone it is Material's bottom sheet, closed by a swipe; a window with a text
   field (`hasTextField`), a confirmation and every window from 600 dp are a `Dialog`. The experimental `ModalBottomSheet`
   stays inside the private `FrostSheet`. `hasTextField` must not change while the window is open: the window would be
-  replaced and the keyboard would close.
+  replaced and the keyboard would close. Its colours come from `LocalFrostWindowScheme`: over a page filled with an accent
+  the home screen gives `homeWindowScheme`, so a window asks for theme roles only. Commands in a window are `FrostModalItem` rows.
 - `material3` is pinned apart from the Compose BOM in `libs.versions.toml`, because the BOM's version has no
   `SegmentedListItem`. The comment there names when to drop the pin.
 - `FrostTextField` in `FormFields.kt` is the one labelled text field. Do not go back to a filled
@@ -296,7 +297,8 @@ them, and do not write a new clickable-plus-background combination by hand.
 - A status label never sits directly on a saturated accent: it travels in a chip with its own
   background (measured 1.08–1.29:1 otherwise, at every hue).
 - The menu button carries only the menu glyph, in the top bar and in the rail; the brand mark lives in the picture.
-  It opens the compact menu or expands the wide rail. Neither repeats what the page has a button for: the name in the
+  It opens the compact menu or expands the wide rail. The rail keeps "Appearance", "Logs" and "About" at its bottom, closed
+  too (`railBottom`). Neither repeats what the page has a button for: the name in the
   card leads to the subscriptions, "Rules" to an own rule and the routing settings (the asset files are a row there),
   "Apps" to the list of apps. Rules and Apps open windows. There is no Servers row: the
   second line of the card's panel opens the servers window or does what it says (cancel, choose another server,
@@ -422,7 +424,7 @@ the file's timestamp before installing it.
   group must get the change through a service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.1.1` (code 775); `1.0.2` was never released. `develop` holds `1.2rc4` (779); its
+- The latest release is `1.1.1` (code 775); `1.0.2` was never released. `develop` holds `1.2rc5` (780); its
   next build needs a higher code and an `rc` name: `develop` does not publish a release name. A hotfix of an older version
   needs a code below the one in `develop`, or unstable builds are offered it.
 - The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.
