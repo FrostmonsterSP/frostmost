@@ -48,8 +48,8 @@ per-app VPN bypass. A standalone client with direct library integration is still
   first and directly second, and shows the progress. A release installs only over an APK signed with
   the FrostMost release key; for any other build the app explains how to reinstall. An unstable build
   is offered every later unstable build and the stable release that replaces it.
-- **Build version.** The latest release is `1.1.1`. Builds of `develop` are unstable: they use
-  a name such as `1.2rc6+<short commit SHA>` as `versionName` and are published as one release with the tag `unstable`.
+- **Build version.** The latest release is `1.2`. Builds of `develop` are unstable: they use
+  a name such as `1.3rc1+<short commit SHA>` as `versionName` and are published as one release with the tag `unstable`.
 
 ### Inherited from v2rayNG / Унаследовано от v2rayNG
 
