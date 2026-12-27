@@ -16,9 +16,9 @@ FrostMost is an open-source Android client for proxy and VPN connections, based 
 
 ### What is stored on your device
 
-Servers, subscriptions, routing rules, the list of apps that bypass the VPN, settings, and WebDAV details if you enter them. This data may contain passwords and access keys. It is kept in the app's private storage and is not additionally encrypted by the app.
+Servers, subscriptions, routing rules, the apps chosen to use or bypass the VPN, settings, and WebDAV details if you enter them. This data may contain passwords and access keys. It is kept in the app's private storage and is not additionally encrypted by the app.
 
-If backup is enabled in Android, the system may copy app data to your backup account. You can turn this off in the Android settings.
+The app does not take part in Android's cloud backup. A backup is made only when you export it to a file or to WebDAV.
 
 ### What the app connects to
 
@@ -26,10 +26,11 @@ Every service below sees your IP address or, when the request goes through the V
 
 - **Your VPN servers.** They carry the traffic you send through them. The server operator can see the addresses you connect to and any traffic that is not encrypted.
 - **Your subscriptions.** The app requests the addresses you add, by hand and automatically (every 120 minutes by default for a new subscription). The provider receives the subscription address, which may contain your access token, and, unless you set another User-Agent, the app identifier and version.
+- **Rule and app lists.** A subscription can have addresses of a routing rule list and an app list. You enter them, or the subscription provider sends them. The app loads these lists over HTTPS together with the subscription, and those of servers added by hand about every 120 minutes, until you turn on protection from updates. The site of a list does not receive the headers or User-Agent you set for the subscription. If the address itself contains a token, the site sees it.
 - **DNS servers.** They receive the domain names being looked up. The servers are listed in the settings and can be changed; the defaults include Cloudflare and AliDNS.
-- **Connection test.** The app opens a Google test page or the address you set, then asks api.ip.sb, or the service you set, for the country and IP address of the connection.
-- **GitHub.** Used to check for and download app updates, download routing data files, and fetch an app list when you ask for automatic selection.
-- **Addresses you provide.** The app list subscription, routing rule files, and WebDAV, where your backup is uploaded. A backup contains your servers and settings, so use storage you trust.
+- **Connection test.** The app opens a Google test page or the address you set. It does not ask any service for your IP address or country.
+- **GitHub.** Used to check for and download app updates and to download routing data files. A copy installed from Google Play or an F-Droid client leaves app updates to its store.
+- **Addresses you provide.** Sources of routing data files, and WebDAV, where your backup is uploaded. A backup contains your servers and settings, so use storage you trust.
 
 Each of these services handles data under its own policy.
 
@@ -48,7 +49,7 @@ Logs stay on the device until you copy or send them yourself. They may contain s
 
 ### Deleting data
 
-You can delete servers and subscriptions in the app. Clearing the app data or uninstalling the app removes what it stores on the device. Delete exported backups, WebDAV copies and Android system backups separately.
+You can delete servers and subscriptions in the app. Clearing the app data or uninstalling the app removes what it stores on the device. Delete exported backups and WebDAV copies separately.
 
 ### Children
 
@@ -76,9 +77,9 @@ FrostMost — Android-клиент с открытым кодом для про�
 
 ### Что хранится на устройстве
 
-Серверы, подписки, правила маршрутизации, список приложений в обход VPN, настройки и данные WebDAV, если вы их указали. Среди этих данных могут быть пароли и ключи доступа. Они лежат во внутреннем хранилище приложения, дополнительно приложение их не шифрует.
+Серверы, подписки, правила маршрутизации, выбор приложений для работы через VPN или в обход, настройки и данные WebDAV, если вы их указали. Среди этих данных могут быть пароли и ключи доступа. Они лежат во внутреннем хранилище приложения, дополнительно приложение их не шифрует.
 
-Если в Android включено резервное копирование, система может сохранить данные приложения в вашей учётной записи для резервных копий. Это отключается в настройках Android.
+Приложение не участвует в облачном резервном копировании Android. Копия создаётся, только когда вы сами выгружаете её в файл или на WebDAV.
 
 ### Куда обращается приложение
 
@@ -86,10 +87,11 @@ FrostMost — Android-клиент с открытым кодом для про�
 
 - **Ваши VPN-серверы.** Через них идёт направленный туда трафик. Владелец сервера может видеть адреса, к которым вы подключаетесь, и незашифрованный трафик.
 - **Ваши подписки.** Приложение запрашивает добавленные вами адреса вручную и автоматически (для новой подписки по умолчанию каждые 120 минут). Провайдер получает адрес подписки, в котором может быть ваш токен доступа, а также идентификатор и версию приложения, если вы не задали другой User-Agent.
+- **Списки правил и приложений.** У подписки могут быть адреса списка правил маршрутизации и списка приложений. Их вводите вы или присылает провайдер подписки. Приложение загружает эти списки по HTTPS вместе с подпиской, а для серверов, добавленных вручную, — примерно каждые 120 минут, пока вы не включите защиту от обновлений. Сайт списка не получает заголовки и User-Agent, заданные для подписки. Если токен есть в самом адресе, сайт его видит.
 - **DNS-серверы.** Получают имена запрашиваемых доменов. Серверы указаны в настройках, их можно изменить; среди серверов по умолчанию есть Cloudflare и AliDNS.
-- **Проверка соединения.** Приложение открывает тестовую страницу Google или указанный вами адрес, затем запрашивает у api.ip.sb или указанного вами сервиса страну и IP-адрес подключения.
-- **GitHub.** Используется для проверки и загрузки обновлений, загрузки файлов маршрутизации и получения списка приложений, когда вы запускаете автоматический выбор.
-- **Указанные вами адреса.** Подписка на список приложений, файлы правил маршрутизации и WebDAV, куда выгружается резервная копия. В копии есть ваши серверы и настройки, поэтому используйте хранилище, которому доверяете.
+- **Проверка соединения.** Приложение открывает тестовую страницу Google или указанный вами адрес. Ваш IP-адрес и страну приложение ни у кого не запрашивает.
+- **GitHub.** Используется для проверки и загрузки обновлений и для загрузки файлов маршрутизации. Копию из Google Play или клиента F-Droid обновляет её магазин.
+- **Указанные вами адреса.** Источники файлов маршрутизации и WebDAV, куда выгружается резервная копия. В копии есть ваши серверы и настройки, поэтому используйте хранилище, которому доверяете.
 
 Каждый из этих сервисов обрабатывает данные по своим правилам.
 
@@ -108,7 +110,7 @@ FrostMost — Android-клиент с открытым кодом для про�
 
 ### Удаление данных
 
-Серверы и подписки можно удалить в приложении. Очистка данных или удаление приложения стирает то, что оно хранит на устройстве. Экспортированные копии, копии на WebDAV и системные резервные копии Android удаляйте отдельно.
+Серверы и подписки можно удалить в приложении. Очистка данных или удаление приложения стирает то, что оно хранит на устройстве. Экспортированные копии и копии на WebDAV удаляйте отдельно.
 
 ### Дети
 
