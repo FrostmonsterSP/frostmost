@@ -136,7 +136,7 @@ expect 0 "draft upload delete publish publish publish"
 # The release matters more than the commit of its tag: without it unstable builds get no updates.
 new_case publishes-on-the-default-branch-at-last; published 1999; echo 3 > "$CASE/refusals"; run
 expect 0 "draft upload delete publish publish publish publish"
-tail -1 "$CASE/calls" | grep -q -- "-f target_commitish=master " || { echo "FAIL $NAME: wrong target"; FAILED=1; }
+sed -n '/^api -X PATCH /h; ${x;p}' "$CASE/calls" | grep -q -- "-f target_commitish=master " || { echo "FAIL $NAME: wrong target"; FAILED=1; }
 new_case fails-when-nothing-is-published; published 1999; echo 9 > "$CASE/refusals"; run
 expect 1 "draft upload delete publish publish publish publish"
 new_case ignores-a-tag-that-was-not-deleted; published 1999; touch "$CASE/delete-fails"; run
