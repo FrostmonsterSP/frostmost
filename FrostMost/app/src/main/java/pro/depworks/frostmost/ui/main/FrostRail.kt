@@ -71,12 +71,9 @@ import pro.depworks.frostmost.ui.compose.HomeMotionEnterSpec
 private val RailWidth = 80.dp
 private val PanelWidth = 280.dp
 
-// Share the menu's order and grouping. Commands without a destination belong to screen headers.
-internal val railPrimary: List<MainDestination?> = listOf(null) + menuModalGroups()
-    .filterNot { it.titleRes == R.string.modal_group_service }
-    .flatMap { group -> group.items.mapNotNull { it.destination } }
-internal val railService = menuModalGroups().single { it.titleRes == R.string.modal_group_service }
-    .items.mapNotNull { it.destination }
+// The closed rail has only what the page has no button for; the open one adds the service screens in the menu's order.
+internal val railPrimary: List<MainDestination?> = listOf(null, MainDestination.Settings)
+internal val railService = menuModalGroups().flatMap { group -> group.items.mapNotNull { it.destination } } - MainDestination.Settings
 
 @Composable
 internal fun FrostRailHost(
@@ -99,6 +96,8 @@ internal fun FrostRailHost(
         open = false
         menu.requestFocus()
     }
+    // A screen opened from a button of the page has no item here: it belongs to the page.
+    val item = selected.takeIf { it in railPrimary || it in railService }
     val startInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
     Box(Modifier.fillMaxSize()) {
         // Keep the content slot and its width stable through expansion.
@@ -121,8 +120,6 @@ internal fun FrostRailHost(
                 shape = RectangleShape,
                 modifier = Modifier.fillMaxHeight()
                     .animateContentSize(HomeMotionEnterSpec)
-                    .windowInsetsPadding(startInset)
-                    .width(if (expanded) PanelWidth else RailWidth)
                     .pointerInput(Unit) { detectTapGestures {} }
                     .onPreviewKeyEvent {
                         if (expanded && it.key == Key.DirectionRight) {
@@ -134,7 +131,10 @@ internal fun FrostRailHost(
                     .focusGroup(),
             ) {
                 BoxWithConstraints(
-                    Modifier.fillMaxSize()
+                    // Inside the surface: the strip beside the cutout belongs to the rail and takes its colour.
+                    Modifier.fillMaxHeight()
+                        .windowInsetsPadding(startInset)
+                        .width(if (expanded) PanelWidth else RailWidth)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
                         .padding(vertical = FrostSpacing.s),
                 ) {
@@ -176,7 +176,7 @@ internal fun FrostRailHost(
                                             style = MaterialTheme.typography.labelLarge,
                                         )
                                     }
-                                    val active = destination == selected
+                                    val active = destination == item
                                     RailItem(
                                         destination, active, expanded, page,
                                         (if (expanded) Modifier else Modifier.weight(1f, fill = false))
@@ -214,8 +214,6 @@ private fun RailItem(
 ) {
     val label = stringResource(when (destination) {
         null -> R.string.rail_home
-        MainDestination.PerAppProxy -> R.string.rail_apps
-        MainDestination.UserAssets -> R.string.rail_assets
         MainDestination.BackupRestore -> R.string.rail_backup
         else -> destination.labelRes
     })

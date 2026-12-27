@@ -5,18 +5,8 @@ import org.junit.jupiter.api.Test
 
 class FrostRailTest {
     @Test
-    fun collapsedRailStartsWithHomeAndContainsOnlyPermanentSections() {
-        assertEquals(
-            listOf(
-                null,
-                MainDestination.Subscriptions,
-                MainDestination.PerAppProxy,
-                MainDestination.Routing,
-                MainDestination.UserAssets,
-                MainDestination.Settings,
-            ),
-            railPrimary,
-        )
+    fun collapsedRailHoldsNothingThePageHasAButtonFor() {
+        assertEquals(listOf(null, MainDestination.Settings), railPrimary)
     }
 
     @Test
@@ -29,10 +19,6 @@ class FrostRailTest {
                 MainDestination.About,
             ),
             railService,
-        )
-        assertEquals(
-            MainDestination.entries.toSet(),
-            (railPrimary + railService).filterNotNull().toSet(),
         )
     }
 }

@@ -61,9 +61,11 @@ import pro.depworks.frostmost.ui.compose.ReorderableListItem
 import pro.depworks.frostmost.ui.compose.frostListBottomPadding
 import pro.depworks.frostmost.ui.compose.frostPageColors
 import pro.depworks.frostmost.ui.compose.SettingsListItem
+import pro.depworks.frostmost.ui.compose.SettingsMenuItem
 import pro.depworks.frostmost.ui.compose.colorConfigTypeDark
 import pro.depworks.frostmost.ui.compose.colorConfigTypeLight
 import pro.depworks.frostmost.ui.compose.verticalScrollbar
+import pro.depworks.frostmost.ui.userasset.UserAssetActivity
 import pro.depworks.frostmost.util.JsonUtil
 import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
@@ -108,6 +110,7 @@ internal class RoutingSettingSection(environment: SectionEnvironment) : SectionC
             viewModel = viewModel,
             domainStrategyState = domainStrategyState,
             onBackClick = { finish() },
+            onOpenAssets = { startActivity(Intent(this, UserAssetActivity::class.java)) },
             onAddRule = { startActivity(Intent(this, RoutingEditActivity::class.java)) },
             onEditRule = { ruleId ->
                 startActivity(Intent(this, RoutingEditActivity::class.java).putExtra("ruleId", ruleId))
@@ -200,6 +203,7 @@ fun RoutingSettingScreen(
     viewModel: RoutingSettingsViewModel,
     domainStrategyState: MutableStateFlow<String>,
     onBackClick: () -> Unit,
+    onOpenAssets: () -> Unit,
     onAddRule: () -> Unit,
     onEditRule: (String) -> Unit,
     onDomainStrategySelected: (String) -> Unit,
@@ -285,6 +289,11 @@ fun RoutingSettingScreen(
                         values = domainStrategies,
                         selectedValue = domainStrategy,
                         onSelected = { onDomainStrategySelected(it) }
+                    )
+                    SettingsMenuItem(
+                        title = stringResource(R.string.title_user_asset_setting),
+                        subtitle = stringResource(R.string.summary_user_asset_setting),
+                        onClick = onOpenAssets,
                     )
                 }
             }

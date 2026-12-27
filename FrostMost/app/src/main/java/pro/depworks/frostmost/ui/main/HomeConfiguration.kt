@@ -62,6 +62,7 @@ internal fun HomeConfigurationList(
     low: Boolean,
     groupId: String,
     onOpenApps: () -> Unit,
+    onOpenRouting: () -> Unit,
     routingAvailable: Boolean,
     preset: RoutingType?,
     presetLoaded: Boolean,
@@ -85,7 +86,7 @@ internal fun HomeConfigurationList(
     // Held above the arrangements, so the window of the rules survives a change of arrangement.
     var choosingRules by rememberSaveable(routingAvailable) { mutableStateOf(false) }
     if (choosingRules && routingAvailable) {
-        RulesWindow(preset, presetLoaded, onAction, onAddOwnRules, onDismiss = { choosingRules = false })
+        RulesWindow(preset, presetLoaded, onAction, onAddOwnRules, onOpenRouting, onDismiss = { choosingRules = false })
     }
     var choosingApps by rememberSaveable { mutableStateOf(false) }
     if (choosingApps) {
@@ -188,13 +189,14 @@ internal fun homePlateColors(onAccent: Boolean, neutral: FrostSurfaceColors = fr
 private fun sectionMuted(onAccent: Boolean): Color =
     if (onAccent) ACCENT_ON_PAGE_MUTED else MaterialTheme.colorScheme.onSurfaceVariant
 
-/** The choice of a routing preset, with the way to add own rules below it. */
+/** The choice of a routing preset, with the ways to add an own rule and to all of the routing settings below it. */
 @Composable
 private fun RulesWindow(
     preset: RoutingType?,
     presetLoaded: Boolean,
     onAction: (MainAction) -> Unit,
     onAddOwnRules: () -> Unit,
+    onOpenRouting: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     // The presets of other countries concern few users here, so they wait behind one item.
@@ -215,6 +217,10 @@ private fun RulesWindow(
             FrostTextButton(label = stringResource(R.string.home_rules_add_own), onClick = {
                 onDismiss()
                 onAddOwnRules()
+            })
+            FrostTextButton(label = stringResource(R.string.home_rules_settings), onClick = {
+                onDismiss()
+                onOpenRouting()
             })
         },
     )

@@ -1,7 +1,5 @@
 <resources>
     <string name="rail_home">Главная</string>
-    <string name="rail_apps">Приложения</string>
-    <string name="rail_assets">Ресурсы</string>
     <string name="rail_backup">Резервирование</string>
     <string name="rail_expand">Раскрыть панель</string>
     <string name="rail_collapse">Свернуть панель</string>

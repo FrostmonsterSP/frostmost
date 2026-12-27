@@ -59,16 +59,15 @@ class MainImportMenuTest {
     }
 
     @Test
-    fun menuModalHasNoImportAndEndsWithAdd() {
+    fun menuModalOffersEveryCommandOnce() {
         val items = menuModalGroups().flatMap { it.items }
-        assertEquals(HomeMenuItem.Add, items.last())
         assertEquals(HomeMenuItem.entries.toSet(), items.toSet())
         assertEquals(items.size, items.toSet().size)
     }
 
     @Test
     fun menuModalGroupsInSpecOrder() = assertEquals(
-        listOf(R.string.modal_group_subscriptions, R.string.modal_group_connection, R.string.modal_group_service),
+        listOf(R.string.modal_group_subscriptions, R.string.modal_group_service),
         menuModalGroups().map { it.titleRes },
     )
 

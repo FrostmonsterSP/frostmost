@@ -411,9 +411,11 @@ class HomeModelsTest {
         assertEquals("", resolveHomeGroup(emptyList(), "x", "x"))
     }
 
-    @Test fun menuKeepsEveryDestination() {
+    /** The three left out open from the name of the card, "Rules" and "Apps". */
+    @Test fun menuKeepsEveryDestinationThePageHasNoButtonFor() {
         assertEquals(
-            MainDestination.entries.toSet(),
+            MainDestination.entries.toSet() -
+                setOf(MainDestination.Subscriptions, MainDestination.Routing, MainDestination.PerAppProxy),
             menuModalGroups().flatMap { it.items }.mapNotNull { it.destination }.toSet(),
         )
     }

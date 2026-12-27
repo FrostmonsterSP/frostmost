@@ -282,15 +282,16 @@ fun SubEditScreen(
                     supportingText = if (isUpdateIntervalError) stringResource(R.string.toast_invalid_update_interval) else null
                 )
             }
-            FrostFormSection(title = stringResource(R.string.server_section_extra)) {
-                FormTextField(stringResource(R.string.sub_setting_filter), filter, { filter = it })
-                FormTextField(stringResource(R.string.sub_setting_user_agent), userAgent, { userAgent = it })
-                FormTextField(stringResource(R.string.sub_setting_request_headers), requestHeaders, { requestHeaders = it })
-            }
             SubscriptionAdvancedSection(
+                filter = filter,
+                userAgent = userAgent,
+                requestHeaders = requestHeaders,
                 prevProfile = prevProfile,
                 nextProfile = nextProfile,
                 profileSuggestions = profileSuggestions,
+                onFilterChange = { filter = it },
+                onUserAgentChange = { userAgent = it },
+                onRequestHeadersChange = { requestHeaders = it },
                 onPrevProfileChange = { prevProfile = it },
                 onNextProfileChange = { nextProfile = it },
             )

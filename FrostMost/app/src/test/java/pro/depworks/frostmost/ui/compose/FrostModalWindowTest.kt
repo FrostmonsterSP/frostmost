@@ -1,5 +1,7 @@
 package pro.depworks.frostmost.ui.compose
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -7,10 +9,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
@@ -62,6 +66,24 @@ class FrostModalWindowTest : ComposeTestCase() {
         field.performTextInput("a")
         assertEquals("a", query)
         assertEquals(before, field.assertIsFocused().fetchSemanticsNode().id)
+    }
+
+    /** A bar left bright over a dark page read as a torn-out rectangle, most of all beside the card of a wide window. */
+    @Test
+    fun theWindowUnderTheBarDimsTheWholePageEvenly() {
+        compose.setContent {
+            MaterialTheme {
+                FrostModal(title = "Message", onDismiss = {}, anchor = Rect(400f, 0f, 822f, 120f)) { Text("Text") }
+            }
+        }
+        compose.waitForIdle()
+        // `captureToImage` would take the page under this window, so the window draws itself.
+        val window = (compose.onAllNodes(isRoot())[1].fetchSemanticsNode().root as ViewRootForTest).view
+        val picture = Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888)
+        compose.runOnUiThread { window.draw(Canvas(picture)) }
+        val page = picture.getPixel(100, window.height - 100)
+        assertTrue("the page is dimmed", page ushr 24 > 50)
+        assertEquals("the bar is dimmed like the page", page, picture.getPixel(600, 60))
     }
 
     @Test

@@ -10,6 +10,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -59,14 +60,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -111,7 +109,7 @@ import kotlin.math.roundToInt
  * window that has a field even while the field is empty.
  *
  * [anchor], the bounds on the screen of the bar whose control opened the window, hangs the window under that bar:
- * the bar stays in sight and undimmed. It is a window of its own, so nothing on the page moves for it.
+ * the bar stays in sight, dimmed like the rest of the page. It is a window of its own, so nothing on the page moves for it.
  */
 @Composable
 fun FrostModal(
@@ -236,7 +234,7 @@ internal fun FrostModalFrame(
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect {
             dialogWindow?.setDimAmount(0f)
-            // The top bar stays undimmed under this window, so the clock above it must keep the colour the page chose.
+            // The top bar stays in sight under this window, so the clock above it must keep the colour the page chose.
             if (placement == FrostModalPlacement.Top && dialogWindow != null && pageWindow != null) {
                 WindowCompat.getInsetsController(dialogWindow, dialogWindow.decorView).isAppearanceLightStatusBars =
                     WindowCompat.getInsetsController(pageWindow, pageWindow.decorView).isAppearanceLightStatusBars
@@ -251,13 +249,7 @@ internal fun FrostModalFrame(
             Modifier
                 .fillMaxSize()
                 .onGloballyPositioned { origin = it.positionOnScreen() }
-                .drawBehind {
-                    if (bar == null) {
-                        drawRect(scrim)
-                    } else {
-                        clipRect(bar.left, 0f, bar.right, bar.bottom, ClipOp.Difference) { drawRect(scrim) }
-                    }
-                }
+                .background(scrim)
                 // A tap, not a clickable: the scrim must not become a TalkBack node of its own.
                 .pointerInput(kind) {
                     detectTapGestures { if (kind.dismissOnScrimTap) onDismiss() }

@@ -32,6 +32,7 @@ import pro.depworks.frostmost.ui.base.HelperBaseComponentActivity
 import pro.depworks.frostmost.ui.checkupdate.CheckUpdateActivity
 import pro.depworks.frostmost.ui.logcat.LogcatActivity
 import pro.depworks.frostmost.ui.perappproxy.PerAppProxyActivity
+import pro.depworks.frostmost.ui.routing.RoutingEditActivity
 import pro.depworks.frostmost.ui.routing.RoutingSettingActivity
 import pro.depworks.frostmost.ui.server.ProfileEditorResult
 import pro.depworks.frostmost.ui.server.ServerCustomConfigActivity
@@ -48,7 +49,6 @@ import pro.depworks.frostmost.ui.server.ServerWireguardActivity
 import pro.depworks.frostmost.ui.settings.SettingsActivity
 import pro.depworks.frostmost.ui.subscription.SubEditActivity
 import pro.depworks.frostmost.ui.subscription.SubSettingActivity
-import pro.depworks.frostmost.ui.userasset.UserAssetActivity
 import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
 import kotlinx.coroutines.Dispatchers
@@ -183,12 +183,19 @@ class MainActivity : HelperBaseComponentActivity() {
             },
             onNavigate = { route -> navigateTo(route) },
             onEditSubscription = { id -> editSubscription(id) },
+            onAddRoutingRule = { addRoutingRule() },
         )
     }
 
     /** "Configure" uses the existing subscription editor in this first version. */
     private fun editSubscription(subId: String) {
         navigator?.open(Intent(this, SubEditActivity::class.java).putExtra("subId", subId), MainDestination.Subscriptions)
+    }
+
+    /** The rule editor over the list of rules, so the saved rule is seen among the others. */
+    private fun addRoutingRule() {
+        navigateTo(MainDestination.Routing)
+        navigator?.open(Intent(this, RoutingEditActivity::class.java))
     }
 
     private fun shareToClipboard(guid: String): Boolean =
@@ -215,7 +222,6 @@ class MainActivity : HelperBaseComponentActivity() {
             MainDestination.Subscriptions -> Intent(this, SubSettingActivity::class.java)
             MainDestination.PerAppProxy -> Intent(this, PerAppProxyActivity::class.java)
             MainDestination.Routing -> Intent(this, RoutingSettingActivity::class.java)
-            MainDestination.UserAssets -> Intent(this, UserAssetActivity::class.java)
             MainDestination.Settings -> Intent(this, SettingsActivity::class.java)
             MainDestination.Logcat -> Intent(this, LogcatActivity::class.java)
             MainDestination.CheckUpdate -> Intent(this, CheckUpdateActivity::class.java)

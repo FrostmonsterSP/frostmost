@@ -1,6 +1,7 @@
 package pro.depworks.frostmost.ui.main
 
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -15,6 +16,7 @@ import pro.depworks.frostmost.ui.backup.*
 import pro.depworks.frostmost.ui.base.*
 import pro.depworks.frostmost.ui.checkupdate.*
 import pro.depworks.frostmost.ui.compose.FrostSpacing
+import pro.depworks.frostmost.ui.compose.frostPageColors
 import pro.depworks.frostmost.ui.logcat.*
 import pro.depworks.frostmost.ui.perappproxy.*
 import pro.depworks.frostmost.ui.routing.*
@@ -81,7 +83,7 @@ internal class FrostNavigator(
 ) {
     private val stack get() = state.value
     private val current get() = stack.lastOrNull()
-    val selected get() = stack.firstOrNull()?.getStringExtra(SECTION)?.let(MainDestination::valueOf)
+    val selected get() = stack.firstOrNull()?.getStringExtra(SECTION)?.let { name -> MainDestination.entries.find { it.name == name } }
     var pickerResult by mutableStateOf<Intent?>(null)
 
     fun open(intent: Intent, section: MainDestination? = null) {
@@ -128,7 +130,8 @@ internal class FrostNavigator(
                 }
                 val limit = if (selected == MainDestination.Settings) Modifier
                     else Modifier.widthIn(max = FrostSpacing.maxContentWidth)
-                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+                // The page reaches the edges of the window, beside the cutout too; its content does not.
+                Box(Modifier.fillMaxSize().background(frostPageColors().container).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
                     Box(limit.fillMaxSize()) {
                         CompositionLocalProvider(LocalNavigator provides this@FrostNavigator) {
                             SectionContent(environment, requireNotNull(sectionFactory(entry)))

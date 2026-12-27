@@ -53,6 +53,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -118,7 +119,7 @@ private val LINE_CHEVRON = 16.dp
  *
  * - The plate is one toggle node with a name, the state in words and one action. The circle and the empty part
  *   of the panel belong to it, so touch, TalkBack, Enter and D-pad centre all reach the same target once.
- * - The name (when there is a choice), "Configure" and the second line of the panel are buttons of
+ * - The name, "Configure" and the second line of the panel are buttons of
  *   their own: a child consumes the press before the plate sees it.
  * - The state never changes the height: every text the panel and the captions can show is measured, and the
  *   tallest one holds the place.
@@ -132,7 +133,6 @@ internal fun HomeHeroCard(
     serverSizer: String?,
     accent: Color,
     active: Boolean,
-    canChoose: Boolean,
     squeeze: HomeCardSqueeze,
     undoMillis: Long,
     actions: HomeCardActions,
@@ -158,7 +158,6 @@ internal fun HomeHeroCard(
     val nameFocus = remember { FocusRequester() }
     val configureFocus = remember { FocusRequester() }
     val lineFocus = remember { FocusRequester() }
-    val first = if (canChoose) nameFocus else configureFocus
 
     val plate = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }
     FrostSurface(
@@ -168,7 +167,7 @@ internal fun HomeHeroCard(
         modifier = if (active) {
             plate
                 .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
-                .focusProperties { down = first }
+                .focusProperties { down = nameFocus }
                 .semantics {
                     contentDescription = name
                     stateDescription = state
@@ -201,7 +200,6 @@ internal fun HomeHeroCard(
             BoxWithConstraints {
                 val fit = rememberHomeTextFit()
                 val large = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-                // Every card reserves the chevron: the name must not wrap elsewhere on a single one.
                 val free = maxWidth - NAME_CHEVRON
                 val labelled = squeeze == HomeCardSqueeze.NONE &&
                     fit.whole(card.name, large, free - configureChipWidth(fit), NAME_LINES)
@@ -214,7 +212,7 @@ internal fun HomeHeroCard(
                     Column(Modifier.weight(1f)) {
                         CardName(
                             card.name, nameStyle, onCard,
-                            modifier = if (active && canChoose) {
+                            modifier = if (active) {
                                 Modifier
                                     .touchTarget()
                                     .focusRequester(nameFocus)
@@ -228,7 +226,6 @@ internal fun HomeHeroCard(
                             } else {
                                 Modifier
                             },
-                            chevron = canChoose,
                         )
                         if (card.isManual) {
                             Text(
@@ -262,7 +259,7 @@ internal fun HomeHeroCard(
                 pressed = pressed,
                 active = active,
                 undoMillis = undoMillis,
-                lineModifier = Modifier.focusRequester(lineFocus).focusProperties { up = first },
+                lineModifier = Modifier.focusRequester(lineFocus).focusProperties { up = nameFocus },
                 actions = actions,
             )
         }
@@ -311,18 +308,22 @@ private fun Modifier.touchTarget(): Modifier = layout { measurable, constraints 
 }
 
 @Composable
-private fun CardName(name: String, style: TextStyle, color: Color, modifier: Modifier, chevron: Boolean) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            name,
-            modifier = Modifier.weight(1f, fill = false),
-            style = style,
-            color = color,
-            maxLines = NAME_LINES,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (chevron) {
-            Icon(painterResource(R.drawable.ic_chevron_right_24dp), null, Modifier.size(NAME_CHEVRON), tint = color)
+private fun CardName(name: String, style: TextStyle, color: Color, modifier: Modifier) {
+    // The chevron stays with the first line, like "Configure" beside it, whether the name takes one line or two.
+    val line = with(LocalDensity.current) { style.lineHeight.toDp() }
+    Box(modifier, contentAlignment = Alignment.CenterStart) {
+        Row(verticalAlignment = Alignment.Top) {
+            Text(
+                name,
+                modifier = Modifier.weight(1f, fill = false),
+                style = style,
+                color = color,
+                maxLines = NAME_LINES,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Box(Modifier.height(line.coerceAtLeast(NAME_CHEVRON)), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_chevron_right_24dp), null, Modifier.size(NAME_CHEVRON), tint = color)
+            }
         }
     }
 }

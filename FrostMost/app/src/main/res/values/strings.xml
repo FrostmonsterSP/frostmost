@@ -375,6 +375,7 @@
     <string name="title_sub_update">Update subscription</string>
     <string name="title_ping_all_server">Test TCP delays (TCPing)</string>
     <string name="title_real_ping_all_server">Test real delays</string>
+    <string name="summary_user_asset_setting">The geoip and geosite address lists the rules refer to</string>
     <string name="title_user_asset_setting">Asset files</string>
     <string name="title_sort_by_test_results">Sort by test results</string>
     <string name="title_filter_config">Filter configs</string>
@@ -615,6 +616,7 @@
     <string name="split_subscription_update">Update bypass list</string>
     <string name="split_subscription_error">Could not load the app list. Check its HTTPS address and contents.</string>
     <string name="home_open_menu">Open menu</string>
+    <string name="home_subscriptions_manage">Manage subscriptions</string>
     <string name="home_subscriptions">Subscriptions</string>
     <string name="home_configure">Configure</string>
     <string name="home_configure_named">Configure “%1$s”</string>
@@ -730,6 +732,7 @@
     <string name="home_add_kind_routing">These are routing rules</string>
     <string name="home_add_kind_invalid">Not recognized. Paste a subscription link, server links or rules</string>
     <string name="home_add_other">Other ways</string>
+    <string name="home_rules_settings">Routing settings</string>
     <string name="home_rules_add_own">Add your own rules</string>
     <string name="home_import_invalid">This doesn’t look like a subscription link</string>
     <string name="home_import_insecure_url">The subscription link must start with https://</string>
@@ -757,6 +760,7 @@
     <string name="server_section_transport">Transport</string>
     <string name="server_section_security">TLS</string>
     <string name="server_section_extra">Additional</string>
+    <string name="sub_section_download">Download</string>
     <string name="sub_section_advanced">Advanced</string>
     <string name="server_section_chain_members">Chain members</string>
     <string name="server_field_required">This field is required</string>
@@ -799,7 +803,6 @@
     <string name="modal_group_import">Import</string>
     <string name="modal_group_manual">Create manually</string>
     <string name="modal_group_subscriptions">Subscriptions</string>
-    <string name="modal_group_connection">Connection</string>
     <string name="modal_group_service">Service</string>
     <string name="modal_group_check">Check</string>
     <string name="modal_group_order">Order</string>

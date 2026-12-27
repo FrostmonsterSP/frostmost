@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.ui.compose.FrostChoiceModal
+import pro.depworks.frostmost.ui.compose.FrostTextButton
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.HOME_MOTION_STANDARD_MS
 import pro.depworks.frostmost.ui.compose.HomeMotionFadeSpec
@@ -140,7 +141,6 @@ internal fun HomeSubscription(
             serverSizer = connection.serverName,
             accent = Color(accentColor(shown.accent, LocalDarkTheme.current)),
             active = active,
-            canChoose = cards.size > 1,
             squeeze = squeeze,
             undoMillis = undoMillis,
             actions = actions,
@@ -149,9 +149,15 @@ internal fun HomeSubscription(
     }
 }
 
-/** The list the name in the card opens. Options are group ids: a list rebuilt by an update keeps the mark. */
+/** The list the name in the card opens, and the way to the screen that orders, shares and removes them. Options are group ids: a list rebuilt by an update keeps the mark. */
 @Composable
-internal fun SubscriptionsWindow(cards: List<HomeCard>, shownId: String, onSwitch: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun SubscriptionsWindow(
+    cards: List<HomeCard>,
+    shownId: String,
+    onSwitch: (String) -> Unit,
+    onManage: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     FrostChoiceModal(
         title = stringResource(R.string.home_subscriptions),
         options = cards.map { it.id },
@@ -159,6 +165,12 @@ internal fun SubscriptionsWindow(cards: List<HomeCard>, shownId: String, onSwitc
         selected = shownId,
         onSelected = { id -> if (id != shownId) onSwitch(id) },
         onDismiss = onDismiss,
+        footer = {
+            FrostTextButton(label = stringResource(R.string.home_subscriptions_manage), onClick = {
+                onDismiss()
+                onManage()
+            })
+        },
     )
 }
 

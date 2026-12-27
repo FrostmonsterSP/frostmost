@@ -129,6 +129,7 @@ internal fun HomeScreen(
     onAction: (MainAction) -> Unit,
     onNavigate: (MainDestination) -> Unit,
     onEditSubscription: (String) -> Unit,
+    onAddRoutingRule: () -> Unit,
 ) {
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
@@ -210,10 +211,11 @@ internal fun HomeScreen(
     )
 
     var choosingSubscription by rememberSaveable { mutableStateOf(false) }
-    if (choosingSubscription && cards.size > 1 && shownId != null) {
+    if (choosingSubscription && shownId != null) {
         SubscriptionsWindow(
             cards, shownId,
             onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, shownId)) },
+            onManage = { onNavigate(MainDestination.Subscriptions) },
             onDismiss = { choosingSubscription = false },
         )
     }
@@ -378,6 +380,7 @@ internal fun HomeScreen(
                             // stored selection is the only group there is to show.
                             groupId = displayedGroup,
                             onOpenApps = { onNavigate(MainDestination.PerAppProxy) },
+                            onOpenRouting = { onNavigate(MainDestination.Routing) },
                             // Routing needs a card: with no subscription there is no preset to change.
                             routingAvailable = card != null,
                             preset = uiState.routingPreset,
@@ -386,7 +389,7 @@ internal fun HomeScreen(
                             mainViewModel = mainViewModel,
                             uiState = uiState,
                             dialogs = dialogs,
-                            onAddOwnRules = { sheet = HomeSheet.Add },
+                            onAddOwnRules = onAddRoutingRule,
                             // The same flag every other block reads, passed rather than derived again:
                             // with the scheme's opaque surface the rows read as holes in the accent.
                             onAccent = onAccent,

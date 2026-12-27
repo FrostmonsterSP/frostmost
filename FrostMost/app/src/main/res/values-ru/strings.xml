@@ -375,6 +375,7 @@
     <string name="title_sub_update">Обновить подписку</string>
     <string name="title_ping_all_server">Проверить TCP-задержку</string>
     <string name="title_real_ping_all_server">Проверить реальную задержку</string>
+    <string name="summary_user_asset_setting">Списки адресов geoip и geosite, на которые ссылаются правила</string>
     <string name="title_user_asset_setting">Файлы ресурсов</string>
     <string name="title_sort_by_test_results">Сортировать по результатам теста</string>
     <string name="title_filter_config">Фильтр профилей</string>
@@ -618,6 +619,7 @@
     <string name="split_subscription_update">Обновить список обхода</string>
     <string name="split_subscription_error">Не удалось загрузить список приложений. Проверьте HTTPS-адрес и содержимое.</string>
     <string name="home_open_menu">Открыть меню</string>
+    <string name="home_subscriptions_manage">Управление подписками</string>
     <string name="home_subscriptions">Подписки</string>
     <string name="home_configure">Настроить</string>
     <string name="home_configure_named">Настроить «%1$s»</string>
@@ -733,6 +735,7 @@
     <string name="home_add_kind_routing">Это правила маршрутизации</string>
     <string name="home_add_kind_invalid">Не распознано. Вставьте ссылку на подписку, ссылки на серверы или правила</string>
     <string name="home_add_other">Другие способы</string>
+    <string name="home_rules_settings">Настройки маршрутизации</string>
     <string name="home_rules_add_own">Добавить свои правила</string>
     <string name="home_import_invalid">Это не похоже на ссылку подписки</string>
     <string name="home_import_insecure_url">Ссылка на подписку должна начинаться с https://</string>
@@ -760,6 +763,7 @@
     <string name="server_section_transport">Транспорт</string>
     <string name="server_section_security">TLS</string>
     <string name="server_section_extra">Дополнительно</string>
+    <string name="sub_section_download">Загрузка</string>
     <string name="sub_section_advanced">Расширенные</string>
     <string name="server_section_chain_members">Участники цепочки</string>
     <string name="server_field_required">Поле обязательно для заполнения</string>
@@ -802,7 +806,6 @@
     <string name="modal_group_import">Импорт</string>
     <string name="modal_group_manual">Создать вручную</string>
     <string name="modal_group_subscriptions">Подписки</string>
-    <string name="modal_group_connection">Подключение</string>
     <string name="modal_group_service">Сервис</string>
     <string name="modal_group_check">Проверка</string>
     <string name="modal_group_order">Порядок</string>

@@ -27,14 +27,11 @@ internal fun addModalGroups(): List<HomeModalGroup<ImportMenuAction>> = listOf(
 )
 
 /**
- * The commands of "Menu". Importing lives in "Add" alone; [Add] closes this window and opens that one.
+ * The commands of "Menu". Importing lives in "Add" alone; [Add] closes this window and opens that one. What a button of
+ * the page leads to is not repeated here: the subscriptions, the rules and the apps have their own.
  */
 internal enum class HomeMenuItem(val destination: MainDestination?) {
     UpdateAll(null),
-    Subscriptions(MainDestination.Subscriptions),
-    PerAppProxy(MainDestination.PerAppProxy),
-    Routing(MainDestination.Routing),
-    UserAssets(MainDestination.UserAssets),
     Settings(MainDestination.Settings),
     BackupRestore(MainDestination.BackupRestore),
     CheckUpdate(MainDestination.CheckUpdate),
@@ -44,14 +41,12 @@ internal enum class HomeMenuItem(val destination: MainDestination?) {
 }
 
 internal fun menuModalGroups(): List<HomeModalGroup<HomeMenuItem>> = listOf(
-    HomeModalGroup(R.string.modal_group_subscriptions, listOf(HomeMenuItem.UpdateAll, HomeMenuItem.Subscriptions)),
-    HomeModalGroup(
-        R.string.modal_group_connection,
-        listOf(HomeMenuItem.PerAppProxy, HomeMenuItem.Routing, HomeMenuItem.UserAssets, HomeMenuItem.Settings),
-    ),
+    HomeModalGroup(R.string.modal_group_subscriptions, listOf(HomeMenuItem.UpdateAll, HomeMenuItem.Add)),
     HomeModalGroup(
         R.string.modal_group_service,
-        listOf(HomeMenuItem.BackupRestore, HomeMenuItem.CheckUpdate, HomeMenuItem.Logcat, HomeMenuItem.About, HomeMenuItem.Add),
+        listOf(
+            HomeMenuItem.Settings, HomeMenuItem.BackupRestore, HomeMenuItem.CheckUpdate, HomeMenuItem.Logcat, HomeMenuItem.About,
+        ),
     ),
 )
 

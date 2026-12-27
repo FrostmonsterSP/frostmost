@@ -9,26 +9,33 @@ import org.robolectric.annotation.Config
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.ui.ComposeTestCase
 
-/** The proxy chain of a subscription waits behind one folded row. */
+/** What few subscriptions need waits behind one folded row. */
 @Config(qualifiers = "w411dp-h843dp-port-xhdpi")
 class SubscriptionAdvancedSectionTest : ComposeTestCase() {
     @Test
-    fun chainIsFoldedUntilAsked() {
+    fun rareFieldsAreFoldedUntilAsked() {
         compose.setContent {
             MaterialTheme {
                 SubscriptionAdvancedSection(
+                    filter = "NL",
+                    userAgent = "Agent",
+                    requestHeaders = "",
                     prevProfile = "Entry",
                     nextProfile = "",
                     profileSuggestions = emptyList(),
+                    onFilterChange = {},
+                    onUserAgentChange = {},
+                    onRequestHeadersChange = {},
                     onPrevProfileChange = {},
                     onNextProfileChange = {},
                 )
             }
         }
-        compose.onNodeWithText("Entry").assertDoesNotExist()
+        listOf("Entry", "NL", "Agent").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
 
         compose.onNodeWithText(text(R.string.sub_section_advanced)).performClick()
 
+        listOf("NL", "Agent", text(R.string.sub_setting_request_headers)).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         compose.onNodeWithText("Entry").assertIsDisplayed()
         compose.onNodeWithText(text(R.string.sub_setting_next_profile)).assertIsDisplayed()
 
