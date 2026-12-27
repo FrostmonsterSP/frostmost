@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,6 +51,7 @@ import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostTextButton
 import pro.depworks.frostmost.ui.compose.frostCardColors
 import pro.depworks.frostmost.ui.compose.FrostActionModal
+import pro.depworks.frostmost.ui.compose.frostListPlate
 
 /**
  * "Rules" and "Apps": two compact buttons in one line, each with its value. A long value takes a second line, unless
@@ -278,6 +280,7 @@ internal fun ServersWindow(
         title = stringResource(R.string.home_servers),
         onDismiss = onDismiss,
         keepsInput = query.isNotEmpty(),
+        hasTextField = true,
     ) {
         var commands by rememberSaveable { mutableStateOf(false) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FrostSpacing.xs)) {
@@ -366,7 +369,11 @@ private fun ServerList(
         if (position > 0) listState.scrollToItem(position)
         located = true
     }
-    LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).frostListPlate(),
+        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+    ) {
         items(rows, key = { it.guid }) { row ->
             ServerRow(
                 row, row.guid == selectedGuid, dialogs,

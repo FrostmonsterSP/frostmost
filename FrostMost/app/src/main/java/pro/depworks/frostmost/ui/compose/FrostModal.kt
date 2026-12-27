@@ -1,6 +1,7 @@
 package pro.depworks.frostmost.ui.compose
 
 import android.graphics.Bitmap
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -8,8 +9,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,32 +32,49 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -66,33 +87,48 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import kotlinx.coroutines.launch
 import pro.depworks.frostmost.R
+import kotlin.math.roundToInt
 
 /**
  * The one modal window of FrostMost: menus, choices, confirmations, input and QR codes all open in it
  * (design: docs/superpowers/specs/2026-12-22-frostmost-adaptive-ui-design.md §5).
  *
- * It is built on the stable [Dialog] rather than on Material's experimental `ModalBottomSheet`, and it
- * draws its own scrim and surface, so it looks the same on every screen. Below 600 dp of window width
- * it rises from the bottom, within reach of the thumb; from 600 dp it opens in the centre, where a
- * sheet stretched across a tablet would put its items far from each other.
+ * Below 600 dp of window width it is Material's bottom sheet, within reach of the thumb and closed by a swipe
+ * down; from 600 dp it opens in the centre, where a sheet stretched across a tablet would put its items far
+ * from each other. That one, and every window with a text field, is built on the stable [Dialog].
  *
- * [keepsInput] true for a window with a text field: a tap on the scrim then does not close it, so a
- * stray tap does not throw away what was typed. ✕ and the system back still close it.
+ * [keepsInput] true while the window holds typed text: a tap on the scrim then does not close it, so a
+ * stray tap does not throw the text away. ✕ and the system back still close it. [hasTextField] true for a
+ * window that has a field even while the field is empty.
+ *
+ * [anchor], the bounds on the screen of the bar whose control opened the window, hangs the window under that bar:
+ * the bar stays in sight and undimmed. It is a window of its own, so nothing on the page moves for it.
  */
 @Composable
 fun FrostModal(
     title: String,
     onDismiss: () -> Unit,
     keepsInput: Boolean = false,
+    hasTextField: Boolean = keepsInput,
+    anchor: Rect? = null,
     content: @Composable FrostModalScope.() -> Unit,
-) = FrostModalFrame(title = title, onDismiss = onDismiss, kind = frostModalKind(keepsInput), content = content)
+) = FrostModalFrame(
+    title = title,
+    onDismiss = onDismiss,
+    kind = if (anchor != null) FrostModalKind.Message else frostModalKind(keepsInput),
+    hasTextField = hasTextField,
+    anchor = anchor,
+    content = content,
+)
 
 /**
  * What the content of a modal may use. [columns] is 2 on a wide window: a group lays its items out in
@@ -120,25 +156,12 @@ fun FrostModalScope.FrostModalGroup(
     content: @Composable FrostModalScope.() -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(FrostSpacing.s)) {
-        if (title != null) {
-            Text(
-                title,
-                modifier = Modifier
-                    .padding(top = FrostSpacing.s)
-                    .semantics { heading() },
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        ModalGrid(columns = columns, gap = FrostSpacing.s) { content() }
+        if (title != null) FrostSectionTitle(title, Modifier.padding(top = FrostSpacing.s))
+        FrostListGroup(columns = columns) { content() }
     }
 }
 
-/**
- * One command of a modal: a whole tile, one semantic node named by its label. A [danger] item takes
- * the error colour; the caller still confirms what it destroys. [note] is a second line read together
- * with the label, for instance why the item is not [enabled].
- */
+/** One command of a modal: a [FrostListItem] that can take the initial focus of the window. */
 @Composable
 fun FrostModalScope.FrostModalItem(
     label: String,
@@ -148,46 +171,15 @@ fun FrostModalScope.FrostModalItem(
     danger: Boolean = false,
     enabled: Boolean = true,
     note: String? = null,
-) {
-    val inner = frostInnerColors()
-    val colors = if (danger) inner.copy(content = MaterialTheme.colorScheme.error) else inner
-    FrostSurface(
-        colors = colors,
-        modifier = modifier
-            .fillMaxWidth()
-            .initialFocus(label)
-            .semantics(mergeDescendants = true) {},
-        shape = FrostRadius.tile,
-        onClick = onClick,
-        onClickLabel = label,
-        enabled = enabled,
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = FrostSpacing.touchTarget)
-                .padding(horizontal = FrostSpacing.l, vertical = FrostSpacing.s),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.m),
-        ) {
-            if (iconRes != null) {
-                Icon(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(22.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    color = if (enabled) colors.content else colors.muted(),
-                )
-                if (note != null) {
-                    Text(note, style = MaterialTheme.typography.bodySmall, color = colors.muted())
-                }
-            }
-        }
-    }
-}
+) = FrostListItem(
+    title = label,
+    onClick = onClick,
+    modifier = modifier.initialFocus(label),
+    note = note,
+    icon = iconRes?.let { painterResource(it) },
+    danger = danger,
+    enabled = enabled,
+)
 
 /**
  * The window itself, shared by every variant. [title] null leaves only ✕ in the header (a bare
@@ -198,6 +190,8 @@ internal fun FrostModalFrame(
     title: String?,
     onDismiss: () -> Unit,
     kind: FrostModalKind,
+    hasTextField: Boolean = kind == FrostModalKind.Input,
+    anchor: Rect? = null,
     autoFocusFirstItem: Boolean = true,
     footer: (@Composable FrostModalScope.() -> Unit)? = null,
     content: @Composable FrostModalScope.() -> Unit,
@@ -206,12 +200,29 @@ internal fun FrostModalFrame(
     val window = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
     val windowWidth = with(density) { window.width.toDp() }
-    val windowHeight = with(density) { window.height.toDp() }
-    val placement = frostModalPlacement(windowWidth, kind.alwaysCenter)
+    val tallest = with(density) { window.height.toDp() } * FROST_MODAL_MAX_HEIGHT_FRACTION
+    val placement = if (anchor != null) FrostModalPlacement.Top else frostModalPlacement(windowWidth, kind.alwaysCenter)
     val columns = if (placement == FrostModalPlacement.Center) frostModalColumns(windowWidth) else 1
     val initialFocus = remember { FocusRequester() }
     val scope = remember(columns) { FrostModalScope(columns, initialFocus.takeIf { autoFocusFirstItem }) }
+    val body: @Composable (pinChrome: Boolean, close: () -> Unit, modifier: Modifier) -> Unit = { pinChrome, close, modifier ->
+        ModalBody(title, close, pinChrome, readable = kind == FrostModalKind.Message, scope, footer, content, modifier)
+        if (autoFocusFirstItem) {
+            LaunchedEffect(Unit) {
+                // A modal may have no item at all (a QR code): then there is nothing to focus.
+                runCatching { initialFocus.requestFocus() }
+            }
+        }
+    }
 
+    if (frostModalIsSheet(placement, hasTextField)) {
+        FrostSheet(onDismiss) { close ->
+            body(frostModalPinsChrome(tallest), close, Modifier.heightIn(max = tallest - SHEET_HANDLE_HEIGHT))
+        }
+        return
+    }
+
+    val pageWindow = LocalActivity.current?.window
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -223,116 +234,202 @@ internal fun FrostModalFrame(
         // The platform dims behind a dialog by its theme's amount; the scrim below is ours, so the
         // window's own dim is switched off to keep one darkening, the same on every Android version.
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect { dialogWindow?.setDimAmount(0f) }
+        SideEffect {
+            dialogWindow?.setDimAmount(0f)
+            // The top bar stays undimmed under this window, so the clock above it must keep the colour the page chose.
+            if (placement == FrostModalPlacement.Top && dialogWindow != null && pageWindow != null) {
+                WindowCompat.getInsetsController(dialogWindow, dialogWindow.decorView).isAppearanceLightStatusBars =
+                    WindowCompat.getInsetsController(pageWindow, pageWindow.decorView).isAppearanceLightStatusBars
+            }
+        }
 
+        // The page and this window are two windows of Android; only the screen is common to them.
+        var origin by remember { mutableStateOf(Offset.Zero) }
+        val bar = anchor?.translate(-origin)
+        val scrim = MaterialTheme.colorScheme.scrim.copy(alpha = FROST_MODAL_SCRIM_ALPHA)
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.scrim.copy(alpha = FROST_MODAL_SCRIM_ALPHA))
+                .onGloballyPositioned { origin = it.positionOnScreen() }
+                .drawBehind {
+                    if (bar == null) {
+                        drawRect(scrim)
+                    } else {
+                        clipRect(bar.left, 0f, bar.right, bar.bottom, ClipOp.Difference) { drawRect(scrim) }
+                    }
+                }
                 // A tap, not a clickable: the scrim must not become a TalkBack node of its own.
                 .pointerInput(kind) {
                     detectTapGestures { if (kind.dismissOnScrimTap) onDismiss() }
                 }
                 .imePadding(),
-            contentAlignment = if (placement == FrostModalPlacement.Bottom) Alignment.BottomCenter else Alignment.Center,
+            contentAlignment = when (placement) {
+                FrostModalPlacement.Bottom -> Alignment.BottomCenter
+                FrostModalPlacement.Center -> Alignment.Center
+                FrostModalPlacement.Top -> AbsoluteAlignment.TopLeft
+            },
         ) {
-            // The height left above the keyboard, not the window's: it decides whether the chrome stays pinned.
-            val pinChrome = frostModalPinsChrome(maxHeight)
             val visible = remember { MutableTransitionState(false).apply { targetState = true } }
-            AnimatedVisibility(
-                visibleState = visible,
-                enter = if (placement == FrostModalPlacement.Bottom) {
-                    slideInVertically(tween(HOME_MOTION_STANDARD_MS)) { it } + fadeIn(tween(HOME_MOTION_STANDARD_MS))
-                } else {
-                    fadeIn(tween(HOME_MOTION_STANDARD_MS)) + scaleIn(tween(HOME_MOTION_STANDARD_MS), initialScale = 0.96f)
-                },
-            ) {
-                ModalCard(
-                    title = title,
-                    onDismiss = onDismiss,
-                    placement = placement,
-                    maxHeight = windowHeight * FROST_MODAL_MAX_HEIGHT_FRACTION,
-                    pinChrome = pinChrome,
-                    scope = scope,
-                    footer = footer,
-                    content = content,
-                )
+            val time = HOME_MOTION_STANDARD_MS
+            // The height left above the keyboard, not the window's: it decides whether the chrome stays pinned.
+            val card: @Composable (Dp) -> Unit = { room ->
+                AnimatedVisibility(
+                    visibleState = visible,
+                    enter = when (placement) {
+                        FrostModalPlacement.Bottom -> slideInVertically(tween(time)) { it } + fadeIn(tween(time))
+                        FrostModalPlacement.Center -> fadeIn(tween(time)) + scaleIn(tween(time), initialScale = 0.96f)
+                        FrostModalPlacement.Top -> slideInVertically(tween(time)) { -it } + fadeIn(tween(time))
+                    },
+                ) {
+                    val pinChrome = frostModalPinsChrome(room)
+                    ModalCard(placement, tallest, pinChrome) { modifier -> body(pinChrome, onDismiss, modifier) }
+                }
             }
-        }
-        if (autoFocusFirstItem) {
-            LaunchedEffect(Unit) {
-                // A modal may have no item at all (a QR code, a message): then there is nothing to focus.
-                runCatching { initialFocus.requestFocus() }
+            if (bar == null) {
+                card(maxHeight)
+            } else {
+                val room = (maxHeight - with(density) { bar.bottom.toDp() }).coerceAtLeast(0.dp)
+                // Clipped at the edge of the bar: the card comes out from under it.
+                Box(
+                    Modifier
+                        .absoluteOffset { IntOffset(bar.left.roundToInt(), bar.bottom.roundToInt()) }
+                        .size(with(density) { bar.width.toDp() }, room)
+                        .clipToBounds(),
+                    contentAlignment = Alignment.TopEnd,
+                ) { card(room) }
             }
         }
     }
 }
 
+/**
+ * Material's bottom sheet, the only use of it in the app.
+ *
+ * `ExperimentalMaterial3Api`: Material 3 1.5.0 has no stable component that a swipe down closes, and its types stay inside
+ * this function. Remove the opt-in, and look at this function again, when the release notes of `material3` move
+ * `ModalBottomSheet` and `rememberBottomSheetState` out of the experimental API.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FrostSheet(onDismiss: () -> Unit, content: @Composable (close: () -> Unit) -> Unit) {
+    val page = frostPageColors()
+    val motion = rememberCoroutineScope()
+    val state = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        // No half-open stop: a menu cut in the middle hides its last commands.
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = state,
+        sheetMaxWidth = FROST_MODAL_MAX_WIDTH,
+        shape = FrostRadius.card.copy(bottomEnd = ZeroCornerSize, bottomStart = ZeroCornerSize),
+        containerColor = page.container,
+        contentColor = page.content,
+        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = FROST_MODAL_SCRIM_ALPHA),
+    ) {
+        content { motion.launch { state.hide() }.invokeOnCompletion { onDismiss() } }
+    }
+}
+
+/** The handle Material draws above the content of a sheet. */
+private val SHEET_HANDLE_HEIGHT = 48.dp
+
+/** The surface of a window that is not a sheet. */
 @Composable
 private fun ModalCard(
-    title: String?,
-    onDismiss: () -> Unit,
     placement: FrostModalPlacement,
     maxHeight: Dp,
     pinChrome: Boolean,
-    scope: FrostModalScope,
-    footer: (@Composable FrostModalScope.() -> Unit)?,
-    content: @Composable FrostModalScope.() -> Unit,
+    content: @Composable (Modifier) -> Unit,
 ) {
-    val radius = FrostRadius.card
-    val shape = if (placement == FrostModalPlacement.Bottom) {
-        radius.copy(bottomEnd = ZeroCornerSize, bottomStart = ZeroCornerSize)
-    } else {
-        radius
-    }
-    val outer = if (placement == FrostModalPlacement.Bottom) {
-        Modifier.widthIn(max = FROST_MODAL_MAX_WIDTH).fillMaxWidth()
-    } else {
+    val bottom = placement == FrostModalPlacement.Bottom
+    val outer = when (placement) {
+        FrostModalPlacement.Bottom -> Modifier
         // With little height left the outer margin goes first: the content needs every dp of it.
-        Modifier.safeDrawingPadding().padding(if (pinChrome) FrostSpacing.l else 0.dp)
-            .widthIn(max = FROST_MODAL_MAX_WIDTH).fillMaxWidth()
+        FrostModalPlacement.Center -> Modifier.safeDrawingPadding().padding(if (pinChrome) FrostSpacing.l else 0.dp)
+        FrostModalPlacement.Top -> Modifier.navigationBarsPadding()
+            .padding(start = FrostSpacing.screenH, end = FrostSpacing.screenH, bottom = if (pinChrome) FrostSpacing.l else 0.dp)
     }
     FrostSurface(
         colors = frostPageColors(),
         modifier = outer
+            .widthIn(max = FROST_MODAL_MAX_WIDTH)
+            .fillMaxWidth()
             .heightIn(max = maxHeight)
             // Taps inside the card are the card's: they must not reach the scrim and close it.
             .pointerInput(Unit) { detectTapGestures { } },
-        shape = shape,
+        shape = if (bottom) FrostRadius.card.copy(bottomEnd = ZeroCornerSize, bottomStart = ZeroCornerSize) else FrostRadius.card,
         elevation = FrostElevation.overlay,
-    ) {
-        val base = if (placement == FrostModalPlacement.Bottom) Modifier.navigationBarsPadding() else Modifier
-        val body: @Composable (Modifier) -> Unit = { modifier ->
-            Column(
-                modifier.padding(start = FrostSpacing.xl, end = FrostSpacing.xl, bottom = FrostSpacing.xl),
-                verticalArrangement = Arrangement.spacedBy(FrostSpacing.m),
-            ) {
-                scope.content()
-            }
+    ) { content(if (bottom) Modifier.navigationBarsPadding() else Modifier) }
+}
+
+/** The header, the content and the buttons of any window. A [readable] one holds a text, which the arrow keys scroll. */
+@Composable
+private fun ModalBody(
+    title: String?,
+    onClose: () -> Unit,
+    pinChrome: Boolean,
+    readable: Boolean,
+    scope: FrostModalScope,
+    footer: (@Composable FrostModalScope.() -> Unit)?,
+    content: @Composable FrostModalScope.() -> Unit,
+    modifier: Modifier,
+) {
+    val scroll = rememberScrollState()
+    val reading = if (readable) with(scope) { Modifier.initialFocus(READABLE_TEXT) }.scrolledByKeys(scroll) else Modifier
+    val body: @Composable (Modifier) -> Unit = {
+        Column(
+            it.padding(start = FrostSpacing.xl, end = FrostSpacing.xl, bottom = FrostSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(FrostSpacing.m),
+        ) {
+            scope.content()
         }
-        val buttons: @Composable () -> Unit = {
-            if (footer != null) {
-                Box(Modifier.padding(start = FrostSpacing.xl, end = FrostSpacing.xl, bottom = FrostSpacing.l)) {
-                    scope.footer()
-                }
-            }
-        }
-        if (pinChrome) {
-            Column(base) {
-                ModalHeader(title = title, onDismiss = onDismiss)
-                body(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()))
-                buttons()
-            }
-        } else {
-            // Too little height for a pinned header and button row: everything scrolls as one, so the
-            // first and the last field stay reachable above the keyboard.
-            Column(base.verticalScroll(rememberScrollState())) {
-                ModalHeader(title = title, onDismiss = onDismiss)
-                body(Modifier)
-                buttons()
+    }
+    val buttons: @Composable () -> Unit = {
+        if (footer != null) {
+            Box(Modifier.padding(start = FrostSpacing.xl, end = FrostSpacing.xl, bottom = FrostSpacing.l)) {
+                scope.footer()
             }
         }
     }
+    if (pinChrome) {
+        Column(modifier) {
+            ModalHeader(title = title, onDismiss = onClose)
+            body(Modifier.weight(1f, fill = false).then(reading).verticalScroll(scroll))
+            buttons()
+        }
+    } else {
+        // Too little height for a pinned header and button row: everything scrolls as one, so the
+        // first and the last field stay reachable above the keyboard.
+        Column(modifier.then(reading).verticalScroll(scroll)) {
+            ModalHeader(title = title, onDismiss = onClose)
+            body(Modifier)
+            buttons()
+        }
+    }
+}
+
+/** The key of the text of a [FrostModalKind.Message] window among the items that ask for the initial focus. */
+private const val READABLE_TEXT = "text"
+
+/** The part of the visible text one key press moves by. */
+private const val KEY_SCROLL_STEP = 0.6f
+
+/** A remote cannot drag: the up and down keys scroll the text, and leave it for the next control at its ends. */
+@Composable
+private fun Modifier.scrolledByKeys(state: ScrollState): Modifier {
+    val motion = rememberCoroutineScope()
+    return onKeyEvent {
+        val step = when (it.key) {
+            Key.DirectionDown -> KEY_SCROLL_STEP
+            Key.DirectionUp -> -KEY_SCROLL_STEP
+            else -> return@onKeyEvent false
+        }
+        if (!(if (step > 0) state.canScrollForward else state.canScrollBackward)) return@onKeyEvent false
+        if (it.type == KeyEventType.KeyDown) motion.launch { state.animateScrollBy(state.viewportSize * step) }
+        true
+    }.focusable()
 }
 
 @Composable
@@ -361,31 +458,6 @@ private fun ModalHeader(title: String?, onDismiss: () -> Unit) {
                 painterResource(R.drawable.ic_close_24dp),
                 contentDescription = stringResource(R.string.action_close),
             )
-        }
-    }
-}
-
-/**
- * Items in [columns] equal columns; the items of one row take the height of the tallest, so a
- * two-line label does not leave its neighbour short. An odd last item keeps one column's width.
- */
-@Composable
-private fun ModalGrid(columns: Int, gap: Dp, content: @Composable () -> Unit) {
-    Layout(content) { measurables, constraints ->
-        val gapPx = gap.roundToPx()
-        val cellWidth = ((constraints.maxWidth - gapPx * (columns - 1)) / columns).coerceAtLeast(0)
-        val rows = measurables.chunked(columns)
-        val placed = rows.map { row ->
-            val rowHeight = row.maxOf { it.minIntrinsicHeight(cellWidth) }
-            row.map { it.measure(Constraints.fixed(cellWidth, rowHeight)) }
-        }
-        val height = placed.sumOf { row -> row.maxOf { it.height } } + gapPx * (placed.size - 1).coerceAtLeast(0)
-        layout(constraints.maxWidth, height) {
-            var y = 0
-            placed.forEach { row ->
-                row.forEachIndexed { index, placeable -> placeable.place(index * (cellWidth + gapPx), y) }
-                y += row.maxOf { it.height } + gapPx
-            }
         }
     }
 }
@@ -555,7 +627,7 @@ fun <T> FrostChoiceModal(
     /** A second line that says what the option means. */
     optionNote: @Composable (T) -> String? = { null },
     /** A small decorative preview at the end of the option. */
-    optionPicture: @Composable (T) -> Unit = {},
+    optionPicture: (@Composable (T) -> Unit)? = null,
     optionEnabled: (T) -> Boolean = { true },
     footer: (@Composable FrostModalScope.() -> Unit)? = null,
 ) {
@@ -567,16 +639,28 @@ fun <T> FrostChoiceModal(
         kind = FrostModalKind.Choice,
         autoFocusFirstItem = false,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(FrostSpacing.xs)) {
+        FrostListGroup {
             options.forEachIndexed { index, option ->
-                ChoiceRow(
-                    label = optionLabel(option),
+                val enabled = optionEnabled(option)
+                FrostListItem(
+                    title = optionLabel(option),
                     note = optionNote(option),
-                    picture = { optionPicture(option) },
                     selected = option == selected,
-                    enabled = optionEnabled(option),
+                    enabled = enabled,
                     onClick = { onSelected(option); onDismiss() },
                     modifier = if (index == focusIndex) Modifier.focusRequester(focus) else Modifier,
+                    leading = {
+                        RadioButton(
+                            selected = option == selected,
+                            onClick = null,
+                            enabled = enabled,
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = MaterialTheme.colorScheme.primary,
+                                unselectedColor = MaterialTheme.colorScheme.outline,
+                            ),
+                        )
+                    },
+                    trailing = optionPicture?.let { picture -> { picture(option) } },
                 )
             }
         }
@@ -615,58 +699,6 @@ fun FrostQrModal(bitmap: Bitmap?, onDismiss: () -> Unit) {
                 .aspectRatio(1f)
                 .clip(FrostRadius.inner),
         )
-    }
-}
-
-@Composable
-private fun ChoiceRow(
-    label: String,
-    note: String?,
-    picture: @Composable () -> Unit,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = frostInnerColors()
-    FrostSurface(
-        colors = colors,
-        // The tile clips the ripple of its own selection; the radio is decorative, so the row is one node.
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(FrostRadius.tile)
-            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
-        shape = FrostRadius.tile,
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = FrostSpacing.touchTarget)
-                .padding(horizontal = FrostSpacing.m, vertical = FrostSpacing.s),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.m),
-        ) {
-            RadioButton(
-                selected = selected,
-                onClick = null,
-                enabled = enabled,
-                colors = RadioButtonDefaults.colors(
-                    selectedColor = MaterialTheme.colorScheme.primary,
-                    unselectedColor = MaterialTheme.colorScheme.outline,
-                ),
-            )
-            Column(Modifier.weight(1f)) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (enabled) colors.content else colors.muted(),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = colors.muted())
-            }
-            picture()
-        }
     }
 }
 

@@ -40,10 +40,10 @@ over a native `TopAppBar`.
 `FrostListItem(title, onClick: (() -> Unit)?, modifier, note, icon: Painter?, danger, enabled, selected: Boolean?,
 checked: Boolean?, titleWeight, inset, trailing)`; `frostGridSpans(count, columns): List<Int>`.
 
-- [ ] Tests: `frostGridSpans(3, 2) == [1, 1, 2]`, `(4, 2) == [1, 1, 1, 1]`, `(3, 1) == [1, 1, 1]`, `(0, 2) == []`; on
+- [x] Tests: `frostGridSpans(3, 2) == [1, 1, 2]`, `(4, 2) == [1, 1, 1, 1]`, `(3, 1) == [1, 1, 1]`, `(0, 2) == []`; on
   Robolectric: a switch row is one node with `Role.Switch` and toggles once; a disabled choice has `Role.RadioButton`, is not
   enabled and does not call `onClick`.
-- [ ] Implement; delete `SettingsRow`, `SettingsCard`, `SettingsDivider`, `SettingsCardGap`, `ChoiceRow`, `ModalGrid`,
+- [x] Implement; delete `SettingsRow`, `SettingsCard`, `SettingsDivider`, `SettingsCardGap`, `ChoiceRow`, `ModalGrid`,
   `PerAppSwitchRow`, `PerAppInfoRow`, `ContributorRow`. `FrostCardGroup` stays for free content only.
 
 ### Task 2: The sheet
@@ -54,8 +54,8 @@ checked: Boolean?, titleWeight, inset, trailing)`; `frostGridSpans(count, column
 **Produces:** `FrostModal(title, onDismiss, keepsInput = false, hasTextField = keepsInput, anchor: Rect? = null, content)`;
 `frostModalIsSheet(placement: FrostModalPlacement, hasTextField: Boolean): Boolean`.
 
-- [ ] Tests: a sheet only for `Bottom` without a field; never for `Center`, `Top` or with a field.
-- [ ] Implement `FrostSheet` (private, opted in) and move the header and body to `ModalBody`, shared by both forms.
+- [x] Tests: a sheet only for `Bottom` without a field; never for `Center`, `Top` or with a field.
+- [x] Implement `FrostSheet` (private, opted in) and move the header and body to `ModalBody`, shared by both forms.
 
 ### Task 3: The message over the page
 
@@ -64,20 +64,20 @@ checked: Boolean?, titleWeight, inset, trailing)`; `frostGridSpans(count, column
 
 **Produces:** `FrostModalPlacement.Top`, `FrostModalKind.Message`.
 
-- [ ] Tests on the whole `HomeScreen`, phone upright, phone on its side and tablet: the bounds of the picture, the card and "Rules"
+- [x] Tests on the whole `HomeScreen`, phone upright, phone on its side and tablet: the bounds of the picture, the card and "Rules"
   are equal before, during and after the message; the message starts at or below the bottom of the top bar; ✕ closes it.
-- [ ] Implement; the arrow keys scroll the text, and leave it at its ends.
+- [x] Implement; the arrow keys scroll the text, and leave it at its ends.
 
 ### Task 4: The top bar
 
 **Files:** modify `ui/compose/Components.kt`.
 
-- [ ] `AppTopBar` on `TopAppBar`; drop the `navigationIcon` parameter nobody passes; keep search, progress and title focus.
+- [x] `AppTopBar` on `TopAppBar`; drop the `navigationIcon` parameter nobody passes; keep search, progress and title focus.
 
 ### Task 5: Documents and the release candidate
 
 **Files:** `docs/superpowers/specs/{2026-11-08-fork-ui-design-map,2026-12-08-current-build,2026-12-22-frostmost-adaptive-ui-design}.md`,
 `docs/superpowers/plans/2026-12-22-frostmost-legacy.md`, `AGENTS.md` (own commit), `app/build.gradle.kts`.
 
-- [ ] Look at rendered screens (light, dark, phone, tablet) before merging.
+- [x] Look at rendered screens (light, dark, phone, tablet) before merging.
 - [ ] `1.2rc1` / 776, push `develop`, confirm the published release.

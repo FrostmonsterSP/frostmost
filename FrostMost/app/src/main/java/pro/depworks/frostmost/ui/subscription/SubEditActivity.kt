@@ -251,7 +251,7 @@ fun SubEditScreen(
                         allowInsecureUrl = it
                         isUrlError = false
                     },
-                    horizontalInset = FrostSpacing.xs,
+                    inForm = true,
                 )
             }
             FrostFormSection(title = stringResource(R.string.sub_section_update)) {
@@ -259,7 +259,7 @@ fun SubEditScreen(
                     title = stringResource(R.string.sub_setting_enable),
                     checked = enabled,
                     onCheckedChange = { enabled = it },
-                    horizontalInset = FrostSpacing.xs,
+                    inForm = true,
                 )
                 SettingsSwitchItem(
                     title = stringResource(R.string.sub_auto_update),
@@ -268,7 +268,7 @@ fun SubEditScreen(
                         autoUpdate = it
                         isUpdateIntervalError = false
                     },
-                    horizontalInset = FrostSpacing.xs,
+                    inForm = true,
                 )
                 FormTextField(
                     label = stringResource(R.string.title_pref_auto_update_interval),

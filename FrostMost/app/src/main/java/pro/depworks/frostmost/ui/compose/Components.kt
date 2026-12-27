@@ -6,10 +6,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,19 +15,15 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.Checkbox
@@ -39,13 +32,13 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -81,14 +74,9 @@ import sh.calvin.reorderable.ReorderableCollectionItemScope
 /**
  * Shared chrome of FrostMost.
  *
- * The top bar is drawn as part of the page instead of on a Material `TopAppBar`: the page, the bar
- * and the search field all take `surface`/`onSurface`, so navigating to a sub-screen never paints a
- * tinted strip over a differently toned page. The signature is unchanged, because every screen in
- * the app uses it.
+ * The top bar is Material's own in the colours of the page: navigating to a sub-screen never paints a
+ * tinted strip over a differently toned page.
  */
-
-/** Height of one bar row, excluding the status-bar inset. */
-private val TOP_BAR_HEIGHT = 56.dp
 
 /**
  * The top bar. It owns the status-bar inset: it adds that height above its own row, so the content
@@ -104,89 +92,59 @@ fun AppTopBar(
     onSearchQueryChange: (String) -> Unit = {},
     onSearchClose: () -> Unit = {},
     searchPlaceholder: String? = null,
-    navigationIcon: @Composable (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val surface = frostPageColors()
     // Back leaves the search first and the screen second, the same order as the arrow in the bar.
     BackHandler(enabled = isSearchActive, onBack = onSearchClose)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(surface.container)
-            .windowInsetsPadding(WindowInsets.statusBars)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = TOP_BAR_HEIGHT)
-                .padding(start = FrostSpacing.xs, end = FrostSpacing.s),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.xxs),
-        ) {
-            // The back arrow doubles as the search close control while the search field is open,
-            // because stopping the search is what the icon means in that state.
-            val backLabel = stringResource(if (isSearchActive) R.string.acc_close_search else R.string.acc_back)
-            Box(
-                Modifier
-                    .clip(CircleShape)
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = backLabel,
-                        onClick = if (isSearchActive) onSearchClose else onBackClick,
+    Column(Modifier.fillMaxWidth().background(surface.container)) {
+        TopAppBar(
+            title = {
+                if (isSearchActive) {
+                    SearchInputField(
+                        query = searchQuery,
+                        onQueryChange = onSearchQueryChange,
+                        placeholder = searchPlaceholder,
                     )
-                    // A click label is only the verb of the action; the node still needs a name.
-                    .semantics { contentDescription = backLabel },
-            ) {
-                Row(
-                    Modifier
-                        .defaultMinSize(FrostSpacing.touchTarget, FrostSpacing.touchTarget)
-                        .padding(horizontal = FrostSpacing.s),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    // The caller's navigation icon inherits the bar's foreground like the rest of it.
-                    CompositionLocalProvider(LocalContentColor provides surface.content) {
-                        if (navigationIcon != null) {
-                            navigationIcon()
-                        } else {
-                            BackGlyph()
-                        }
+                } else {
+                    // A section can finish loading after the rail click. Request focus once its title exists.
+                    val titleFocus = remember { FocusRequester() }
+                    val input = LocalInputModeManager.current
+                    val wide = LocalFrostWindowClass.current != FrostWindowClass.Compact
+                    LaunchedEffect(Unit) {
+                        if (wide && input.inputMode == InputMode.Keyboard) titleFocus.requestFocus()
                     }
+                    Text(
+                        text = title,
+                        modifier = Modifier
+                            .then(if (wide) Modifier.focusRequester(titleFocus).focusable() else Modifier)
+                            .semantics { heading() },
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-            }
-            if (isSearchActive) {
-                SearchInputField(
-                    query = searchQuery,
-                    onQueryChange = onSearchQueryChange,
-                    placeholder = searchPlaceholder,
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                // A section can finish loading after the rail click. Request focus once its title exists.
-                val titleFocus = remember { FocusRequester() }
-                val input = LocalInputModeManager.current
-                val wide = LocalFrostWindowClass.current != FrostWindowClass.Compact
-                LaunchedEffect(Unit) {
-                    if (wide && input.inputMode == InputMode.Keyboard) titleFocus.requestFocus()
+            },
+            navigationIcon = {
+                // The back arrow doubles as the search close control while the search field is open,
+                // because stopping the search is what the icon means in that state.
+                IconButton(onClick = if (isSearchActive) onSearchClose else onBackClick) {
+                    Icon(
+                        painterResource(R.drawable.ic_arrow_back_24dp),
+                        contentDescription = stringResource(if (isSearchActive) R.string.acc_close_search else R.string.acc_back),
+                    )
                 }
-                Text(
-                    text = title,
-                    modifier = Modifier
-                        .weight(1f)
-                        .then(if (wide) Modifier.focusRequester(titleFocus).focusable() else Modifier)
-                        .semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(FrostSpacing.xxs),
-                    content = actions,
-                )
-            }
-        }
+            },
+            actions = { if (!isSearchActive) actions() },
+            windowInsets = WindowInsets.statusBars,
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = surface.container,
+                scrolledContainerColor = surface.container,
+                navigationIconContentColor = surface.content,
+                titleContentColor = surface.content,
+                actionIconContentColor = surface.content,
+            ),
+        )
         AnimatedVisibility(
             visible = isLoading,
             enter = expandVertically(),
@@ -203,16 +161,6 @@ fun AppTopBar(
             color = MaterialTheme.colorScheme.outlineVariant,
         )
     }
-}
-
-/** The 24 dp back glyph. Decorative: the clickable row around it carries the action's name. */
-@Composable
-private fun BackGlyph() {
-    Icon(
-        painter = painterResource(R.drawable.ic_arrow_back_24dp),
-        contentDescription = null,
-        modifier = Modifier.size(24.dp),
-    )
 }
 
 /** "Clear" glyph for the search field. */
@@ -367,8 +315,7 @@ fun AppDivider(modifier: Modifier = Modifier) {
 }
 
 /**
- * A card group: the rows of one topic on a single card, so a long screen reads as a few plates
- * rather than as a hundred stripes. Rows inside keep their own dividers.
+ * A card with free content: a text, a field, a file with its buttons. Rows of a list go into a [FrostListGroup].
  *
  * The plate is separated from the page by tone — `surface` on `background` — and not by a border.
  */

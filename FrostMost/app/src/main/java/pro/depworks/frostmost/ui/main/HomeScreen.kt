@@ -13,11 +13,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.toSize
 import pro.depworks.frostmost.handler.SubscriptionInfoParser
 import pro.depworks.frostmost.ui.compose.FrostConfirmModal
 import pro.depworks.frostmost.ui.compose.FrostModal
@@ -236,8 +239,15 @@ internal fun HomeScreen(
 
     // By subscription id: a card swiped away must not leave its window over another one.
     var messageWindow by rememberSaveable { mutableStateOf<String?>(null) }
-    if (messageWindow == card?.id.orEmpty()) {
-        FrostModal(title = stringResource(R.string.home_announce_title), onDismiss = { messageWindow = null }) {
+    // The window hangs under the top bar, over the page: the picture and the card must not move for a message.
+    var topBar by remember { mutableStateOf<Rect?>(null) }
+    val bar = topBar
+    if (bar != null && messageWindow == card?.id.orEmpty()) {
+        FrostModal(
+            title = stringResource(R.string.home_announce_title),
+            onDismiss = { messageWindow = null },
+            anchor = bar,
+        ) {
             val text = card?.announce ?: stringResource(R.string.home_announce_empty)
             SelectionContainer { Text(text, style = MaterialTheme.typography.bodyLarge) }
         }
@@ -349,6 +359,7 @@ internal fun HomeScreen(
                     },
                     header = {
                         HomeTopBar(
+                            modifier = Modifier.onGloballyPositioned { topBar = Rect(it.positionOnScreen(), it.size.toSize()) },
                             page = page,
                             onAccent = onAccent,
                             onAdd = { sheet = HomeSheet.Add },
@@ -458,13 +469,14 @@ private fun HomeTopBar(
     onMore: () -> Unit,
     unread: Boolean,
     onMessage: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val name = stringResource(R.string.app_name)
     val full = MaterialTheme.typography.titleLarge
     val fit = rememberHomeTextFit()
     val addLabel = fit.width(stringResource(R.string.home_add), MaterialTheme.typography.labelMedium)
     val branded = LocalFrostWindowClass.current == FrostWindowClass.Compact
-    BoxWithConstraints {
+    BoxWithConstraints(modifier) {
         val room = maxWidth - FrostSpacing.screenH * 2 - FrostSpacing.touchTarget - FrostSpacing.m -
             (if (branded) FrostSpacing.touchTarget + FrostSpacing.m else 0.dp) -
             // The bell.

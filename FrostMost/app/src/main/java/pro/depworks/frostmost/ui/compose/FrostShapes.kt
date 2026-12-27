@@ -21,6 +21,9 @@ private val FrostShapes = Shapes(
 
 /** The shape scale these tokens expose. */
 object FrostRadius {
+    /** A row between two others of the same group. */
+    val segment = RoundedCornerShape(4.dp)
+
     /** Chips, badges, small tags. */
     val chip = RoundedCornerShape(12.dp)
 

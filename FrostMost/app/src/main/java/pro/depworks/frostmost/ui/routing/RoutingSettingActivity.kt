@@ -51,8 +51,8 @@ import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostActionModal
-import pro.depworks.frostmost.ui.compose.FrostCardGroup
 import pro.depworks.frostmost.ui.compose.FrostEmptyNote
+import pro.depworks.frostmost.ui.compose.FrostListGroup
 import pro.depworks.frostmost.ui.compose.FrostSectionTitle
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostSwitch
@@ -278,7 +278,7 @@ fun RoutingSettingScreen(
             verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
         ) {
             item(key = "domain_strategy") {
-                FrostCardGroup {
+                FrostListGroup {
                     SettingsListItem(
                         title = stringResource(R.string.routing_settings_domain_strategy),
                         entries = domainStrategies,

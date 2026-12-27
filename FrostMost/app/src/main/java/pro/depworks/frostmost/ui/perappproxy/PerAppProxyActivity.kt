@@ -6,7 +6,6 @@ import pro.depworks.frostmost.ui.base.SectionController
 import androidx.annotation.StringRes
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -62,16 +61,15 @@ import pro.depworks.frostmost.ui.compose.FrostActionModal
 import pro.depworks.frostmost.ui.compose.FrostCardGroup
 import pro.depworks.frostmost.ui.compose.FrostConfirmModal
 import pro.depworks.frostmost.ui.compose.FrostEmptyNote
+import pro.depworks.frostmost.ui.compose.FrostListGroup
 import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostTextButton
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostSurface
-import pro.depworks.frostmost.ui.compose.FrostSwitch
 import pro.depworks.frostmost.ui.compose.NavigationBarsBottomPadding
-import pro.depworks.frostmost.ui.compose.SettingsCard
-import pro.depworks.frostmost.ui.compose.SettingsDivider
+import pro.depworks.frostmost.ui.compose.SettingsMenuItem
+import pro.depworks.frostmost.ui.compose.SettingsSwitchItem
 import pro.depworks.frostmost.ui.compose.frostActionColors
-import pro.depworks.frostmost.ui.compose.frostCardColors
 import pro.depworks.frostmost.ui.compose.frostInnerColors
 import pro.depworks.frostmost.ui.compose.muted
 import pro.depworks.frostmost.ui.compose.verticalScrollbar
@@ -264,20 +262,22 @@ fun PerAppProxyScreen(
             if (!showSearch) {
                 item(key = "mode") {
                     Column(Modifier.padding(horizontal = FrostSpacing.screenH, vertical = FrostSpacing.l)) {
-                        SettingsCard {
-                            PerAppSwitchRow(
+                        FrostListGroup {
+                            SettingsSwitchItem(
                                 title = stringResource(R.string.per_app_proxy_settings_enable),
                                 checked = perAppProxyEnabled,
                                 onCheckedChange = onPerAppProxyChanged,
                             )
-                            SettingsDivider()
-                            PerAppSwitchRow(
+                            SettingsSwitchItem(
                                 title = stringResource(R.string.switch_bypass_apps_mode),
                                 checked = bypassApps,
                                 onCheckedChange = onBypassAppsChanged,
                             )
-                            SettingsDivider()
-                            PerAppInfoRow(onClick = onInfoClick)
+                            SettingsMenuItem(
+                                icon = painterResource(R.drawable.ic_about_24dp),
+                                title = stringResource(R.string.acc_per_app_proxy_information),
+                                onClick = onInfoClick,
+                            )
                         }
                     }
                 }
@@ -340,80 +340,6 @@ fun PerAppProxyScreen(
             dismissLabel = null,
             onConfirm = {},
             onDismiss = { showInfoDialog = false },
-        )
-    }
-}
-
-/**
- * One mode switch.
- *
- * The row is the single activation: it carries the label and the switch state, and the switch is
- * drawn with `onCheckedChange = null` so it cannot become a second focus target. The old screen put
- * a `Switch` next to a `Text` with no shared node, so TalkBack reached the label and the control as
- * two unrelated stops.
- */
-@Composable
-private fun PerAppSwitchRow(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    val colors = frostCardColors()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = FrostSpacing.rowHeight)
-            .clickable(
-                role = Role.Switch,
-                onClickLabel = title,
-                onClick = { onCheckedChange(!checked) },
-            )
-            .semantics(mergeDescendants = true) {
-                toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
-            }
-            .padding(horizontal = FrostSpacing.cardPadding, vertical = FrostSpacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(FrostSpacing.m),
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.content,
-            modifier = Modifier.weight(1f),
-        )
-        FrostSwitch(
-            checked = checked,
-            onCheckedChange = null,
-        )
-    }
-}
-
-/** The explanation row: the same weight as a toggle row, but it only opens the description. */
-@Composable
-private fun PerAppInfoRow(onClick: () -> Unit) {
-    val colors = frostCardColors()
-    val label = stringResource(R.string.acc_per_app_proxy_information)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = FrostSpacing.rowHeight)
-            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
-            .semantics(mergeDescendants = true) {}
-            .padding(horizontal = FrostSpacing.cardPadding, vertical = FrostSpacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(FrostSpacing.m),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.content,
-            modifier = Modifier.weight(1f),
-        )
-        Icon(
-            painter = painterResource(R.drawable.ic_about_24dp),
-            contentDescription = null,
-            tint = colors.muted(),
-            modifier = Modifier.size(22.dp),
         )
     }
 }

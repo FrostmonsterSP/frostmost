@@ -2,17 +2,11 @@ package pro.depworks.frostmost.ui.compose
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -36,25 +30,20 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import pro.depworks.frostmost.R
 
 /**
  * The settings rows of FrostMost.
  *
- * Every piece of a settings screen lives here for one reason: the old row was a stock Material list
- * item, and the old switch was `SwitchDefaults.colors` with only the *checked* colours configured.
+ * Every piece of a settings screen lives here for one reason: the old switch was `SwitchDefaults.colors` with only the *checked* colours configured.
  * That single omission is what produced an invisible control — the unchecked track stayed at
  * surfaceContainerHighest (#E8E5E8, 1.19:1 against the page) and the disabled variant dimmed to the
  * same tone, i.e. "чёрное на чёрном". Both are fixed below, in one place, for both themes.
  *
- * Structure: a [SettingsCard] groups rows into one plate with internal dividers; a [SettingsRow]
- * carries title, optional description and a trailing control; a [SettingsSwitchItem] builds a row
- * whose toggle state lives on the row itself.
+ * Structure: a [FrostListGroup] groups the rows, and every row here is a [FrostListItem]; what this
+ * file adds is the window a row opens and the switch it shows.
  *
  * Colour comes only from `MaterialTheme.colorScheme` / [FrostSurfaceColors], spacing only from
  * [FrostSpacing], radii only from [FrostRadius].
@@ -185,143 +174,7 @@ fun CollapsiblePreferenceGroupHeader(
     }
 }
 
-/**
- * A group of settings as one card: rows stack inside it and [SettingsDivider]s separate them.
- *
- * The card is `surface` on the `background` page, which is a real tone step in both themes
- * (#FFFFFF on #FCF8FA light, #1C1B1F on #141317 dark), so a group reads as a plate instead of a run
- * of grey lines.
- */
-@Composable
-fun SettingsCard(
-    modifier: Modifier = Modifier,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
-) {
-    FrostSurface(
-        colors = frostCardColors(),
-        modifier = modifier.fillMaxWidth(),
-        shape = FrostRadius.card,
-    ) {
-        Column(content = content)
-    }
-}
-
-/** The line between two rows of the same card, inset so it does not touch the rounded corners. */
-@Composable
-fun SettingsDivider(modifier: Modifier = Modifier) {
-    HorizontalDivider(
-        modifier = modifier.padding(horizontal = FrostSpacing.cardPadding),
-        thickness = 1.dp,
-        color = MaterialTheme.colorScheme.outlineVariant,
-    )
-}
-
-/** Vertical gap between two settings cards. */
-@Composable
-fun SettingsCardGap(modifier: Modifier = Modifier) {
-    Spacer(modifier = modifier.size(FrostSpacing.cardGap))
-}
-
 // ---------- rows ----------
-
-/**
- * One row: icon, title, optional description, trailing control.
- *
- * Accessibility: a row that activates merges its descendants into one node, so a screen reader
- * reads the title and its description as one item and never stops on the label. A toggle page also
- * passes [toggleState], so the merged node is announced as a switch with its on/off state, and as
- * unavailable when it is disabled; the descendant [Switch] is drawn with a null callback and therefore adds no second stop.
- *
- * The icon is decorative (`contentDescription = null`): inside a merged row its meaning is already
- * carried by the title, and outside one no row exists to be named by it.
- */
-@Composable
-private fun SettingsRow(
-    icon: Painter?,
-    title: String,
-    description: String?,
-    enabled: Boolean,
-    onClick: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-    toggleState: Boolean? = null,
-    horizontalInset: Dp = FrostSpacing.cardPadding,
-    trailing: @Composable (() -> Unit)? = null,
-) {
-    val colors = frostCardColors()
-    val titleColor = if (enabled) colors.content else colors.muted()
-    val detailColor = if (enabled) colors.muted() else colors.muted().copy(alpha = DETAIL_DISABLED_ALPHA)
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = FrostSpacing.rowHeight)
-            .then(
-                when {
-                    onClick == null -> Modifier.semantics(mergeDescendants = true) {}
-                    toggleState != null -> Modifier.toggleable(
-                        value = toggleState,
-                        enabled = enabled,
-                        role = Role.Switch,
-                        onValueChange = { onClick() },
-                    )
-                    else -> Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                }
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .padding(
-                    start = horizontalInset,
-                    end = if (trailing != null) FrostSpacing.m else horizontalInset,
-                    top = FrostSpacing.m,
-                    bottom = FrostSpacing.m,
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (icon != null) {
-                Icon(
-                    painter = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                    tint = colors.muted(),
-                )
-                Spacer(modifier = Modifier.width(FrostSpacing.m))
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = titleColor,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (!description.isNullOrEmpty()) {
-                    Spacer(modifier = Modifier.size(FrostSpacing.xxs))
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = detailColor,
-                        maxLines = 8,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-        if (trailing != null) {
-            Box(
-                modifier = Modifier.padding(end = horizontalInset, top = FrostSpacing.s, bottom = FrostSpacing.s),
-                contentAlignment = Alignment.Center,
-            ) {
-                trailing()
-            }
-        }
-    }
-}
-
-/** Description text that is already a secondary tone keeps its readings when the row is disabled. */
-private const val DETAIL_DISABLED_ALPHA = 0.70f
 
 /**
  * A row that opens an input dialog. The description shows the current value, or a mask for a
@@ -345,10 +198,10 @@ fun SettingsEditItem(
         value.ifEmpty { null }
     }
 
-    SettingsRow(
+    FrostListItem(
         icon = icon,
         title = title,
-        description = description,
+        note = description,
         enabled = enabled,
         onClick = { showDialog = true },
         modifier = modifier
@@ -397,10 +250,10 @@ fun SettingsListItem(
     val selectedOption = options.find { it.second == selectedValue } ?: options.firstOrNull()
     val summary = selectedOption?.first.orEmpty()
 
-    SettingsRow(
+    FrostListItem(
         icon = icon,
         title = title,
-        description = summary.ifEmpty { null },
+        note = summary.ifEmpty { null },
         enabled = enabled,
         onClick = { showDialog = true },
         modifier = modifier
@@ -427,10 +280,10 @@ fun SettingsMenuItem(
     modifier: Modifier = Modifier,
     subtitle: String? = null
 ) {
-    SettingsRow(
+    FrostListItem(
         icon = icon,
         title = title,
-        description = subtitle,
+        note = subtitle,
         enabled = true,
         onClick = onClick,
         modifier = modifier
@@ -441,7 +294,7 @@ fun SettingsMenuItem(
  * A row with a switch.
  *
  * The switch is drawn, never owned: `onCheckedChange` is null so the component contributes no
- * second focus target, and the row carries `Role.Switch` plus `toggleableState`. The one activation
+ * second focus target, and the row carries `Role.Switch` and its state. The one activation
  * path calls [onCheckedChange] with the flipped value.
  */
 @Composable
@@ -453,18 +306,18 @@ fun SettingsSwitchItem(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    /** Side padding of the row; a form card or a dialog already pads its content and passes zero. */
-    horizontalInset: Dp = FrostSpacing.cardPadding,
+    /** The row stands on the card of a form, which pads its content itself. */
+    inForm: Boolean = false,
 ) {
-    SettingsRow(
+    FrostListItem(
         icon = icon,
         title = title,
-        description = summary,
+        note = summary,
         enabled = enabled,
         onClick = { onCheckedChange(!checked) },
         modifier = modifier,
-        toggleState = checked,
-        horizontalInset = horizontalInset,
+        checked = checked,
+        inForm = inForm,
         trailing = {
             FrostSwitch(
                 checked = checked,

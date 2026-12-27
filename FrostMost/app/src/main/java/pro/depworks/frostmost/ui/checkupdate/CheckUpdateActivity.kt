@@ -40,7 +40,7 @@ import pro.depworks.frostmost.R
 import pro.depworks.frostmost.handler.UpdateSource
 import pro.depworks.frostmost.handler.storePageUri
 import pro.depworks.frostmost.ui.compose.AppTopBar
-import pro.depworks.frostmost.ui.compose.FrostCardGroup
+import pro.depworks.frostmost.ui.compose.FrostListGroup
 import pro.depworks.frostmost.ui.compose.FrostModal
 import pro.depworks.frostmost.ui.compose.FrostPrimaryButton
 import pro.depworks.frostmost.ui.compose.FrostSpacing
@@ -174,7 +174,7 @@ fun CheckUpdateScreen(
             verticalArrangement = Arrangement.spacedBy(FrostSpacing.cardGap),
         ) {
             installSource?.let { source ->
-                FrostCardGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
+                FrostListGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
                     if (source.kind.isStore) {
                         SettingsMenuItem(
                             icon = painterResource(R.drawable.ic_check_update_24dp),

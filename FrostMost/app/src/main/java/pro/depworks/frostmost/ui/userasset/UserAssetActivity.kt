@@ -59,6 +59,7 @@ import pro.depworks.frostmost.ui.compose.FrostActionModal
 import pro.depworks.frostmost.ui.compose.FrostCardGroup
 import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
 import pro.depworks.frostmost.ui.compose.FrostEmptyNote
+import pro.depworks.frostmost.ui.compose.FrostListGroup
 import pro.depworks.frostmost.ui.compose.FrostSectionTitle
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.SettingsListItem
@@ -324,7 +325,7 @@ internal fun UserAssetScreen(
             verticalArrangement = Arrangement.spacedBy(FrostSpacing.s),
         ) {
             item(key = "geo_source") {
-                FrostCardGroup {
+                FrostListGroup {
                     SettingsListItem(
                         title = stringResource(R.string.asset_geo_files_sources),
                         entries = geoFilesSourcesList,

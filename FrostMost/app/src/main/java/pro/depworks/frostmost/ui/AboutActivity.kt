@@ -34,6 +34,7 @@ import pro.depworks.frostmost.R
 import pro.depworks.frostmost.core.CoreNativeManager
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostCardGroup
+import pro.depworks.frostmost.ui.compose.FrostListGroup
 import pro.depworks.frostmost.ui.compose.FrostModal
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.NavigationBarsSpacer
@@ -92,7 +93,7 @@ fun AboutScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(FrostSpacing.cardGap),
         ) {
-            FrostCardGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
+            FrostListGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_source_code_24dp),
                     title = stringResource(R.string.title_source_code),
@@ -109,7 +110,7 @@ fun AboutScreen(
                     onClick = onTranslatorsClick
                 )
             }
-            FrostCardGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
+            FrostListGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_feedback_24dp),
                     title = stringResource(R.string.title_pref_feedback),

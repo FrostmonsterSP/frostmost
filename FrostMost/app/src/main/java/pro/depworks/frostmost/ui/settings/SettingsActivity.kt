@@ -26,11 +26,11 @@ import androidx.compose.ui.text.style.TextAlign
 import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.ui.compose.FrostChoiceModal
 import pro.depworks.frostmost.ui.compose.FrostConfirmModal
+import pro.depworks.frostmost.ui.compose.FrostListGroup
 import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostSearchField
 import pro.depworks.frostmost.ui.compose.LocalDarkTheme
 import pro.depworks.frostmost.ui.compose.PreferenceGroupHeader
-import pro.depworks.frostmost.ui.compose.frostCardColors
 import pro.depworks.frostmost.ui.main.accentColor
 import pro.depworks.frostmost.ui.main.scene.HomeSceneKind
 import pro.depworks.frostmost.ui.main.scene.HomeScenePreview
@@ -76,8 +76,6 @@ import pro.depworks.frostmost.ui.compose.CollapsiblePreferenceGroupHeader
 import pro.depworks.frostmost.ui.compose.FrostScreenPadding
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.HomeMotionEnterSpec
-import pro.depworks.frostmost.ui.compose.SettingsCard
-import pro.depworks.frostmost.ui.compose.SettingsDivider
 import pro.depworks.frostmost.ui.compose.SettingsMenuItem
 import pro.depworks.frostmost.ui.compose.ThemeManager
 import pro.depworks.frostmost.ui.compose.verticalScrollbar
@@ -740,7 +738,6 @@ fun SettingsScreen(
                 onQueryChange = { search = it },
                 label = stringResource(R.string.settings_search),
                 modifier = Modifier.fillMaxWidth(),
-                colors = frostCardColors(),
             )
             when {
                 found == null -> SettingsGrid {
@@ -845,13 +842,10 @@ private fun sceneLabel(kind: HomeSceneKind?): Int = when (kind) {
 private fun SettingsSection(section: SettingsSectionRows) {
     Column {
         PreferenceGroupHeader(stringResource(section.title))
-        SettingsCard {
-            section.rows.forEachIndexed { index, row ->
+        FrostListGroup {
+            section.rows.forEach { row ->
                 // A dialog opened from a row belongs to that row, whatever the search leaves above it.
-                key(row.title) {
-                    if (index > 0) SettingsDivider()
-                    row.content()
-                }
+                key(row.title) { row.content() }
             }
         }
     }

@@ -38,7 +38,7 @@ import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostActionModal
-import pro.depworks.frostmost.ui.compose.FrostCardGroup
+import pro.depworks.frostmost.ui.compose.FrostListGroup
 import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
 import pro.depworks.frostmost.ui.compose.FrostInputModal
 import pro.depworks.frostmost.ui.compose.FrostSpacing
@@ -231,7 +231,7 @@ fun BackupScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(FrostSpacing.cardGap),
         ) {
-            FrostCardGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
+            FrostListGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_backup_24dp),
                     title = stringResource(R.string.title_configuration_backup),
@@ -248,7 +248,7 @@ fun BackupScreen(
                     onClick = { showRestoreDialog = true }
                 )
             }
-            FrostCardGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
+            FrostListGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_delete_24dp),
                     title = stringResource(R.string.title_profile_storage_cleanup),

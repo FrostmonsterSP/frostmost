@@ -308,7 +308,7 @@ internal abstract class BaseServerSection(environment: SectionEnvironment) : Sec
 
             if (state.streamSecurity == TLS) {
                 SettingsSwitchItem(
-                    horizontalInset = FrostSpacing.xs,
+                    inForm = true,
                     title = stringResource(R.string.server_lab_allow_insecure),
                     checked = state.allowInsecure,
                     onCheckedChange = { state.allowInsecure = it }

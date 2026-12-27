@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pro.depworks.frostmost.AppConfig
@@ -50,6 +49,7 @@ import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostActionModal
 import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
 import pro.depworks.frostmost.ui.compose.FrostEmptyNote
+import pro.depworks.frostmost.ui.compose.FrostListGroup
 import pro.depworks.frostmost.ui.compose.FrostModal
 import pro.depworks.frostmost.ui.compose.FrostModalGroup
 import pro.depworks.frostmost.ui.compose.FrostModalItem
@@ -260,19 +260,17 @@ fun SubSettingScreen(
 
         FrostModal(title = stringResource(R.string.title_sub_update), onDismiss = { showUpdateDialog = false }) {
             // The window scrolls by itself: three rows with explanations can be taller than a phone.
-            Column {
+            FrostListGroup {
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_sub_update),
                     checked = updateSubscription,
                     onCheckedChange = { updateSubscription = it },
-                    horizontalInset = 0.dp
                 )
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_auto_test_after_update_subscription),
                     summary = stringResource(R.string.summary_pref_auto_test_after_update_subscription),
                     checked = autoTestAfterUpdateSubscription,
                     onCheckedChange = { autoTestAfterUpdateSubscription = it },
-                    horizontalInset = 0.dp
                 )
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_auto_sort_after_test),
@@ -280,7 +278,6 @@ fun SubSettingScreen(
                     checked = autoSortAfterTest,
                     enabled = autoTestAfterUpdateSubscription,
                     onCheckedChange = { autoSortAfterTest = it },
-                    horizontalInset = 0.dp
                 )
             }
             Row(

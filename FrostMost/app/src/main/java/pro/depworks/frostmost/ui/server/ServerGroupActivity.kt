@@ -303,7 +303,7 @@ fun ServerGroupScreen(
                 if (supportsObservatory) {
                     FrostFormSection(title = stringResource(R.string.title_policy_group_test_outbounds)) {
                         SettingsSwitchItem(
-                            horizontalInset = FrostSpacing.xs,
+                            inForm = true,
                             title = stringResource(R.string.title_policy_group_test_outbounds),
                             checked = testOutbounds,
                             onCheckedChange = { testOutbounds = it }

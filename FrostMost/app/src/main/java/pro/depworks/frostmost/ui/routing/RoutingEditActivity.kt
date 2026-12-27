@@ -293,7 +293,7 @@ fun RoutingEditScreen(
                     title = stringResource(R.string.routing_settings_locked),
                     checked = locked,
                     onCheckedChange = { locked = it },
-                    horizontalInset = FrostSpacing.xs,
+                    inForm = true,
                 )
             }
             FrostFormSection(title = stringResource(R.string.routing_section_conditions)) {
