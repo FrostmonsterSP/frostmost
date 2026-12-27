@@ -143,6 +143,7 @@ private fun FrostModalScope.AddSheetContent(
                 iconRes = if (shownFailure != null) R.drawable.ic_refresh_24dp else R.drawable.ic_add_24dp,
                 enabled = kind != null && kind != ImportKind.Invalid,
                 isPrimary = true,
+                iconOnly = !LocalHomeAddLabelled.current,
                 onClick = { onAction(MainAction.ApplyImport(text)) },
             ),
         )

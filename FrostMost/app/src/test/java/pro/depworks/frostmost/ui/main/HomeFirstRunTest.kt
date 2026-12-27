@@ -24,17 +24,17 @@ class HomeFirstRunTest : ComposeTestCase() {
         compose.activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", address))
         compose.setContent { MaterialTheme { HomeFirstRun(null, { actions += it }, {}) } }
 
-        compose.onNodeWithText(text(R.string.home_first_paste)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.home_first_paste)).performClick()
         // The address is recognized on a background thread.
         repeat(10) {
             Thread.sleep(50)
             compose.waitForIdle()
         }
         compose.onNodeWithText(address).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.home_add)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.home_add)).performClick()
         assertEquals(listOf<MainAction>(MainAction.ApplyImport(address)), actions)
 
         compose.onNodeWithContentDescription(text(R.string.acc_clear_field)).performClick()
-        compose.onNodeWithText(text(R.string.home_first_paste)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.home_first_paste)).assertIsDisplayed()
     }
 }

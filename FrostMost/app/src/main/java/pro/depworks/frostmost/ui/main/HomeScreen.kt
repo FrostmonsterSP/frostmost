@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -102,7 +103,6 @@ import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostSurface
 import pro.depworks.frostmost.ui.compose.FrostSurfaceColors
 import pro.depworks.frostmost.ui.compose.FrostSpacing
-import pro.depworks.frostmost.ui.compose.FrostPrimaryButton
 import pro.depworks.frostmost.ui.compose.HomeMotionEmphasisColorSpec
 import pro.depworks.frostmost.ui.compose.LocalDarkTheme
 import pro.depworks.frostmost.ui.compose.LocalFrostWindowScheme
@@ -203,7 +203,12 @@ internal fun HomeScreen(
     val windowScheme = remember(onAccent, filled, scheme, danger, navigator.selected) {
         if (onAccent && navigator.selected == null) homeWindowScheme(scheme, filled, danger) else null
     }
-    CompositionLocalProvider(LocalFrostWindowClass provides windowClass, LocalFrostWindowScheme provides windowScheme) {
+    val addLabelled = with(LocalDensity.current) { homeAddIsLabelled(windowSize.width.toDp(), fontScale) }
+    CompositionLocalProvider(
+        LocalFrostWindowClass provides windowClass,
+        LocalFrostWindowScheme provides windowScheme,
+        LocalHomeAddLabelled provides addLabelled,
+    ) {
         var sheet by rememberSaveable { mutableStateOf<HomeSheet?>(null) }
         // A clipboard, QR or file result arrives after the Add sheet closed: reopen it with the text and its type.
         LaunchedEffect(uiState.importDraft) { if (uiState.importDraft != null) sheet = HomeSheet.Add }
@@ -469,8 +474,8 @@ private fun SystemBarIcons(darkIcons: Boolean) {
 
 /**
  * The name of the app, the menu, the bell of the provider's message and "Add". The state of the connection is the
- * card's to tell. The label of
- * "Add" gives way first; the name is only made smaller, and leaves when it does not fit even then.
+ * card's to tell. "Add" has its label only where [homeAddIsLabelled] allows it and the name fits beside it; the name is
+ * only made smaller, and leaves when it does not fit even then.
  */
 @Composable
 private fun HomeTopBar(
@@ -493,7 +498,7 @@ private fun HomeTopBar(
             // The bell.
             (FrostSpacing.touchTarget + FrostSpacing.m)
         val addGrowth = ADD_GLYPH + FrostSpacing.xs + addLabel + FrostSpacing.m * 2 - FrostSpacing.touchTarget
-        val labelled = fit.width(name, full) + addGrowth <= room
+        val labelled = LocalHomeAddLabelled.current && fit.width(name, full) + addGrowth <= room
         val style = fit.shrunk(listOf(name), full, room)
         Row(
             Modifier
@@ -514,6 +519,18 @@ private fun HomeTopBar(
         }
     }
 }
+
+/** The narrowest window that writes "Add" out, at the normal text size. */
+private val ADD_LABEL_MIN_WIDTH = 720.dp
+
+/**
+ * Whether the buttons "Add" of the home screen and its windows are written out. A phone held upright, a small window on
+ * its side and large text get the icon alone, everywhere at once: large text makes a window as narrow as a smaller one.
+ */
+internal fun homeAddIsLabelled(windowWidth: Dp, fontScale: Float): Boolean = windowWidth / fontScale >= ADD_LABEL_MIN_WIDTH
+
+/** The answer of [homeAddIsLabelled] for the window of the app. */
+internal val LocalHomeAddLabelled = staticCompositionLocalOf { false }
 
 /** The glyph beside the "Add" label. */
 private val ADD_GLYPH = 18.dp
@@ -569,11 +586,7 @@ private fun HomeEmpty(onAdd: () -> Unit) {
     ) {
         Text(stringResource(R.string.home_empty), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.home_empty_hint), style = MaterialTheme.typography.bodyMedium)
-        FrostPrimaryButton(
-            label = stringResource(R.string.home_add),
-            icon = painterResource(R.drawable.ic_add_24dp),
-            onClick = onAdd,
-        )
+        AddButton(onAccent = false, labelled = LocalHomeAddLabelled.current, onClick = onAdd)
     }
 }
 

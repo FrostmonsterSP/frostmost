@@ -37,6 +37,17 @@ class HomeWindowTest {
     }
 
     @Test
+    fun addIsWrittenOutOnlyInAWideWindowWithNormalText() {
+        for (upright in listOf(320, 360, 411, 600)) assertFalse(homeAddIsLabelled(upright.dp, 1f))
+        // On its side: a small screen and large text are narrow too.
+        assertFalse(homeAddIsLabelled(640.dp, 1f))
+        assertFalse(homeAddIsLabelled(843.dp, 1.3f))
+        assertTrue(homeAddIsLabelled(843.dp, 1f))
+        assertTrue(homeAddIsLabelled(960.dp, 1f))
+        assertTrue(homeAddIsLabelled(1280.dp, 1.3f))
+    }
+
+    @Test
     fun onlyAWideWindowTooLowForTheColumnAndThePicturePutsTheBlocksBesideTheCard() {
         fun beside(wide: Boolean, column: Int) = homeBesideCard(wide, column, pictureRoom = 112, pageHeight = 400)
         assertTrue(beside(wide = true, column = 289))

@@ -178,12 +178,16 @@ internal fun FrostTextField(
     }
 }
 
-/** The button that belongs to the text of a field. [isPrimary] is for the one filled action of a screen or a window. */
+/**
+ * The button that belongs to the text of a field. [isPrimary] is for the one filled action of a screen or a window. With
+ * [iconOnly] the [label] is only spoken, even where the line has room for it.
+ */
 internal class FrostFieldAction(
     val label: String,
     @param:DrawableRes val iconRes: Int,
     val enabled: Boolean = true,
     val isPrimary: Boolean = false,
+    val iconOnly: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -215,7 +219,7 @@ private fun FrostFieldRow(action: FrostFieldAction, field: @Composable (Modifier
                 onClickLabel = action.label,
                 enabled = action.enabled,
             ) {
-                if (labelled) {
+                if (labelled && !action.iconOnly) {
                     Text(action.label, Modifier.align(Alignment.Center).padding(horizontal = FrostSpacing.l), style = style, maxLines = 1)
                 } else {
                     Icon(painterResource(action.iconRes), contentDescription = action.label, modifier = Modifier.align(Alignment.Center))

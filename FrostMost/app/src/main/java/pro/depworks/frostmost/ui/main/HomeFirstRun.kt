@@ -66,6 +66,7 @@ internal fun HomeFirstRun(
     val failure = failed?.takeIf { it.url == text.trim() }?.reason
     val canAdd = kind != null && kind != ImportKind.Invalid
     val context = LocalContext.current
+    val iconOnly = !LocalHomeAddLabelled.current
     val add = { if (canAdd) onAction(MainAction.ApplyImport(text)) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -106,13 +107,13 @@ internal fun HomeFirstRun(
                     // One node in every state, so the remote stays on it and adds what it has just pasted.
                     action = when {
                         text.isBlank() || kind == ImportKind.Invalid -> FrostFieldAction(
-                            stringResource(R.string.home_first_paste), R.drawable.ic_paste_24dp, isPrimary = true,
+                            stringResource(R.string.home_first_paste), R.drawable.ic_paste_24dp, isPrimary = true, iconOnly = iconOnly,
                         ) { text = clipboardText(context) }
                         failure != null -> FrostFieldAction(
-                            stringResource(R.string.home_import_retry), R.drawable.ic_refresh_24dp, isPrimary = true,
+                            stringResource(R.string.home_import_retry), R.drawable.ic_refresh_24dp, isPrimary = true, iconOnly = iconOnly,
                         ) { onAction(MainAction.RetryImport) }
                         else -> FrostFieldAction(
-                            stringResource(R.string.home_add), R.drawable.ic_add_24dp, isPrimary = true, onClick = add,
+                            stringResource(R.string.home_add), R.drawable.ic_add_24dp, isPrimary = true, iconOnly = iconOnly, onClick = add,
                         )
                     },
                     isError = kind == ImportKind.Invalid || failure != null,
