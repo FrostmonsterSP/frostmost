@@ -341,8 +341,11 @@ them, and do not write a new clickable-plus-background combination by hand.
 
 ## Group order and the card's rails (learned the hard way)
 
-- The internal default group (`AppConfig.DEFAULT_SUBSCRIPTION_ID`, remarks `"Default"`) is storage for
-  servers without a subscription, not a group the user added, and must sort **last**. The rule lives in
+- The app has no groups for the user: there are subscriptions and "Manual". Everything the user adds goes to Manual
+  (`isManualGroup`, `handler/ManualServers.kt`), whatever card is open. The servers of a subscription are selected, tested
+  and shared, never edited, deleted or sorted: the next update would erase the change.
+- The internal default group (`AppConfig.DEFAULT_SUBSCRIPTION_ID`, remarks `"Default"`) is the storage of Manual,
+  not a group the user added, and must sort **last**. The rule lives in
   `handler/SubscriptionGroupOrder.kt` and is applied where a group is **added**
   (`MmkvManager.encodeSubscription`). Applying it only where the default group is *created* does not
   work: on a fresh install it is the only group, and the import that breaks the order happens later.
@@ -361,7 +364,8 @@ them, and do not write a new clickable-plus-background combination by hand.
 - `MMKV` handles are static, so JVM suites that touch `MmkvManager` must share one stubbing of them —
   extend `MmkvStorageTestCase`, which installs the handles once. Two suites that each `reset` and
   re-stub the same mocks in `@BeforeEach` silently cancel each other, and the failure shows up as a
-  different suite breaking depending on run order.
+  different suite breaking depending on run order. A test that needs a storage that remembers what was written uses
+  `InMemoryStorage.install()`; never use both in one suite.
 
 ## Device checks in this worktree
 
@@ -392,8 +396,13 @@ the file's timestamp before installing it.
 
 ## Current fork behavior and versioning
 
-- The home row “Приложения” offers three modes over the two existing keys (`pref_per_app_proxy`,
-  `pref_bypass_apps`) and displays the current one. The default routing preset for a new install is Russia.
+- Rules, the mode of the apps and their list belong to a subscription or to Manual (`GroupSettings`, one record each per
+  group). Those of the selected server's group are in force; a change of another group must not restart the VPN. The common
+  keys of 1.1.1 are only read, for a group without a record: never write or delete them. Create a subscription through
+  `SettingsManager.createSubscription`, which gives it the preset Russia and the VPN for all apps.
+- `GroupLists` loads both lists, over HTTPS only. The provider names them in `FrostMost-Routing-URL` and
+  `FrostMost-Split-Apps-URL`; an address the user typed is never replaced. Every change by the user sets `isProtected`, and a
+  protected list is not updated. There is no merge and no common setting on top.
 - Traffic and expiry alerts are on by default only for a new install (`SettingsManager.ensureDefaultSettings`);
   an existing install keeps what it had. “Reset settings” clears only `RESETTABLE_KEYS`: a new setting on the
   settings page must be added there, and data (subscriptions, servers, rules, chosen apps) must not.
@@ -408,12 +417,12 @@ the file's timestamp before installing it.
 - The dynamic proxy port is chosen only where the daemon accepts a start (`CoreServiceManager.acceptStart`) and stored
   for all processes. Never keep it in memory or refresh it elsewhere: the running core would be on another port.
 - New server subscriptions default to automatic updates every 120 minutes. An explicit user choice
-  must survive save/load. The split-app URL is global, HTTPS-only, and supplies exact Android package
-  names, one per line. A rejected or empty response must retain the previously applied selection.
-  The applied selection enables bypass and must reach a running VPN through service restart.
+  must survive save/load. A list of apps supplies exact Android package names, one per line. A rejected or empty
+  response of either list must retain the former one. An applied list of apps enables bypass, and a running VPN of that
+  group must get the change through a service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.1.1` (code 775); `1.0.2` was never released. `develop` holds `1.2rc3` (778); its
+- The latest release is `1.1.1` (code 775); `1.0.2` was never released. `develop` holds `1.2rc4` (779); its
   next build needs a higher code and an `rc` name: `develop` does not publish a release name. A hotfix of an older version
   needs a code below the one in `develop`, or unstable builds are offered it.
 - The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.
