@@ -279,7 +279,8 @@ them, and do not write a new clickable-plus-background combination by hand.
   `SegmentedListItem`. The comment there names when to drop the pin.
 - `FrostTextField` in `FormFields.kt` is the one labelled text field. Do not go back to a filled
   `OutlinedTextField`: its label cuts a gap that shows the page colour, and a two-line label covers
-  the value.
+  the value. A button that acts on the text of a field is its `action` (`FrostFieldAction`), on the same line; never put it
+  under the field.
 - `Icon` tints with `LocalContentColor` unless told otherwise, so a white vector outside a
   `FrostSurface` comes out in the page's `onBackground`.
 - Theme wiring lives in `Theme.kt` (`FrostTypography`, `FrostShapesForComposition`, `LocalStatusColors`).
