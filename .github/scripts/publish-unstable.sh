@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Replaces the one unstable release, tagged `unstable`, with the build in FILES_DIR.
+# Replaces the unstable release, tagged `unstable`, with the build in FILES_DIR and deletes every other
+# prerelease with its tag: the repository keeps one unstable build. Stable releases are never touched.
 #
 # Usage: publish-unstable.sh FILES_DIR
 # FILES_DIR holds the APKs, their signatures, the public key and update.json.
@@ -80,9 +81,30 @@ publish() { # TARGET
     -F draft=false -F prerelease=true -f make_latest=false --jq .html_url
 }
 
+# Runs only after the publication, so a failure here never costs the new release; the next push tries again.
+delete_older_builds() {
+  local tags tag
+  # The tag is excluded as well as the id: a stale answer may still list the replaced release, and deleting
+  # that one by its tag would remove the new release.
+  if ! tags=$(gh api --paginate "$RELEASES?per_page=100" \
+    --jq ".[] | select(.prerelease and (.draft | not) and .id != $ID and .tag_name != \"$TAG\") | .tag_name"); then
+    echo "::warning::Could not list the older unstable releases; they stay."
+    return 0
+  fi
+  while IFS= read -r tag; do
+    [ -n "$tag" ] || continue
+    if gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes < /dev/null; then
+      echo "Deleted the older unstable release $tag."
+    else
+      echo "::warning::The older unstable release $tag or its tag was not deleted."
+    fi
+  done <<< "$tags"
+}
+
 # No release is published from here on, so a refusal must not end the run at once.
 for attempt in 1 2 3; do
   if publish "$GITHUB_SHA"; then
+    delete_older_builds
     exit 0
   fi
   echo "::warning::Publication attempt $attempt failed."
@@ -92,3 +114,4 @@ done
 DEFAULT_BRANCH=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
 publish "$DEFAULT_BRANCH" || fail "The unstable release is missing. Publish the draft $DRAFT_TAG by hand with the tag $TAG."
 echo "::warning::The tag $TAG names $DEFAULT_BRANCH instead of $GITHUB_SHA."
+delete_older_builds
