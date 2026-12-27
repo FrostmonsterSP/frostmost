@@ -24,8 +24,8 @@ android {
         applicationId = property("fork.applicationId") as String
         minSdk = 24
         targetSdk = 37
-        versionCode = 775
-        versionName = "1.1.1"
+        versionCode = 776
+        versionName = "1.2rc1"
 
         buildConfigField("String", "FORK_APPLICATION_ID", "\"${property("fork.applicationId")}\"")
         buildConfigField("String", "LINK_SCHEME", "\"${property("fork.linkScheme")}\"")
@@ -256,6 +256,9 @@ dependencies {
     // The tests of the services: Robolectric runs under JUnit 4 only.
     testImplementation(libs.robolectric)
     testImplementation(libs.junit4)
+    // The tests of the windows and of the home page: Compose on Robolectric.
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     testRuntimeOnly(libs.junit.vintage.engine)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 }
