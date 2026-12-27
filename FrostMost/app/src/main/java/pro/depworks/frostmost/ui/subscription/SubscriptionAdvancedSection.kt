@@ -17,7 +17,7 @@ import pro.depworks.frostmost.ui.compose.FrostFormSection
 
 /**
  * What few subscriptions need, folded into one row: the filter of the servers, what the request of an update carries, and
- * the entry and exit proxies of the chain.
+ * the entry and exit proxies of the chain. "Manual" ([isManual]) downloads nothing, so it has the chain alone.
  */
 @Composable
 internal fun SubscriptionAdvancedSection(
@@ -32,6 +32,7 @@ internal fun SubscriptionAdvancedSection(
     onRequestHeadersChange: (String) -> Unit,
     onPrevProfileChange: (String) -> Unit,
     onNextProfileChange: (String) -> Unit,
+    isManual: Boolean = false,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(FrostSpacing.cardGap)) {
@@ -41,10 +42,12 @@ internal fun SubscriptionAdvancedSection(
             onExpandedChange = { expanded = it },
         )
         if (expanded) {
-            FrostFormSection(title = stringResource(R.string.sub_section_download)) {
-                FormTextField(stringResource(R.string.sub_setting_filter), filter, onFilterChange)
-                FormTextField(stringResource(R.string.sub_setting_user_agent), userAgent, onUserAgentChange)
-                FormTextField(stringResource(R.string.sub_setting_request_headers), requestHeaders, onRequestHeadersChange)
+            if (!isManual) {
+                FrostFormSection(title = stringResource(R.string.sub_section_download)) {
+                    FormTextField(stringResource(R.string.sub_setting_filter), filter, onFilterChange)
+                    FormTextField(stringResource(R.string.sub_setting_user_agent), userAgent, onUserAgentChange)
+                    FormTextField(stringResource(R.string.sub_setting_request_headers), requestHeaders, onRequestHeadersChange)
+                }
             }
             FrostFormSection(title = stringResource(R.string.server_title_proxy_chain)) {
                 FormDropdownField(

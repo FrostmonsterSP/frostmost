@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.enums.RoutingType
+import pro.depworks.frostmost.handler.isManualGroup
 import pro.depworks.frostmost.ui.compose.FrostChoiceModal
 import pro.depworks.frostmost.ui.compose.FrostModal
 import pro.depworks.frostmost.ui.compose.FrostRadius
@@ -301,7 +302,7 @@ internal fun ServersWindow(
         if (commands) {
             FrostActionModal(
                 title = stringResource(R.string.home_servers_menu),
-                actions = serversCommands(isTesting, isRunning),
+                actions = serversCommands(isTesting, isRunning, isManualGroup(groupId)),
                 labelRes = { it.labelRes },
                 danger = { it.isDanger },
                 onSelected = { action ->

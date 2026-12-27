@@ -95,6 +95,10 @@ class MainActivity : HelperBaseComponentActivity() {
         val restart = SettingsChangeManager.consumeRestartService()
         val refresh = SettingsChangeManager.consumeSetupGroupTab()
         mainViewModel.refreshUiSettings()
+        // Only "Manual" has servers to edit, so a saved one is seen there.
+        if (action == ProfileEditorResult.ACTION_SAVED) {
+            mainViewModel.onAction(MainAction.SelectGroup(AppConfig.DEFAULT_SUBSCRIPTION_ID))
+        }
         if (refresh || action != null) mainViewModel.onAction(MainAction.RefreshGroups)
         if (restart || savedSelection || data?.getBooleanExtra(ProfileEditorResult.EXTRA_RESTART_SERVICE, false) == true) {
             LauncherManager.restartService(this)
@@ -309,7 +313,9 @@ class MainActivity : HelperBaseComponentActivity() {
                 putExtra("createConfigType", createConfigType)
             }
         }.apply {
-            putExtra("subscriptionId", mainViewModel.uiState.value.selectedGroupId)
+            // What the user adds never goes into a subscription, whichever card is open.
+            putExtra("subscriptionId", AppConfig.DEFAULT_SUBSCRIPTION_ID)
+            putExtra(ServerGroupActivity.EXTRA_MEMBERS_OF, mainViewModel.uiState.value.selectedGroupId)
         }
         navigator?.open(intent, MainDestination.Subscriptions)
     }
@@ -364,7 +370,6 @@ class MainActivity : HelperBaseComponentActivity() {
             putExtra("guid", guid)
             putExtra("isRunning", mainViewModel.uiState.value.isRunning)
             putExtra("createConfigType", profile.configType.value)
-            putExtra("subscriptionId", mainViewModel.uiState.value.selectedGroupId)
         }
         navigator?.open(intent, MainDestination.Subscriptions)
     }

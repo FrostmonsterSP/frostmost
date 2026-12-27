@@ -646,11 +646,12 @@ object ProfileConfigManager {
     }
 
     /**
-     * Sorts servers by test results for a subscription.
+     * Sorts servers by test results. Only "Manual" is sorted: the order of a subscription is its provider's.
      *
      * @param subId The subscription ID.
      */
     fun sortByTestResultsForSub(subId: String) {
+        if (!isManualGroup(subId)) return
         val serverList = MmkvManager.decodeServerList(subId)
         if (serverList.isEmpty()) return
 

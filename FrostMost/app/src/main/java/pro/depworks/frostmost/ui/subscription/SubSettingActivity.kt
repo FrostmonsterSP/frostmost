@@ -44,6 +44,7 @@ import pro.depworks.frostmost.dto.entities.SubscriptionCache
 import pro.depworks.frostmost.extension.toast
 import pro.depworks.frostmost.handler.MmkvManager.rememberMmkvBool
 import pro.depworks.frostmost.handler.SettingsManager
+import pro.depworks.frostmost.handler.isManualGroup
 import pro.depworks.frostmost.handler.subscriptionDisplayName
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostActionModal
@@ -178,7 +179,7 @@ fun SubSettingScreen(
                 items = subscriptions,
                 key = { _, item -> item.guid }
             ) { _, subCache ->
-                ReorderableItem(reorderableState, key = subCache.guid) { isDragging ->
+                ReorderableItem(reorderableState, key = subCache.guid, enabled = !isManualGroup(subCache.guid)) { isDragging ->
                     ReorderableListItem(
                         scope = this,
                         isDragging = isDragging
@@ -276,7 +277,6 @@ fun SubSettingScreen(
                     title = stringResource(R.string.title_pref_auto_sort_after_test),
                     summary = stringResource(R.string.summary_pref_auto_sort_after_test),
                     checked = autoSortAfterTest,
-                    enabled = autoTestAfterUpdateSubscription,
                     onCheckedChange = { autoSortAfterTest = it },
                 )
             }
@@ -319,6 +319,7 @@ private fun SubscriptionRow(
     onEnabledChange: (Boolean) -> Unit,
 ) {
     val url = item.subscription.url
+    val isManual = isManualGroup(item.guid)
     val host = remember(url) { url.toUri().host.orEmpty() }
     val updated = Utils.formatTimestamp(item.subscription.lastUpdated)
     val editSubscriptionLabel = stringResource(R.string.acc_edit_subscription_named, remarks)
@@ -363,6 +364,8 @@ private fun SubscriptionRow(
                 )
             }
         }
+        // "Manual" cannot be deleted, turned off or shared, so its row only opens the editor.
+        if (isManual) return@Row
         IconButton(onClick = { menuOpen = true }) {
             Icon(painterResource(R.drawable.ic_more_vert_24dp), contentDescription = actionsLabel)
         }

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import pro.depworks.frostmost.AppConfig.DEFAULT_SUBSCRIPTION_ID
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.extension.toastError
 import pro.depworks.frostmost.extension.toastSuccess
@@ -27,7 +28,7 @@ class ScScannerActivity : HelperBaseComponentActivity() {
     private fun importQRcode() {
         launchQRCodeScanner { scanResult ->
             if (scanResult != null) {
-                val (count, countSub) = ProfileConfigManager.importBatchConfig(scanResult, "", false)
+                val (count, countSub) = ProfileConfigManager.importBatchConfig(scanResult, DEFAULT_SUBSCRIPTION_ID, true)
 
                 if (count + countSub > 0) {
                     toastSuccess(R.string.toast_success)

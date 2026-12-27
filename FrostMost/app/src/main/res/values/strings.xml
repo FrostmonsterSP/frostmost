@@ -218,7 +218,7 @@
     <string name="title_pref_auto_test_after_update_subscription">Auto test after updating subscription</string>
     <string name="summary_pref_auto_test_after_update_subscription">Automated testing takes a long time. If enabled, the task will run in the background; otherwise, it will run on the current page.</string>
     <string name="title_pref_auto_sort_after_test">Auto sort after testing</string>
-    <string name="summary_pref_auto_sort_after_test">Test results may not be accurate;</string>
+    <string name="summary_pref_auto_sort_after_test">Only in \"Manual\": the order of a subscription is set by its provider</string>
     <string name="title_pref_subscription_traffic_notification">Traffic running out</string>
     <string name="summary_pref_subscription_traffic_notification">Notify when a subscription uses 90% of its traffic or runs out.</string>
     <string name="title_pref_subscription_expiry_notification">Subscription expiry</string>

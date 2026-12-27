@@ -58,6 +58,7 @@ class SubEditActivity : SectionActivity() {
 
 internal class SubEditSection(environment: SectionEnvironment) : SectionController(environment) {
     private val editSubId by lazy { intent.getStringExtra("subId").orEmpty() }
+    private val isManual get() = editSubId == AppConfig.DEFAULT_SUBSCRIPTION_ID
     private lateinit var suggestions: List<String>
     private lateinit var subItem: SubscriptionItem
 
@@ -93,13 +94,8 @@ internal class SubEditSection(environment: SectionEnvironment) : SectionControll
         if (TextUtils.isEmpty(subItem.remarks)) {
             return false
         }
-        if (subItem.url.isNotEmpty()) {
-            if (!Utils.isValidUrl(subItem.url)) {
-                return false
-            }
-            if (!Utils.isValidSubUrl(subItem.url) && !subItem.allowInsecureUrl) {
-                return false
-            }
+        if (!isManual && !isSubscriptionUrl(subItem.url, subItem.allowInsecureUrl)) {
+            return false
         }
 
         if (subItem.autoUpdate && subItem.updateInterval < AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES) {
@@ -111,8 +107,8 @@ internal class SubEditSection(environment: SectionEnvironment) : SectionControll
             subItem.remarks,
             getString(R.string.subscription_default_name),
         )
-        MmkvManager.encodeSubscription(editSubId, subItem)
-        SubscriptionUpdater.syncOne(subId = editSubId)
+        val savedId = MmkvManager.encodeSubscription(editSubId, subItem)
+        if (!isManual) SubscriptionUpdater.syncOne(subId = savedId)
         SettingsChangeManager.makeSetupGroupTab()
         toastSuccess(R.string.toast_success)
         finish()
@@ -131,6 +127,10 @@ internal class SubEditSection(environment: SectionEnvironment) : SectionControll
     }
 }
 
+/** A subscription is its address, so an empty one is an error; plain HTTP needs the permission of the user. */
+private fun isSubscriptionUrl(url: String, allowInsecure: Boolean): Boolean =
+    Utils.isValidUrl(url) && (allowInsecure || Utils.isValidSubUrl(url))
+
 @Composable
 fun SubEditScreen(
     editSubId: String,
@@ -140,7 +140,8 @@ fun SubEditScreen(
     onSave: (SubscriptionItem) -> Boolean,
     onDelete: () -> Unit
 ) {
-    //val context = LocalContext.current
+    // "Manual" holds the user's own servers: it has a name and a chain, but nothing to download and nothing to delete.
+    val isManual = editSubId == AppConfig.DEFAULT_SUBSCRIPTION_ID
     var remarks by rememberSaveable { mutableStateOf(initial.remarks.orEmpty()) }
     var isRemarksError by rememberSaveable { mutableStateOf(false) }
     var url by rememberSaveable { mutableStateOf(initial.url.orEmpty()) }
@@ -178,10 +179,8 @@ fun SubEditScreen(
 
     val onSaveClick = {
         isRemarksError = remarks.isBlank()
-        isUrlError = url.isNotEmpty() && (
-            !Utils.isValidUrl(url) || (!Utils.isValidSubUrl(url) && !allowInsecureUrl)
-        )
-        isUpdateIntervalError = autoUpdate &&
+        isUrlError = !isManual && !isSubscriptionUrl(url, allowInsecureUrl)
+        isUpdateIntervalError = !isManual && autoUpdate &&
             updateInterval.toLongEx() < AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES
 
         if (!isRemarksError && !isUrlError && !isUpdateIntervalError) {
@@ -194,10 +193,10 @@ fun SubEditScreen(
         containerColor = frostPageColors().container,
         topBar = {
             AppTopBar(
-                title = stringResource(R.string.title_sub_setting),
+                title = if (isManual) stringResource(R.string.subscription_default_name) else stringResource(R.string.title_sub_setting),
                 onBackClick = onBackClick,
                 actions = {
-                    if (editSubId.isNotEmpty()) {
+                    if (editSubId.isNotEmpty() && !isManual) {
                         IconButton(onClick = {
                             if (confirmRemove) showDeleteConfirm = true else onDelete()
                         }) {
@@ -232,28 +231,34 @@ fun SubEditScreen(
                     isError = isRemarksError,
                     supportingText = if (isRemarksError) stringResource(R.string.server_field_required) else null
                 )
-                FormTextField(
-                    label = stringResource(R.string.sub_setting_url),
-                    value = url,
-                    onValueChange = {
-                        url = it
-                        isUrlError = false
-                    },
-                    keyboardType = KeyboardType.Uri,
-                    isError = isUrlError,
-                    supportingText = if (isUrlError) stringResource(R.string.toast_invalid_url) else null
-                )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.sub_allow_insecure_url),
-                    checked = allowInsecureUrl,
-                    onCheckedChange = {
-                        allowInsecureUrl = it
-                        isUrlError = false
-                    },
-                    inForm = true,
-                )
+                if (!isManual) {
+                    FormTextField(
+                        label = stringResource(R.string.sub_setting_url),
+                        value = url,
+                        onValueChange = {
+                            url = it
+                            isUrlError = false
+                        },
+                        keyboardType = KeyboardType.Uri,
+                        isError = isUrlError,
+                        supportingText = when {
+                            !isUrlError -> null
+                            url.isBlank() -> stringResource(R.string.server_field_required)
+                            else -> stringResource(R.string.toast_invalid_url)
+                        }
+                    )
+                    SettingsSwitchItem(
+                        title = stringResource(R.string.sub_allow_insecure_url),
+                        checked = allowInsecureUrl,
+                        onCheckedChange = {
+                            allowInsecureUrl = it
+                            isUrlError = false
+                        },
+                        inForm = true,
+                    )
+                }
             }
-            FrostFormSection(title = stringResource(R.string.sub_section_update)) {
+            if (!isManual) FrostFormSection(title = stringResource(R.string.sub_section_update)) {
                 SettingsSwitchItem(
                     title = stringResource(R.string.sub_setting_enable),
                     checked = enabled,
@@ -294,6 +299,7 @@ fun SubEditScreen(
                 onRequestHeadersChange = { requestHeaders = it },
                 onPrevProfileChange = { prevProfile = it },
                 onNextProfileChange = { nextProfile = it },
+                isManual = isManual,
             )
         }
     }

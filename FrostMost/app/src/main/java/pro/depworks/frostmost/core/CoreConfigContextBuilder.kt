@@ -11,6 +11,7 @@ import pro.depworks.frostmost.extension.isComplexType
 import pro.depworks.frostmost.extension.isNotNullEmpty
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
+import pro.depworks.frostmost.handler.isManualGroup
 import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
 
@@ -156,7 +157,8 @@ object CoreConfigContextBuilder {
                     if (subscriptionId.isNullOrBlank()) {
                         true
                     } else {
-                        profile.subscriptionId == subscriptionId
+                        profile.subscriptionId == subscriptionId ||
+                            (isManualGroup(profile.subscriptionId) && isManualGroup(subscriptionId))
                     }
                 }
                 .filter { profile ->

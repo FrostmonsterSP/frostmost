@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import pro.depworks.frostmost.AppConfig
+import pro.depworks.frostmost.AppConfig.DEFAULT_SUBSCRIPTION_ID
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.core.StartFailure
@@ -24,6 +25,7 @@ import pro.depworks.frostmost.extension.moveItem
 import pro.depworks.frostmost.handler.ImportClassifier
 import pro.depworks.frostmost.handler.ImportKind
 import pro.depworks.frostmost.handler.SplitAppList
+import pro.depworks.frostmost.handler.isManualGroup
 import pro.depworks.frostmost.handler.subscriptionDisplayName
 import pro.depworks.frostmost.handler.SubscriptionInfoParser
 import pro.depworks.frostmost.ui.base.BaseViewModel
@@ -548,7 +550,7 @@ class MainViewModel(
         val ids = groups.map { it.id }
         val needsServerGroup = current.isEmpty() || current !in ids
         val serverGroup = if (needsServerGroup) {
-            dataSource.getSelectServer()?.let { dataSource.decodeServerConfig(it)?.subscriptionId }
+            dataSource.getSelectServer()?.let { dataSource.decodeServerConfig(it)?.subscriptionId?.ifEmpty { DEFAULT_SUBSCRIPTION_ID } }
         } else null
         val resolved = resolveHomeGroup(ids, current, serverGroup)
         if (resolved != current) {
@@ -843,13 +845,14 @@ class MainViewModel(
         }
     }
 
-    /** Blocking; runs on the IO dispatcher of [applyImport]. */
+    /** Blocking; runs on the IO dispatcher of [applyImport]. A subscription belongs to its provider, so the servers go to "Manual". */
     private suspend fun importConfigText(configText: String) {
-        val (count, countSub) = dataSource.importBatchConfig(configText, uiState.value.selectedGroupId, true)
+        val (count, countSub) = dataSource.importBatchConfig(configText, DEFAULT_SUBSCRIPTION_ID, true)
         when {
             count > 0 -> {
                 toast(dataSource.getString(R.string.title_import_config_count, count))
-                setupGroupTab(forceRefresh = true)
+                setupGroupTab(forceRefresh = true).join()
+                subscriptionIdChanged(DEFAULT_SUBSCRIPTION_ID)
             }
 
             countSub > 0 -> setupGroupTab(forceRefresh = true)
@@ -1062,18 +1065,24 @@ class MainViewModel(
         }
     }
 
+    /**
+     * The list of a subscription belongs to its provider: the next update would undo any change of it. The menus do not
+     * offer one, and a window left open over another group must not slip it through.
+     */
+    private fun editsManualServers(): Boolean {
+        if (uiState.value.selectedGroupId == DEFAULT_SUBSCRIPTION_ID) return true
+        toast(R.string.toast_action_not_allowed)
+        return false
+    }
+
     private fun removeAllServerAsync() {
+        if (!editsManualServers()) return
         launchLoading {
             withContext(ioDispatcher) {
                 try {
-                    val count =
-                        if (uiState.value.selectedGroupId.isEmpty()) {
-                            dataSource.removeAllServer()
-                        } else {
-                            val guids = currentServers().map { it.guid }
-                            guids.forEach { dataSource.removeServer(it) }
-                            guids.size
-                        }
+                    val guids = currentServers().map { it.guid }
+                    guids.forEach { dataSource.removeServer(it) }
+                    val count = guids.size
                     viewModelScope.launch(ioDispatcher) {
                         cacheMutex.withLock { groupDataCache.clear() }
                     }
@@ -1090,6 +1099,7 @@ class MainViewModel(
     }
 
     private fun removeDuplicateServerAsync() {
+        if (!editsManualServers()) return
         launchLoading {
             withContext(ioDispatcher) {
                 try {
@@ -1116,10 +1126,11 @@ class MainViewModel(
     }
 
     private fun removeInvalidServerAsync() {
+        if (!editsManualServers()) return
         launchLoading {
             withContext(ioDispatcher) {
                 try {
-                    val count = removeInvalidServerInternal()
+                    val count = currentServers().sumOf { dataSource.removeInvalidServerByGuid(it.guid) }
                     viewModelScope.launch(ioDispatcher) {
                         cacheMutex.withLock { groupDataCache.clear() }
                         setupGroupTab(forceRefresh = true)
@@ -1135,23 +1146,12 @@ class MainViewModel(
         }
     }
 
-    private fun removeInvalidServerInternal(): Int {
-        val visibleServersOnly =
-            uiState.value.selectedGroupId.isNotEmpty()
-        return if (visibleServersOnly) {
-            currentServers().sumOf { server ->
-                dataSource.removeInvalidServerByGuid(server.guid)
-            }
-        } else {
-            dataSource.removeInvalidServersInGroup("")
-        }
-    }
-
     private fun sortByTestResultsAsync() {
+        if (!editsManualServers()) return
         launchLoading {
             withContext(ioDispatcher) {
                 try {
-                    sortByTestResultsInternal()
+                    dataSource.sortByTestResultsForSub(DEFAULT_SUBSCRIPTION_ID)
                     cacheMutex.withLock { groupDataCache.clear() }
                     setupGroupTab(forceRefresh = true)
                 } catch (cancelled: CancellationException) {
@@ -1162,15 +1162,6 @@ class MainViewModel(
                 }
             }
         }
-    }
-
-    private fun sortByTestResultsInternal() {
-        val subs = if (uiState.value.selectedGroupId.isEmpty()) {
-            dataSource.getSubsList()
-        } else {
-            listOf(uiState.value.selectedGroupId)
-        }
-        subs.forEach { dataSource.sortByTestResultsForSub(it) }
     }
 
     private suspend fun loadActiveGroup(
@@ -1343,6 +1334,10 @@ class MainViewModel(
             return
         }
         viewModelScope.launch(ioDispatcher) {
+            if (!isManualGroup(dataSource.decodeServerConfig(guid)?.subscriptionId)) {
+                toast(R.string.toast_action_not_allowed)
+                return@launch
+            }
             dataSource.removeServer(guid)
             cacheMutex.withLock { groupDataCache.clear() }
             setupGroupTab(forceRefresh = true).join()

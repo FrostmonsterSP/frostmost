@@ -217,8 +217,8 @@
     <string name="subscription_updater_job_tips">Задача будет выполняться в фоновом режиме, информация о ходе выполнения будет отображаться в уведомлении.</string>
     <string name="title_pref_auto_test_after_update_subscription">Автопроверка после обновления подписки</string>
     <string name="summary_pref_auto_test_after_update_subscription">Автоматическая проверка занимает много времени. Если включено, задача выполняется в фоновом режиме; иначе — для текущей вкладки.</string>
-    <string name="title_pref_auto_sort_after_test">Автосортировка профилей</string>
-    <string name="summary_pref_auto_sort_after_test">Автоматическая сортировка профилей после проверки (результаты проверки могут быть неточными)</string>
+    <string name="title_pref_auto_sort_after_test">Сортировать после проверки</string>
+    <string name="summary_pref_auto_sort_after_test">Только «Ручные серверы»: порядок в подписке задаёт провайдер</string>
     <string name="title_pref_subscription_traffic_notification">Заканчивается трафик</string>
     <string name="summary_pref_subscription_traffic_notification">Уведомлять, когда у подписки израсходовано 90% трафика или он закончился.</string>
     <string name="title_pref_subscription_expiry_notification">Истекает срок подписки</string>

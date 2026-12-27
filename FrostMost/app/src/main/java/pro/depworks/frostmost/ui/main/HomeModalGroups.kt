@@ -72,20 +72,31 @@ internal fun serversModalGroups(isTesting: Boolean): List<HomeModalGroup<MainMor
     HomeModalGroup(R.string.modal_group_service_restart, listOf(MainMoreMenuAction.RestartService)),
 )
 
-/** The same commands as one list for "⋯": the check has its own button, and a restart needs a running VPN. */
-internal fun serversCommands(isTesting: Boolean, isRunning: Boolean): List<MainMoreMenuAction> =
+/**
+ * The same commands as one list for "⋯": the check has its own button, and a restart needs a running VPN. The list of a
+ * subscription is its provider's, so only "Manual" ([isManual]) is sorted and cleaned up, and only the other is updated.
+ */
+internal fun serversCommands(isTesting: Boolean, isRunning: Boolean, isManual: Boolean): List<MainMoreMenuAction> =
     serversModalGroups(isTesting).flatMap { it.items }.filter {
-        it != MainMoreMenuAction.TestAllRealPing && it != MainMoreMenuAction.StopTesting && isServersActionEnabled(it, isRunning)
+        it != MainMoreMenuAction.TestAllRealPing && it != MainMoreMenuAction.StopTesting &&
+            isServersActionEnabled(it, isRunning) &&
+            (if (isManual) it != MainMoreMenuAction.UpdateSubscriptions else !it.changesList)
     }
 
-/** One server's window: sharing, then the profile itself. A composite profile has no link to share. */
-internal fun serverModalGroups(isComplexProfile: Boolean): List<HomeModalGroup<ServerMenuAction>> {
-    val actions = serverMenuActions(isComplexProfile = isComplexProfile, includeManagementActions = true)
+/**
+ * One server's window: sharing, then the profile itself, which only "Manual" ([isManual]) lets the user change. A
+ * composite profile has no link to share.
+ */
+internal fun serverModalGroups(isComplexProfile: Boolean, isManual: Boolean): List<HomeModalGroup<ServerMenuAction>> {
+    val actions = serverMenuActions(isComplexProfile = isComplexProfile, includeManagementActions = isManual)
     return listOf(
         HomeModalGroup(R.string.modal_group_share, actions.filter { it.isShareAction }),
         HomeModalGroup(R.string.modal_group_profile, actions.filterNot { it.isShareAction }),
-    )
+    ).filter { it.items.isNotEmpty() }
 }
+
+private val MainMoreMenuAction.changesList: Boolean
+    get() = isDanger || this == MainMoreMenuAction.SortByTestResults
 
 internal val MainMoreMenuAction.isDanger: Boolean
     get() = this == MainMoreMenuAction.DeleteAll ||

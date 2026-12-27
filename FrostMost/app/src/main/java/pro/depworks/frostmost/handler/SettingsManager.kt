@@ -40,11 +40,12 @@ object SettingsManager {
     @Volatile
     private var systemHttpPort: Int? = null
 
+    /** Brings the stored data to the form of this version: at every start and after a backup has replaced it. */
     fun initApp(context: Context) {
         ensureDefaultSettings()
-        //ensureDefaultSubscription()
         initRoutingRulesets(context)
         migrateServerListToSubscriptions()
+        migrateUserServers()
         migrateHysteria2PinSHA256()
         migrateHevTunnelTimeout()
     }
@@ -287,27 +288,12 @@ object SettingsManager {
             .toList()
     }
 
-    /**
-     * Removes the subscription.
-     * If there are no remaining subscriptions,
-     * it creates a new default subscription to ensure that ungroup
-     **/
+    /** Removes a subscription with its servers. "Manual" is not one and always stays. */
     fun removeSubscriptionWithDefault(subid: String) {
+        if (isManualGroup(subid)) return
         SubscriptionUpdater.cancelOne(subId = subid)
-        // Remove the subscription
         removeSubscription(subid)
-
-        // After removal, check if there are any subscriptions left. If not, create a default subscription.
-        val subsList2 = decodeSubsList()
-        if (subsList2.isNotEmpty()) {
-            return
-        }
-
-        val defaultSub = SubscriptionItem(
-            remarks = DEFAULT_SUBSCRIPTION_REMARKS,
-        )
-        encodeSubscription(DEFAULT_SUBSCRIPTION_ID, defaultSub)
-        moveDefaultSubscriptionToEnd()
+        ensureDefaultSubscription()
     }
 
     /**
@@ -785,10 +771,15 @@ object SettingsManager {
         MmkvManager.encodeSettings(migrationKey, true)
     }
 
+    private fun migrateUserServers() {
+        val migrationKey = "user_servers_moved_to_manual"
+        if (MmkvManager.decodeSettingsBool(migrationKey, false)) return
+        if (MmkvManager.moveUserServersToManual()) MmkvManager.encodeSettings(migrationKey, true)
+    }
+
     /**
      * Ensures the default subscription exists for ungrouped servers.
      * This subscription is used internally to store servers without a subscription.
-     * Made public for migration in SettingsManager.
      */
     private fun ensureDefaultSubscription() {
         if (decodeSubscription(DEFAULT_SUBSCRIPTION_ID) == null) {

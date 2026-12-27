@@ -9,6 +9,7 @@ import pro.depworks.frostmost.dto.entities.WebDavConfig
 import pro.depworks.frostmost.handler.ConfigurationRestore
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsChangeManager
+import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.handler.WebDavManager
 import pro.depworks.frostmost.ui.base.BaseViewModel
 import pro.depworks.frostmost.ui.base.ViewModelEvent
@@ -196,6 +197,8 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
 
                 val restored = ConfigurationRestore.of(getApplication<Application>().filesDir).restore(backupDir)
                 if (restored) {
+                    // The backup may come from an older version.
+                    SettingsManager.initApp(getApplication())
                     SettingsChangeManager.makeSetupGroupTab()
                     SettingsChangeManager.makeRestartService()
                 }

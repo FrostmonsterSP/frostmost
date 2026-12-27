@@ -41,13 +41,10 @@ interface MainDataSource : Closeable {
     fun encodeServerList(guids: List<String>, groupId: String)
 
     fun removeServer(guid: String)
-    fun removeAllServer(): Int
     fun removeInvalidServerByGuid(guid: String): Int
-    fun removeInvalidServersInGroup(groupId: String): Int
 
     fun clearAllTestDelayResults(guids: List<String>)
     fun sortByTestResultsForSub(subId: String)
-    fun getSubsList(): List<String>
 
     suspend fun importBatchConfig(
         server: String?,

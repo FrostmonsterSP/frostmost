@@ -49,6 +49,11 @@ import pro.depworks.frostmost.ui.compose.SettingsSwitchItem
 class ServerGroupActivity : SectionActivity() {
     @Composable
     override fun ScreenContent() = StandaloneSection(::ServerGroupSection)
+
+    companion object {
+        /** Id of the group a new policy group takes its servers from until the user chooses another one. */
+        const val EXTRA_MEMBERS_OF = "membersOf"
+    }
 }
 
 internal class ServerGroupSection(environment: SectionEnvironment) : SectionController(environment) {
@@ -80,7 +85,8 @@ internal class ServerGroupSection(environment: SectionEnvironment) : SectionCont
         initialTestOutbounds = config == null || config.policyGroupTestOutbounds != false ||
                 !BalancerStrategyType.from(config.policyGroupType).supportsObservatory
         initialFallbackTag = config?.policyGroupFallbackTag.orEmpty()
-        initialSubId = if (config != null) config.policyGroupSubscriptionId.orEmpty() else subscriptionId.orEmpty()
+        initialSubId = if (config != null) config.policyGroupSubscriptionId.orEmpty()
+        else intent.getStringExtra(ServerGroupActivity.EXTRA_MEMBERS_OF).orEmpty()
     }
 
     @Composable

@@ -525,48 +525,15 @@ object MmkvManager {
     }
 
     /**
-     * Removes all server configurations.
-     *
-     * @return The number of server configurations removed.
-     */
-    fun removeAllServer(): Int {
-        val count = profileFullStorage.allKeys()?.count() ?: 0
-        profileFullStorage.clearAll()
-        serverAffStorage.clearAll()
-        serverRawStorage.clearAll()
-
-        decodeSubscriptions().forEach { sub ->
-            encodeServerList(mutableListOf(), sub.guid)
-        }
-        return count
-    }
-
-    /**
-     * Removes invalid server configurations.
+     * Removes the server when its last check failed.
      *
      * @param guid The server GUID.
      * @return The number of server configurations removed.
      */
     fun removeInvalidServer(guid: String): Int {
-        var count = 0
-        if (guid.isNotEmpty()) {
-            decodeServerAffiliationInfo(guid)?.let { aff ->
-                if (aff.testDelayMillis < 0L) {
-                    removeServer(guid)
-                    count++
-                }
-            }
-        } else {
-            serverAffStorage.allKeys()?.forEach { key ->
-                decodeServerAffiliationInfo(key)?.let { aff ->
-                    if (aff.testDelayMillis < 0L) {
-                        removeServer(key)
-                        count++
-                    }
-                }
-            }
-        }
-        return count
+        if ((decodeServerAffiliationInfo(guid)?.testDelayMillis ?: 0L) >= 0L) return 0
+        removeServer(guid)
+        return 1
     }
 
     /**
@@ -748,6 +715,93 @@ object MmkvManager {
             // Keep the first occurrence so a damaged index cannot produce duplicate Compose keys.
             JsonUtil.fromJsonSafe(json, Array<String>::class.java)?.distinct()?.toMutableList() ?: mutableListOf()
         }
+    }
+
+    private fun storeSubscriptionItem(id: String, item: SubscriptionItem) =
+        requireStorageWrite(subStorage.encode(id, JsonUtil.toJson(item)), "Failed to save a group")
+
+    private fun storeSubsList(ids: List<String>) =
+        requireStorageWrite(mainStorage.encode(KEY_SUB_IDS, JsonUtil.toJson(ids)), "Failed to save the list of groups")
+
+    private fun storeProfile(guid: String, profile: ProfileItem) =
+        requireStorageWrite(profileFullStorage.encode(guid, JsonUtil.toJson(profile)), "Failed to save a server")
+
+    private fun storeServerList(guids: List<String>, id: String) =
+        requireStorageWrite(persistServerList(guids, id), "Failed to save the servers of a group")
+
+    /**
+     * Moves the servers of the user out of the subscriptions into "Manual" and dissolves the groups without a link.
+     *
+     * A server is listed in its new group before it leaves the old one, and a group disappears last. So every server
+     * stays reachable whenever the work is cut short, and doing it again finishes it.
+     *
+     * @return False when a write failed; the caller must then repeat it later.
+     */
+    internal fun moveUserServersToManual(): Boolean = withProfileIndexLock {
+        try {
+            adoptManualSubscription()
+            val groups = decodeSubscriptions().filter { it.guid != DEFAULT_SUBSCRIPTION_ID }
+            val dissolved = groups.filter { it.subscription.url.isBlank() }
+            val manual = decodeSubscription(DEFAULT_SUBSCRIPTION_ID) ?: SubscriptionItem(remarks = DEFAULT_SUBSCRIPTION_REMARKS)
+            val manualServers = decodeServerList(DEFAULT_SUBSCRIPTION_ID)
+            if (dissolved.size == 1 && manualServers.isEmpty() && manual.chain() == NO_CHAIN) {
+                manual.prevProfile = dissolved.single().subscription.prevProfile
+                manual.nextProfile = dissolved.single().subscription.nextProfile
+            }
+            manual.enabled = true
+            storeSubscriptionItem(DEFAULT_SUBSCRIPTION_ID, manual)
+
+            groups.forEach { (id, item) ->
+                val servers = decodeServerList(id)
+                val moving = if (item.url.isBlank()) servers
+                else servers.filter { guid -> decodeServerConfig(guid)?.let { isUserServer(it, item) } == true }
+                if (moving.isEmpty()) return@forEach
+                // A server must not silently go out through a chain it did not have; one without a group has none.
+                val owner = if (manual.chain() == NO_CHAIN || manual.chain() == item.chain()) DEFAULT_SUBSCRIPTION_ID else ""
+                moving.forEach { guid ->
+                    decodeServerConfig(guid)?.let { storeProfile(guid, it.copy(subscriptionId = owner)) }
+                }
+                manualServers.addAll(moving.filter { it !in manualServers })
+                storeServerList(manualServers, DEFAULT_SUBSCRIPTION_ID)
+                if (item.url.isNotBlank()) storeServerList(servers - moving.toSet(), id)
+            }
+
+            val gone = dissolved.map { it.guid }.toSet()
+            if (gone.isNotEmpty()) {
+                decodeAllServerList().distinct().forEach { guid ->
+                    val profile = decodeServerConfig(guid) ?: return@forEach
+                    if (profile.policyGroupSubscriptionId in gone) {
+                        storeProfile(guid, profile.copy(policyGroupSubscriptionId = DEFAULT_SUBSCRIPTION_ID))
+                    }
+                }
+                if (decodeSettingsString(AppConfig.CACHE_SUBSCRIPTION_ID) in gone) {
+                    encodeSettings(AppConfig.CACHE_SUBSCRIPTION_ID, DEFAULT_SUBSCRIPTION_ID)
+                }
+            }
+            val ids = decodeSubsList().filter { it != DEFAULT_SUBSCRIPTION_ID && it !in gone } + DEFAULT_SUBSCRIPTION_ID
+            if (ids != decodeSubsList()) storeSubsList(ids)
+            gone.forEach { id ->
+                subStorage.remove(id)
+                mainStorage.remove(serverListKey(id))
+            }
+            true
+        } catch (e: ProfileStorageException) {
+            LogUtil.e(TAG, "Failed to move the servers of the user, the next start repeats it", e)
+            false
+        }
+    }
+
+    /** "Manual" could be given a link once, and then it was a subscription: it becomes one, and an empty "Manual" follows. */
+    private fun adoptManualSubscription() {
+        val item = decodeSubscription(DEFAULT_SUBSCRIPTION_ID)?.takeIf { it.url.isNotBlank() } ?: return
+        val id = adoptedSubscriptionId(item.url)
+        val servers = decodeServerList(DEFAULT_SUBSCRIPTION_ID)
+        servers.forEach { guid -> decodeServerConfig(guid)?.let { storeProfile(guid, it.copy(subscriptionId = id)) } }
+        storeSubscriptionItem(id, item.copy(remarks = adoptedSubscriptionName(item)))
+        storeServerList((decodeServerList(id) + servers).distinct(), id)
+        storeSubsList(decodeSubsList().filter { it != id && it != DEFAULT_SUBSCRIPTION_ID } + id + DEFAULT_SUBSCRIPTION_ID)
+        storeServerList(emptyList(), DEFAULT_SUBSCRIPTION_ID)
+        storeSubscriptionItem(DEFAULT_SUBSCRIPTION_ID, SubscriptionItem(remarks = DEFAULT_SUBSCRIPTION_REMARKS))
     }
 
     //endregion

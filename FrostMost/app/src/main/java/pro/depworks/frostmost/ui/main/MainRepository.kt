@@ -180,17 +180,8 @@ class MainRepository(
 
     override fun removeServer(guid: String) = MmkvManager.removeServer(guid)
 
-    override fun removeAllServer(): Int = MmkvManager.removeAllServer()
-
     override fun removeInvalidServerByGuid(guid: String): Int =
         MmkvManager.removeInvalidServer(guid)
-
-    override fun removeInvalidServersInGroup(groupId: String): Int =
-        if (groupId.isEmpty()) {
-            MmkvManager.removeInvalidServer("")
-        } else {
-            getServerGuidList(groupId).sumOf(::removeInvalidServerByGuid)
-        }
 
     override fun clearAllTestDelayResults(guids: List<String>) =
         MmkvManager.clearAllTestDelayResults(guids)
@@ -198,8 +189,6 @@ class MainRepository(
     override fun sortByTestResultsForSub(subId: String) {
         ProfileConfigManager.sortByTestResultsForSub(subId)
     }
-
-    override fun getSubsList(): List<String> = MmkvManager.decodeSubsList()
 
     override suspend fun importBatchConfig(
         server: String?,

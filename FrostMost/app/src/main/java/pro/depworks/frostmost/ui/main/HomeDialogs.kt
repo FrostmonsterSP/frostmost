@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import pro.depworks.frostmost.extension.isComplexType
+import pro.depworks.frostmost.handler.isManualGroup
 import pro.depworks.frostmost.ui.compose.FrostModal
 import pro.depworks.frostmost.ui.compose.FrostModalGroup
 import pro.depworks.frostmost.ui.compose.FrostModalItem
@@ -79,7 +80,7 @@ internal class HomeDialogs(private val onAction: (MainAction) -> Unit) {
         val guid = row.guid
         val profile = row.profile
         FrostModal(title = profile.remarks, onDismiss = { serverGuid = null }) {
-            serverModalGroups(profile.configType.isComplexType()).forEach { group ->
+            serverModalGroups(profile.configType.isComplexType(), isManualGroup(profile.subscriptionId)).forEach { group ->
                 FrostModalGroup(stringResource(group.titleRes)) {
                     group.items.forEach { action ->
                         FrostModalItem(

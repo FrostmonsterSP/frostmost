@@ -106,7 +106,7 @@ abstract class MmkvStorageTestCase {
         internal val main: MMKV = nativeMock()
         internal val subs: MMKV = mock()
         internal val settings: MMKV = nativeMock()
-        private val profiles: MMKV = nativeMock()
+        internal val profiles: MMKV = nativeMock()
         private val affiliations: MMKV = nativeMock()
         private val raws: MMKV = nativeMock()
     }

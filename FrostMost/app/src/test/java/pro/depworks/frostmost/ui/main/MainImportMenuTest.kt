@@ -125,14 +125,26 @@ class MainImportMenuTest {
     @Test
     fun serverModalHidesLinkSharesForComplexProfiles() = assertEquals(
         listOf(ServerMenuAction.ShareFullContent, ServerMenuAction.Edit, ServerMenuAction.Delete),
-        serverModalGroups(isComplexProfile = true).flatMap { it.items },
+        serverModalGroups(isComplexProfile = true, isManual = true).flatMap { it.items },
     )
 
     @Test
     fun serverModalGroupsShareThenProfile() = assertEquals(
         listOf(R.string.modal_group_share, R.string.modal_group_profile),
-        serverModalGroups(isComplexProfile = false).map { it.titleRes },
+        serverModalGroups(isComplexProfile = false, isManual = true).map { it.titleRes },
     )
+
+    @Test
+    fun aServerOfASubscriptionIsOnlyShared() {
+        assertEquals(
+            listOf(ServerMenuAction.ShareQRCode, ServerMenuAction.ShareClipboard, ServerMenuAction.ShareFullContent),
+            serverModalGroups(isComplexProfile = false, isManual = false).flatMap { it.items },
+        )
+        assertEquals(
+            listOf(R.string.modal_group_share),
+            serverModalGroups(isComplexProfile = true, isManual = false).map { it.titleRes },
+        )
+    }
 
     @Test
     fun serverModalDeleteIsDangerous() {
