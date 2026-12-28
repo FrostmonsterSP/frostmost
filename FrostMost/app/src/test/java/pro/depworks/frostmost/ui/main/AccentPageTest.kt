@@ -45,7 +45,7 @@ import pro.depworks.frostmost.ui.settings.SettingsViewModel
 @Config(qualifiers = "w411dp-h843dp-port-mdpi")
 class AccentPageTest : ComposeTestCase() {
     private val accent = Color(accentColor(0, dark = false))
-    private val choices = HomeSceneKind.entries.map { it.stored } + HOME_SCENE_NONE
+    private val choices = HomeSceneKind.entries.map { it.stored }
 
     @Before
     fun storage() = InMemoryStorage.install()
@@ -80,6 +80,8 @@ class AccentPageTest : ComposeTestCase() {
                 all
             }
             assertEquals("the pictures differ at $where", choices.size, seen.distinct().size)
+            choose(HOME_SCENE_NONE)
+            assertTrue("no picture leaves $where plain", pixels().all().all { it == accent })
         }
     }
 

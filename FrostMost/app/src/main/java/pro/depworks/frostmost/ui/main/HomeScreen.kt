@@ -359,7 +359,7 @@ internal fun HomeScreen(
                     wide = wide,
                     picture = { beside ->
                         val kind = resolveScene(storedScene)
-                        if (kind != null && card != null) {
+                        if (card != null) {
                             HomeScene(
                                 kind = kind,
                                 status = connection.status,

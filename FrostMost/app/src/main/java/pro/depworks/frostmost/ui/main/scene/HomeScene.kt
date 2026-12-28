@@ -1,5 +1,6 @@
 package pro.depworks.frostmost.ui.main.scene
 
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,17 +27,19 @@ import androidx.compose.ui.res.vectorResource
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.ui.main.HomeStatus
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 
 /** One picture, prepared for one size. Everything is in dp; [draw] must not create a path. */
 internal interface SceneDrawing {
     fun DrawScope.draw(frame: SceneFrame, ink: SceneInk)
 }
 
-internal fun sceneDrawing(kind: HomeSceneKind, width: Float, height: Float, seed: Int): SceneDrawing = when (kind) {
+internal fun sceneDrawing(kind: HomeSceneKind?, width: Float, height: Float, seed: Int): SceneDrawing = when (kind) {
     HomeSceneKind.BRIDGE -> BridgeScene(width, height)
     HomeSceneKind.ARCHES -> ArchesScene(width, height)
     HomeSceneKind.AURORA -> AuroraScene(width, height)
     HomeSceneKind.CRYSTAL -> CrystalScene(width, height, seed)
+    null -> LogoScene(width, height)
 }
 
 /** Which edges of a picture melt into the page. */
@@ -46,12 +49,13 @@ internal enum class SceneFade { NONE, BOTTOM, SIDES }
  * The picture above the card: it builds a link while the VPN connects and shows where it broke. It only draws;
  * its presses and their names come with the [modifier] of the home screen.
  *
- * It draws a frame only while something changes. The system setting that removes animations makes every change
- * instant, the wait included.
+ * It draws a frame only while something changes. The logo, which is all there is without a [kind], also breathes at
+ * rest. The system setting that removes animations makes every change instant, the wait included,
+ * and stops the breath.
  */
 @Composable
 internal fun HomeScene(
-    kind: HomeSceneKind,
+    kind: HomeSceneKind?,
     status: HomeStatus,
     accent: Color,
     page: Color,
@@ -81,19 +85,33 @@ internal fun HomeScene(
             }
         } while (moving)
     }
+    LaunchedEffect(kind == null) {
+        if (kind != null || currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
+        val start = withInfiniteAnimationFrameNanos { it }
+        while (true) {
+            delay(BREATH_STEP_MS)
+            withInfiniteAnimationFrameNanos { now ->
+                frame.breath = sceneBreath((now - start) / 1_000_000f)
+                tick = now
+            }
+        }
+    }
     SceneCanvas(kind, frame, { tick }, accent, page, dark, seed, modifier.sceneFade(fade))
 }
 
+/** The breath is slow, so about thirty frames a second are enough. */
+private const val BREATH_STEP_MS = 30L
+
 /** A still picture of a [status], for the choice in the settings. */
 @Composable
-internal fun HomeScenePreview(kind: HomeSceneKind, accent: Color, seed: Int, modifier: Modifier = Modifier) {
+internal fun HomeScenePreview(kind: HomeSceneKind?, accent: Color, seed: Int, modifier: Modifier = Modifier) {
     val frame = remember { SceneFrame().apply { snapTo(sceneTarget(HomeStatus.CONNECTED)) } }
     SceneCanvas(kind, frame, { 0L }, accent, accent, dark = false, seed, modifier)
 }
 
 @Composable
 private fun SceneCanvas(
-    kind: HomeSceneKind,
+    kind: HomeSceneKind?,
     frame: SceneFrame,
     tick: () -> Long,
     accent: Color,

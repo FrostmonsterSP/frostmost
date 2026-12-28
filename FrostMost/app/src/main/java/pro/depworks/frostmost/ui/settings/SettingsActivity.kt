@@ -826,12 +826,10 @@ private fun SceneItem(selected: HomeSceneKind?, onSelected: (HomeSceneKind?) -> 
             options = HomeSceneKind.entries + null,
             optionLabel = { stringResource(sceneLabel(it)) },
             optionPicture = { kind ->
-                if (kind != null) {
-                    HomeScenePreview(
-                        kind, accent, seed = 0,
-                        Modifier.size(ScenePreviewWidth, ScenePreviewHeight).clip(FrostRadius.inner).background(accent),
-                    )
-                }
+                HomeScenePreview(
+                    kind, accent, seed = 0,
+                    Modifier.size(ScenePreviewWidth, ScenePreviewHeight).clip(FrostRadius.inner).background(accent),
+                )
             },
             selected = selected,
             onSelected = onSelected,

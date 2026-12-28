@@ -55,17 +55,8 @@ internal class QuietInk(private val accent: Color, mark: SceneMark, private val 
     override fun ray(share: Int, stop: Int, lit: Float): Color = plate.copy(alpha = stop / 2f)
 }
 
-/** Instead of a picture, for a user who chose none: the logo alone, cut by the edge. */
-private class LogoBackdrop(width: Float, height: Float, place: FrostBackdropPlace, rtl: Boolean) : SceneDrawing {
-    private val side = if (place == FrostBackdropPlace.Head) height * 1.5f else min(width, height) * 1.25f
-    // Not `center`: inside of a DrawScope that is the middle of the canvas.
-    private val middle = Offset((width - side * 0.36f).let { if (rtl) width - it else it }, height * if (place == FrostBackdropPlace.Head) 0.56f else 0.62f)
-
-    override fun DrawScope.draw(frame: SceneFrame, ink: SceneInk) = with(ink) { logo(middle, side, ink.tone(0f, 1f, 0f)) }
-}
-
-/** [kind] as the drawing behind the heads of pages and windows; null is the choice of no picture. */
-internal class SceneBackdrop(private val kind: HomeSceneKind?, private val mark: SceneMark) : FrostBackdrop {
+/** [kind] as the drawing behind the heads of pages and windows. */
+internal class SceneBackdrop(private val kind: HomeSceneKind, private val mark: SceneMark) : FrostBackdrop {
     override fun CacheDrawScope.prepare(accent: Color, place: FrostBackdropPlace): DrawScope.() -> Unit {
         val head = place == FrostBackdropPlace.Head
         val pixels = density
@@ -75,8 +66,8 @@ internal class SceneBackdrop(private val kind: HomeSceneKind?, private val mark:
         val rtl = layoutDirection == LayoutDirection.Rtl
         // A picture stands in the middle of its place, so a wider place moves it to the side; the rest is cut.
         val room = if (head) width * 2 * HEAD_MIDDLE else width
-        val drawing = if (kind == null) LogoBackdrop(width, height, place, rtl) else sceneDrawing(kind, room, height, BACKDROP_SEED)
-        val left = if (rtl && kind != null) width - room else 0f
+        val drawing = sceneDrawing(kind, room, height, BACKDROP_SEED)
+        val left = if (rtl) width - room else 0f
         val ink = if (head) QuietInk(accent, mark, BACKDROP_HEAD_LIGHT, HEAD_SHADE) else QuietInk(accent, mark, BACKDROP_FOOT_LIGHT, FOOT_SHADE)
         // The link is closed and the page is not lit: a light of its own would be brighter than the ink allows.
         val frame = SceneFrame().apply { snapTo(SceneTarget(link = 1f)) }
@@ -99,10 +90,10 @@ internal class SceneBackdrop(private val kind: HomeSceneKind?, private val mark:
     }
 }
 
-/** The backdrop for the picture chosen in the settings. */
+/** The backdrop for the picture chosen in the settings; without a picture the heads and the menu stay plain. */
 @Composable
-internal fun rememberSceneBackdrop(): FrostBackdrop {
+internal fun rememberSceneBackdrop(): FrostBackdrop? {
     val stored by ThemeManager.homeScene.collectAsState()
     val logo = ImageVector.vectorResource(R.drawable.ic_brand_mark)
-    return remember(stored, logo) { SceneBackdrop(resolveScene(stored), SceneMark(logo)) }
+    return remember(stored, logo) { resolveScene(stored)?.let { SceneBackdrop(it, SceneMark(logo)) } }
 }
