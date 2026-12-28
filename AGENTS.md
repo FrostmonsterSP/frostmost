@@ -398,7 +398,7 @@ them, and do not write a new clickable-plus-background combination by hand.
   extend `MmkvStorageTestCase`, which installs the handles once. Two suites that each `reset` and
   re-stub the same mocks in `@BeforeEach` silently cancel each other, and the failure shows up as a
   different suite breaking depending on run order. A test that needs a storage that remembers what was written uses
-  `InMemoryStorage.install()`; never use both in one suite.
+  `InMemoryStorage.install()`, and only on Robolectric: in a JUnit 5 suite it takes the handles from every suite after it.
 
 ## Device checks in this worktree
 
@@ -456,7 +456,7 @@ the file's timestamp before installing it.
   group must get the change through a service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.2` (code 787); `1.0.2` was never released. The next build in `develop` needs a code of 788 or
+- The latest release is `1.2` (code 787); `1.0.2` was never released. The next build in `develop` needs a code of 790 or
   higher and an `rc` name: `develop` does not publish a release name. A hotfix of an older version
   needs a code below the one in `develop`, or unstable builds are offered it.
 - The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.
@@ -471,6 +471,10 @@ the file's timestamp before installing it.
 - "Not now" on an update offer lasts seven days (`AppUpdateReminder.storeRefusal`), then one more notification comes. It
   silences only automatic checks: "Update" on the card, in the menu and on the subscriptions screen forgets it (`checkAsked`).
   Do not make it permanent: a swiped notification would leave the user on the old version until the next release.
+- Every update the user asks for on the home page goes through `MainViewModel.updateSubscriptions`: the button of the card, the
+  command of the menu and the pull of the page (`HomePullToUpdate`). What came of it is told once, by `updateNotice`, inside the
+  app and never as a notification; an update found is told by its window alone. A message lets the touches through and must
+  not cover the card. The pull is not a scroll: the page itself still never scrolls.
 - A copy installed by Google Play or an F-Droid client (`InstallSourceResolver`) must not read GitHub; its store
   updates it.
 - `gh` picks the v2rayNG repository in this checkout. Name ours in every call: `gh -R FrostmonsterSP/frostmost`.
