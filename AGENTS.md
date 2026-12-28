@@ -289,7 +289,7 @@ them, and do not write a new clickable-plus-background combination by hand.
 - `FrostHead.kt` and `AppTopBar` — the large title that folds into the bar. The page listens to the scroll, so a screen does
   nothing for it. Only the shown one of its two texts may be a semantic node.
 - `FrostBackdrop.kt` / `main/scene/SceneBackdrop.kt` — the picture chosen in "Appearance" as a quiet drawing behind heads and at the
-  foot of the menu; the logo alone for "no picture". Do not draw another decoration there. No part may be lighter than
+  foot of the menu; nothing for "no picture". Do not draw another decoration there. No part may be lighter than
   `BACKDROP_HEAD_LIGHT` and `BACKDROP_FOOT_LIGHT`, or the text over it fails the contrast.
 - Nothing separates the rows of a list, and no bar has a line or a plate of its own: the owner wants no stripes.
 - `material3` is pinned apart from the Compose BOM in `libs.versions.toml`, because the BOM's version has no
@@ -342,7 +342,8 @@ them, and do not write a new clickable-plus-background combination by hand.
   part; a new label must do the same. Only a subscription or server name too long for two lines may end in an ellipsis.
 - The picture (`ui/main/scene/`) is shown wherever 40 dp are free and is the first of the blocks to give way. A scene gets only
   `SceneTarget`, a size and colours, and knows nothing of subscriptions or the service. It allocates nothing per frame,
-  and endless animation runs only in the waiting states. A logo is drawn as a path (`SceneMark`), never through a
+  and endless animation runs only in the waiting states; the one exception is the slow light of the logo button (`LogoScene`),
+  which stands in the place of the picture for "no picture" and works as it does. A logo is drawn as a path (`SceneMark`), never through a
   `Painter`: that one keeps a bitmap in the small units of the scene, and the canvas enlarges it into a blur. An unknown stored scene reads as the default one.
 - The navigation stack, the search text and the shown group must survive rotation; keys are domain ids
   (group id, server GUID), never list positions.
