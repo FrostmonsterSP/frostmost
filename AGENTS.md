@@ -451,13 +451,15 @@ the file's timestamp before installing it.
   group must get the change through a service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.1.1` (code 775); `1.0.2` was never released. `develop` holds `1.2rc10` (785), which its
+- The latest release is `1.1.1` (code 775); `1.0.2` was never released. `develop` holds `1.2rc11` (786), which its
   push publishes as `unstable`; the next build needs a higher code and an `rc` name: `develop` does not publish a release name. A hotfix of an older version
   needs a code below the one in `develop`, or unstable builds are offered it.
 - The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.
   It compares `commitTime` and `versionCode` of the release's `update.json` (`ReleaseManifest`) with
   `BuildConfig.COMMIT_TIME` and `BASE_VERSION_CODE`. Do not bring back a comparison of version names, and do not use
   `BuildConfig.VERSION_CODE` here: it carries the ABI offset. A failed request is an error, never "no update".
+- The app looks for its update together with the automatic update of the subscription in use (`checkWithSubscription`); the
+  daily task does it only when that subscription has none. `PREF_APP_UPDATE_AUTO` turns off both and the check of "Update".
 - "Not now" on an update offer lasts seven days (`AppUpdateReminder.storeRefusal`), then one more notification comes.
   Do not make it permanent: a swiped notification would leave the user on the old version until the next release.
 - A copy installed by Google Play or an F-Droid client (`InstallSourceResolver`) must not read GitHub; its store
@@ -523,7 +525,7 @@ plus the old wordmark) inside the FrostMost package until they were replaced fro
 
 ## Open work
 
-- The last candidate of `1.2` is `1.2rc10`; the pull request of the release, from `develop` to `master`, is a draft. The owner confirmed on a phone the update over `1.1.1`, a connection on the new core and the
+- The last candidate of `1.2` is `1.2rc11`; the pull request of the release, from `develop` to `master`, is a draft. The owner confirmed on a phone the update over `1.1.1`, a connection on the new core and the
   speed in the notification. What is left before the release is listed in the section on 1.2 of
   `docs/superpowers/plans/2026-12-22-frostmost-legacy.md`. `1.2.x` follows: fixes and the open device
   checks. `1.3` starts after them.
