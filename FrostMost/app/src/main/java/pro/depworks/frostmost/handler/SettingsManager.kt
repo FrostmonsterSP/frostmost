@@ -404,12 +404,24 @@ object SettingsManager {
                 ?.filter { !File(extFolder, it).exists() }
                 ?.forEach {
                     val target = File(extFolder, it)
-                    assets.open(it).use { input ->
-                        FileOutputStream(target).use { output ->
-                            input.copyTo(output)
+                    // Copy under a temp name: a file with the final name is always whole.
+                    val targetTemp = File(extFolder, it + "_temp")
+                    try {
+                        assets.open(it).use { input ->
+                            FileOutputStream(targetTemp).use { output ->
+                                input.copyTo(output)
+                            }
                         }
+                        if (targetTemp.renameTo(target)) {
+                            LogUtil.i(AppConfig.TAG, "Copied from apk assets folder to ${target.absolutePath}")
+                        } else {
+                            LogUtil.e(ANG_PACKAGE, "Failed to rename ${targetTemp.absolutePath} to ${target.absolutePath}")
+                            targetTemp.delete()
+                        }
+                    } catch (e: Exception) {
+                        targetTemp.delete()
+                        LogUtil.e(ANG_PACKAGE, "asset copy failed", e)
                     }
-                    LogUtil.i(AppConfig.TAG, "Copied from apk assets folder to ${target.absolutePath}")
                 }
         } catch (e: Exception) {
             LogUtil.e(ANG_PACKAGE, "asset copy failed", e)
