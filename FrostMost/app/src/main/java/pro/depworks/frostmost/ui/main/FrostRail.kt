@@ -99,6 +99,8 @@ internal fun FrostRailHost(
     /** The page is filled with the accent of the subscription, and [page] with it. */
     onAccent: Boolean,
     onNavigate: (MainDestination?) -> Unit,
+    /** The container of [page] while it changes; read only when the rail is drawn. */
+    ground: () -> Color = { page.container },
     content: @Composable () -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
@@ -132,10 +134,13 @@ internal fun FrostRailHost(
             val window = LocalFrostWindowColors.current
             val scheme = window?.scheme ?: MaterialTheme.colorScheme
             // The open menu is a window: its head is the accent, and its rows lie on the page of a window.
-            val head = if (expanded && !onAccent && window != null) window.head else page
-            val body = if (expanded && !onAccent) FrostSurfaceColors(scheme.background, scheme.onBackground) else page
+            val ownHead = window?.head?.takeIf { expanded && !onAccent }
+            val head = ownHead ?: page
+            val ownBody = expanded && !onAccent
+            val body = if (ownBody) FrostSurfaceColors(scheme.background, scheme.onBackground) else page
             FrostSurface(
                 colors = head,
+                containerAt = ground.takeIf { ownHead == null },
                 shape = if (expanded) FrostRadius.card.copy(topStart = ZeroCornerSize, bottomStart = ZeroCornerSize) else RectangleShape,
                 modifier = Modifier.fillMaxHeight()
                     .animateContentSize(HomeMotionEnterSpec)
@@ -174,12 +179,13 @@ internal fun FrostRailHost(
                     }
                     FrostSurface(
                         colors = body,
+                        containerAt = ground.takeIf { !ownBody },
                         modifier = Modifier.weight(1f),
                         shape = if (expanded) FrostRadius.card.copy(bottomEnd = ZeroCornerSize, bottomStart = ZeroCornerSize) else RectangleShape,
                     ) {
                         RailItems(
                             expanded = expanded,
-                            ground = body.container,
+                            ground = if (ownBody) ({ body.container }) else ground,
                             modifier = width
                                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                                 .padding(FrostSpacing.s),
@@ -188,7 +194,8 @@ internal fun FrostRailHost(
                             RailItem(
                                 destination, active, expanded,
                                 colors = when {
-                                    !active -> body
+                                    // The body shows through: it may be changing its colour.
+                                    !active -> body.copy(container = Color.Transparent)
                                     // The tone of the panel inside the card: a colour of the scheme reads as a hole in the accent.
                                     onAccent -> FrostSurfaceColors(Color.Black.copy(alpha = 0.22f), page.content)
                                     else -> FrostSurfaceColors(scheme.primaryContainer, scheme.onPrimaryContainer)
@@ -216,7 +223,7 @@ internal fun FrostRailHost(
 @Composable
 private fun RailItems(
     expanded: Boolean,
-    ground: Color,
+    ground: () -> Color,
     modifier: Modifier,
     entry: @Composable (MainDestination?, Modifier) -> Unit,
 ) {
@@ -251,12 +258,12 @@ private fun RailItems(
 }
 
 /** The rows fade at the lower edge while there are more of them: a whole number of rows would look like all of them. */
-private fun Modifier.moreBelow(scroll: ScrollState, ground: Color): Modifier = drawWithContent {
+private fun Modifier.moreBelow(scroll: ScrollState, ground: () -> Color): Modifier = drawWithContent {
     drawContent()
     if (scroll.canScrollForward) {
         val top = size.height - FrostSpacing.touchTarget.toPx()
         drawRect(
-            Brush.verticalGradient(listOf(ground.copy(alpha = 0f), ground), startY = top, endY = size.height),
+            Brush.verticalGradient(listOf(ground().copy(alpha = 0f), ground()), startY = top, endY = size.height),
             topLeft = Offset(0f, top),
         )
     }

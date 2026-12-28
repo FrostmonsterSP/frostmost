@@ -25,12 +25,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -146,8 +148,9 @@ internal fun HomeHeroCard(
     val pressed by interactionSource.collectIsPressedAsState()
     val focused by interactionSource.collectIsFocusedAsState()
     val scale by animateFloatAsState(if (pressed) 0.985f else 1f, homeMotionSpringSpec(), label = "heroPress")
-    val surface by animateColorAsState(
-        homeCardHighlight(accent, status.isLit).container, HomeMotionEmphasisColorSpec, label = "heroCardLit",
+    val plateColor = homeCardHighlight(accent, status.isLit).container
+    val surface = animateColorAsState(
+        plateColor, HomeMotionEmphasisColorSpec, label = "heroCardLit",
     )
     val haptic = LocalHapticFeedback.current
 
@@ -161,7 +164,8 @@ internal fun HomeHeroCard(
 
     val plate = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }
     FrostSurface(
-        colors = FrostSurfaceColors(surface, onCard),
+        colors = FrostSurfaceColors(plateColor, onCard),
+        containerAt = { surface.value },
         // The card draws no ripple, so this ring is the only focus mark for a keyboard or a remote.
         border = if (focused) BorderStroke(FrostSpacing.xxs * 1.5f, onCard) else null,
         modifier = if (active) {
@@ -252,7 +256,7 @@ internal fun HomeHeroCard(
             SubscriptionFigures(card, onCard, muted, small = squeeze == HomeCardSqueeze.FIGURE)
             StatusPanel(
                 connection = connection,
-                cardColor = surface,
+                cardColor = { surface.value },
                 accent = accent,
                 muted = muted,
                 serverSizer = serverSizer,
@@ -344,8 +348,7 @@ private fun SubscriptionFigures(card: HomeCard, onAccent: Color, muted: Color, s
     }
     val limited = info.totalBytes > 0L
     val figure = if (limited) info.remainingBytes else info.usedBytes
-    val shown by animateFloatAsState(figure.toFloat(), tween(HOME_MOTION_EVENT_MS), label = "trafficFigure")
-    val number = trafficAmount(if (shown == figure.toFloat()) figure else shown.toLong())
+    val shown = animateFloatAsState(figure.toFloat(), tween(HOME_MOTION_EVENT_MS), label = "trafficFigure")
     val numberStyle = if (small) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall
     val captionStyle = MaterialTheme.typography.bodyMedium
     val caption = if (limited) {
@@ -375,7 +378,7 @@ private fun SubscriptionFigures(card: HomeCard, onAccent: Color, muted: Color, s
             )
             val beside = fit.width(target, numberFit) + FrostSpacing.s + captionWidth <= width
             val figureText = @Composable { modifier: Modifier ->
-                Text(number, modifier, style = numberFit, color = onAccent, maxLines = 1, softWrap = false)
+                RunningFigure(shown, figure, numberFit, onAccent, modifier)
             }
             if (beside) {
                 Row(horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s)) {
@@ -396,6 +399,13 @@ private fun SubscriptionFigures(card: HomeCard, onAccent: Color, muted: Color, s
         )
         FigureRail(subscriptionExpiryProgress(expire, info.expired, System.currentTimeMillis()) ?: 0f, onAccent)
     }
+}
+
+/** The number on its way to [figure]. On its own, so that a frame of it does not build the card again. */
+@Composable
+private fun RunningFigure(shown: State<Float>, figure: Long, style: TextStyle, color: Color, modifier: Modifier) {
+    val bytes = if (shown.value == figure.toFloat()) figure else shown.value.toLong()
+    Text(trafficAmount(bytes), modifier, style = style, color = color, maxLines = 1, softWrap = false)
 }
 
 /** A caption that turns into a danger chip; the place fits both, so the card does not move. */
@@ -455,7 +465,8 @@ private fun FigureRail(fraction: Float, color: Color) {
 @Composable
 private fun StatusPanel(
     connection: HomeConnection,
-    cardColor: Color,
+    /** The plate under the panel, read only when the panel is drawn. */
+    cardColor: () -> Color,
     accent: Color,
     muted: Color,
     serverSizer: String?,
@@ -473,8 +484,9 @@ private fun StatusPanel(
         HomeStatus.FAILED, HomeStatus.LOST, HomeStatus.NEEDS_PERMISSION -> roles.danger.chip to roles.danger.onChip
         else -> roles.warning.chip to roles.warning.onChip
     }
-    val chip by animateColorAsState(chipTarget, HomeMotionEmphasisColorSpec, label = "statusChip")
-    val panel by animateColorAsState(heroPanelTint(status.isLit), HomeMotionEmphasisColorSpec, label = "statusPanel")
+    val chip = animateColorAsState(chipTarget, HomeMotionEmphasisColorSpec, label = "statusChip")
+    val panelTint = heroPanelTint(status.isLit)
+    val panel = animateColorAsState(panelTint, HomeMotionEmphasisColorSpec, label = "statusPanel")
 
     val haptic = LocalHapticFeedback.current
     val shake = remember { Animatable(0f) }
@@ -496,7 +508,8 @@ private fun StatusPanel(
     }
 
     FrostSurface(
-        colors = FrostSurfaceColors(panel, ACCENT_ON_PAGE),
+        colors = FrostSurfaceColors(panelTint, ACCENT_ON_PAGE),
+        containerAt = { panel.value },
         shape = FrostRadius.inner,
         modifier = Modifier.graphicsLayer { translationX = shake.value.dp.toPx() },
     ) {
@@ -571,15 +584,18 @@ private fun StatusPanel(
                     verticalArrangement = Arrangement.spacedBy(FrostSpacing.xs, Alignment.CenterVertically),
                 ) {
                     Box(Modifier.heightIn(min = chipHeight + FrostSpacing.xxs * 2), contentAlignment = Alignment.CenterStart) {
-                        Text(
+                        BasicText(
                             stringResource(homeStatusLabelRes(status)),
                             style = chipStyle,
-                            color = readableHomeText(chipContent, chip.compositeOver(panel.compositeOver(cardColor))),
+                            // Chosen when the text is drawn: all three colours under it may be changing.
+                            color = {
+                                readableHomeText(chipContent, chip.value.compositeOver(panel.value.compositeOver(cardColor())))
+                            },
                             modifier = Modifier
                                 // The card itself speaks the state.
                                 .clearAndSetSemantics {}
                                 .clip(FrostRadius.chip)
-                                .background(chip)
+                                .drawBehind { drawRect(chip.value) }
                                 .padding(horizontal = FrostSpacing.s, vertical = FrostSpacing.xxs),
                             maxLines = 2,
                         )

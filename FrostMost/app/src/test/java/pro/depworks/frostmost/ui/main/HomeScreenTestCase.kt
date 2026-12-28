@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -42,6 +43,9 @@ abstract class HomeScreenTestCase : ComposeTestCase() {
     protected val openedFor = mutableListOf<String>()
     protected val actions = mutableListOf<MainAction>()
     protected lateinit var state: MutableStateFlow<MainUiState>
+    /** How often the page was built: it reads the open screens every time. */
+    protected var stackReads = 0
+        private set
 
     /** The chosen picture is read once for the process, by whichever test comes first. */
     @Before
@@ -76,7 +80,14 @@ abstract class HomeScreenTestCase : ComposeTestCase() {
             CompositionLocalProvider(LocalAppSnackbar provides snackbar) {
                 MaterialTheme {
                     val saved = rememberSaveableStateHolder()
-                    val stack = remember { mutableStateOf<List<Intent>>(emptyList()) }
+                    val stack = remember {
+                        val screens = mutableStateOf<List<Intent>>(emptyList())
+                        object : MutableState<List<Intent>> by screens {
+                            override var value: List<Intent>
+                                get() = screens.value.also { stackReads++ }
+                                set(new) { screens.value = new }
+                        }
+                    }
                     HomeScreen(
                         remember { FrostNavigator(mock(), SectionStores(), stack, saved) {} },
                         viewModel, { actions += it }, { opened += it }, {}, { screen, group -> opened += screen; openedFor += group }, { ownRules += it },

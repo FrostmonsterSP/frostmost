@@ -78,10 +78,9 @@ internal fun HomeConfigurationList(
      */
     onAccent: Boolean,
 ) {
-    val serverRows by mainViewModel.serverGroupState(groupId).collectAsStateWithLifecycle()
     // The window of one server outlives the servers window that opened it: ⋯ on a row closes the
     // list and leaves this one open, so it is hosted here, beside the rows on the home screen.
-    dialogs.ServerWindow(rows = serverRows.rows, confirmRemove = uiState.confirmRemove)
+    if (dialogs.serverGuid != null) OpenServerWindow(groupId, mainViewModel, dialogs, uiState.confirmRemove)
     val settings = uiState.groupSettings[groupId]
     val listUpdate = uiState.listUpdate?.takeIf { it.groupId == groupId }
     // Held above the arrangements, so the window of the rules survives a change of arrangement.
@@ -126,6 +125,13 @@ internal fun HomeConfigurationList(
             )
         }
     }
+}
+
+/** Reads the servers only while the window is open: a check of them changes the rows many times a second. */
+@Composable
+private fun OpenServerWindow(groupId: String, mainViewModel: MainViewModel, dialogs: HomeDialogs, confirmRemove: Boolean) {
+    val servers by mainViewModel.serverGroupState(groupId).collectAsStateWithLifecycle()
+    dialogs.ServerWindow(rows = servers.rows, confirmRemove = confirmRemove)
 }
 
 /** The value of the "Apps" row. */

@@ -135,20 +135,32 @@ internal fun HomeScreen(
     onOpenForGroup: (MainDestination, groupId: String) -> Unit,
     onAddRoutingRule: (groupId: String) -> Unit,
 ) {
-    val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+    val latest = mainViewModel.uiState.collectAsStateWithLifecycle()
+    // This page shows no progress of a server check, which changes many times a second.
+    val uiState by remember {
+        derivedStateOf {
+            latest.value.let { if (it.status is MainStatus.TestProgress) it.copy(status = MainStatus.Testing) else it }
+        }
+    }
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
     val cards = remember(uiState.groups, uiState.subscriptionUrls) {
         buildHomeCards(uiState.groups, uiState.subscriptionUrls, System.currentTimeMillis())
     }
     val shownId = displayedCardId(cards, uiState.selectedGroupId)
     val card = cards.firstOrNull { it.id == shownId }
-    val selectedRows by remember(uiState.selectedGroupId) {
+    val servers = remember(uiState.selectedGroupId) {
         mainViewModel.serverGroupState(uiState.selectedGroupId)
     }.collectAsStateWithLifecycle()
-    val serverName = selectedRows.rows.firstOrNull { it.guid == uiState.selectedGuid }?.remarks
+    // Name and ping of the chosen server alone: the other rows change during a check too.
+    val chosenServer by remember(servers, uiState.selectedGuid) {
+        derivedStateOf {
+            servers.value.rows.firstOrNull { it.guid == uiState.selectedGuid }?.let { it.remarks to it.testDelayMillis }
+        }
+    }
+    val serverName = chosenServer?.first
     // The ping of the chosen server as last measured, so the card shows a value without waiting for
     // a test run from this screen. A fresh test of the current server replaces it.
-    val storedDelay = selectedRows.rows.firstOrNull { it.guid == uiState.selectedGuid }?.testDelayMillis
+    val storedDelay = chosenServer?.second
     val delay = (uiState.status as? MainStatus.ConnectionTest)?.result?.delayMillis
         ?: storedDelay?.takeIf { it > 0L }
     val connection = HomeConnection(
@@ -186,7 +198,7 @@ internal fun HomeScreen(
     val screenAccent = cards.firstOrNull { it.id == navigator.group }?.let { Color(accentColor(it.accent, dark)) } ?: brand
     val atHome = navigator.isHome
     val shownPage = if (atHome) page else FrostSurfaceColors(screenAccent, ACCENT_ON_PAGE)
-    val rail by animateColorAsState(shownPage.container, HomeMotionEmphasisColorSpec, label = "homeRailColor")
+    val rail = animateColorAsState(shownPage.container, HomeMotionEmphasisColorSpec, label = "homeRailColor")
     val powerCentre = remember { mutableStateOf(Offset.Unspecified) }
     SystemBarIcons(darkIcons = shownPage.content.luminance() < 0.5f)
 
@@ -315,7 +327,8 @@ internal fun HomeScreen(
         FrostRailHost(
             wide = windowClass != FrostWindowClass.Compact,
             selected = navigator.selected,
-            page = shownPage.copy(container = rail),
+            page = shownPage,
+            ground = { rail.value },
             onAccent = pageAccent != null,
             onNavigate = { if (it == null) navigator.home() else onNavigate(it) },
         ) {

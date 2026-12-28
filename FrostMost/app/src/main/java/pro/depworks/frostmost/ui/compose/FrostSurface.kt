@@ -12,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -95,6 +96,11 @@ fun FrostSurface(
     onClick: (() -> Unit)? = null,
     onClickLabel: String? = null,
     enabled: Boolean = true,
+    /**
+     * The container while its colour is animated, in place of that of [colors]. It is read only when the surface is
+     * drawn, so the frames of the animation do not build the content again.
+     */
+    containerAt: (() -> Color)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -110,7 +116,7 @@ fun FrostSurface(
             )
             .clip(shape)
     }
-    base = base.background(colors.container)
+    base = if (containerAt == null) base.background(colors.container) else base.drawBehind { drawRect(containerAt()) }
     if (border != null) {
         base = base.then(Modifier.border(border, shape))
     }
