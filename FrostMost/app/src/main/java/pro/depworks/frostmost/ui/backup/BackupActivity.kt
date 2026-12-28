@@ -79,10 +79,6 @@ internal class BackupSection(environment: SectionEnvironment) : SectionControlle
                             handleShareFile(event.filePath)
                         }
 
-                        is BackupViewModel.BackupViewModelEvent.ExportLocal -> {
-                            handleExportLocal(event.cachePath, event.targetUri)
-                        }
-
                         is BackupViewModel.BackupViewModelEvent.RestoreSuccess -> {
                             SettingsManager.initApp(this@BackupSection)
                         }
@@ -136,21 +132,6 @@ internal class BackupSection(environment: SectionEnvironment) : SectionControlle
         )
     }
 
-    private fun handleExportLocal(cachePath: String, targetUri: Uri) {
-        try {
-            contentResolver.openOutputStream(targetUri)?.use { output ->
-                File(cachePath).inputStream().use { input ->
-                    input.copyTo(output)
-                }
-            }
-            File(cachePath).delete()
-            toastSuccess(R.string.toast_success)
-        } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to copy backup to Uri", e)
-            toastError(R.string.toast_failure)
-        }
-    }
-
     private fun backupViaLocal() {
         val dateFormatted = SimpleDateFormat(
             "yyyy-MM-dd-HH-mm-ss",
@@ -160,7 +141,7 @@ internal class BackupSection(environment: SectionEnvironment) : SectionControlle
 
         launchCreateDocument(defaultFileName) { uri ->
             if (uri != null) {
-                viewModel.prepareBackupForUri(cacheDir, getString(R.string.app_name), uri)
+                viewModel.backupToUri(cacheDir, getString(R.string.app_name), uri)
             }
         }
     }

@@ -443,6 +443,7 @@ class MainViewModel(
                 dataSource.initAssets()
                 dataSource.syncSubscriptions()
                 dataSource.scheduleAppUpdateCheck()
+                dataSource.removeOldCopies()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {

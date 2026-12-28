@@ -109,6 +109,9 @@ interface MainDataSource : Closeable {
 
     fun syncSubscriptions()
 
+    /** Removes backups and logs left in the cache after sending. */
+    fun removeOldCopies()
+
     /** Schedules the daily check for a new release of the app. */
     fun scheduleAppUpdateCheck()
     /** The release to offer on the home screen, or null when there is none or the user refused it. */

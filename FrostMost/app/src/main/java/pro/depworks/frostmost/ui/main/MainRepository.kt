@@ -35,6 +35,7 @@ import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.isManualGroup
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.handler.AppUpdateReminder
+import pro.depworks.frostmost.handler.SentCopies
 import pro.depworks.frostmost.handler.SubscriptionUpdater
 import pro.depworks.frostmost.helper.MessageHelper
 import pro.depworks.frostmost.util.HttpUtil
@@ -340,6 +341,8 @@ class MainRepository(
     override fun syncSubscriptions() {
         SubscriptionUpdater.sync(app)
     }
+
+    override fun removeOldCopies() = SentCopies.removeOld(app.cacheDir)
 
     override fun scheduleAppUpdateCheck() = AppUpdateReminder.schedule(app)
 
