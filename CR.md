@@ -1,6 +1,6 @@
 # FrostMost Privacy Policy / Политика конфиденциальности FrostMost
 
-Effective date / Дата вступления в силу: 15 December 2026 / 15 декабря 2026 г.
+Effective date / Дата вступления в силу: 28 December 2026 / 28 декабря 2026 г.
 
 Русская версия — ниже.
 
