@@ -451,7 +451,7 @@ the file's timestamp before installing it.
   group must get the change through a service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.1.1` (code 775); `1.0.2` was never released. `develop` holds `1.2rc9` (784), which its
+- The latest release is `1.1.1` (code 775); `1.0.2` was never released. `develop` holds `1.2rc10` (785), which its
   push publishes as `unstable`; the next build needs a higher code and an `rc` name: `develop` does not publish a release name. A hotfix of an older version
   needs a code below the one in `develop`, or unstable builds are offered it.
 - The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.
@@ -523,7 +523,7 @@ plus the old wordmark) inside the FrostMost package until they were replaced fro
 
 ## Open work
 
-- The last candidate of `1.2` is `1.2rc9`; the pull request of the release, from `develop` to `master`, is a draft. The owner confirmed on a phone the update over `1.1.1`, a connection on the new core and the
+- The last candidate of `1.2` is `1.2rc10`; the pull request of the release, from `develop` to `master`, is a draft. The owner confirmed on a phone the update over `1.1.1`, a connection on the new core and the
   speed in the notification. What is left before the release is listed in the section on 1.2 of
   `docs/superpowers/plans/2026-12-22-frostmost-legacy.md`. `1.2.x` follows: fixes and the open device
   checks. `1.3` starts after them.
