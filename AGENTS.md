@@ -441,8 +441,9 @@ the file's timestamp before installing it.
   which keeps only automatic updates away. The address, "Update" and the protection are three separate things: saving an address
   loads nothing, "Update" loads a protected list too, and none of them changes another. There is no merge and no common setting on top.
 - Traffic and expiry alerts are on by default only for a new install (`SettingsManager.ensureDefaultSettings`);
-  an existing install keeps what it had. “Reset settings” clears only `RESETTABLE_KEYS`: a new setting on the
-  settings page must be added there, and data (subscriptions, servers, rules, chosen apps) must not.
+  an existing install keeps what it had. A setting of a screen is declared once, in
+  `AppSettings`, with whether it restarts the core and whether “Reset settings” clears it; the reset, the first start
+  and the restart read that list. Data (subscriptions, servers, rules, chosen apps) is never declared there.
 - A failed reload after a network change is retried after 2 and 5 seconds; then the service stops fully and reports
   `MSG_STATE_LOST`. Start failures carry a `StartFailure` code, never the text of an exception.
 - A start runs off the main thread (`CoreServiceManager.launchStart`), and a session is announced only when it carries
