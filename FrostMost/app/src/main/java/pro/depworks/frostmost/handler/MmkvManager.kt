@@ -396,6 +396,8 @@ object MmkvManager {
             }
             if (replacedServers.isEmpty()) return@withProfileIndexLock
 
+            followRememberedServer(subscriptionId, profiles, replacedServers, serverList)
+
             val protectedServer = replacementSelection ?: previousSelection
             val referencedByOtherGroups = decodeServersReferencedByOtherGroups(subscriptionId)
             val removablePayloads = ProfileReplacement.findRemovablePayloads(
@@ -406,6 +408,26 @@ object MmkvManager {
             )
             removeProfilePayloads(removablePayloads)
         }
+    }
+
+    /** Must run before the replaced payloads are removed: the old profile is what the new one is matched to. */
+    private fun followRememberedServer(
+        subscriptionId: String,
+        profiles: Map<String, ProfileItem>,
+        replacedServers: List<String>,
+        serverList: List<String>,
+    ) {
+        val item = decodeSubscription(subscriptionId) ?: return
+        val remembered = item.selectedGuid ?: return
+        if (remembered !in replacedServers || remembered in serverList) return
+
+        val replacement = ProfileReplacement.findSelectedReplacement(
+            profiles = profiles,
+            currentSelection = remembered,
+            selectedProfile = decodeServerConfig(remembered),
+            firstDisplayedGuid = serverList.first(),
+        ) ?: return
+        storeSubscriptionItem(subscriptionId, item.copy(selectedGuid = replacement))
     }
 
     /**
