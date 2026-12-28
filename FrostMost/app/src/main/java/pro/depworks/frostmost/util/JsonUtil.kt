@@ -13,7 +13,23 @@ import pro.depworks.frostmost.AppConfig
 import java.lang.reflect.Type
 
 object JsonUtil {
-    private var gson = Gson()
+    private val gson = Gson()
+
+    private val gsonPretty: Gson = GsonBuilder()
+        .setPrettyPrinting()
+        .disableHtmlEscaping()
+        .setObjectToNumberStrategy(ToNumberPolicy.LONG_OR_DOUBLE)
+        .registerTypeAdapter( // custom serializer is needed here since JSON by default parse number as Double, core will fail to start
+            object : TypeToken<Double>() {}.type,
+            JsonSerializer { src: Double?, _: Type?, _: JsonSerializationContext? ->
+                when (src) {
+                    null -> null
+                    src.toLong().toDouble() -> JsonPrimitive(src.toLong())
+                    else -> JsonPrimitive(src)
+                }
+            }
+        )
+        .create()
 
     /**
      * Converts an object to its JSON representation.
@@ -62,22 +78,7 @@ object JsonUtil {
     fun toJsonPretty(src: Any?): String? {
         if (src == null)
             return null
-        val gsonPre = GsonBuilder()
-            .setPrettyPrinting()
-            .disableHtmlEscaping()
-            .setObjectToNumberStrategy(ToNumberPolicy.LONG_OR_DOUBLE)
-            .registerTypeAdapter( // custom serializer is needed here since JSON by default parse number as Double, core will fail to start
-                object : TypeToken<Double>() {}.type,
-                JsonSerializer { src: Double?, _: Type?, _: JsonSerializationContext? ->
-                    when (src) {
-                        null -> null
-                        src.toLong().toDouble() -> JsonPrimitive(src.toLong())
-                        else -> JsonPrimitive(src)
-                    }
-                }
-            )
-            .create()
-        return gsonPre.toJson(src)
+        return gsonPretty.toJson(src)
     }
 
     /**

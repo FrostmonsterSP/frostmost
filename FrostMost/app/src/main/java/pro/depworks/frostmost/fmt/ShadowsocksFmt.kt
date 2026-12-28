@@ -10,6 +10,8 @@ import pro.depworks.frostmost.util.Utils
 import java.net.URI
 
 object ShadowsocksFmt : FmtBase() {
+    private val legacyPattern = "^(.+?):(.*)@(.+?):(\\d+?)/?$".toRegex()
+
     /**
      * Parses a Shadowsocks URI string into a ProfileItem object.
      *
@@ -100,7 +102,6 @@ object ShadowsocksFmt : FmtBase() {
             Utils.decode(result)
         }
 
-        val legacyPattern = "^(.+?):(.*)@(.+?):(\\d+?)/?$".toRegex()
         val match = legacyPattern.matchEntire(result) ?: return null
 
         config.server = match.groupValues[3].removeSurrounding("[", "]")

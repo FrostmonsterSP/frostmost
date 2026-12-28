@@ -266,6 +266,7 @@ object SettingsManager {
         }
         val serverList = decodeAllServerList()
         return serverList
+            .asSequence()
             .mapNotNull { guid -> decodeServerConfig(guid) }
             .firstOrNull { it.remarks == remarks }
     }
