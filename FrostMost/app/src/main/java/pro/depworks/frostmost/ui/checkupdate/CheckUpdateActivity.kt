@@ -138,6 +138,7 @@ fun CheckUpdateScreen(
 ) {
     val installSource by viewModel.installSource.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val checksAutomatically by viewModel.checksAutomatically.collectAsStateWithLifecycle()
     val checkPreRelease by viewModel.checkPreRelease.collectAsStateWithLifecycle()
     val showUpdateDialog by viewModel.showUpdateDialog.collectAsStateWithLifecycle()
     val updateResult by viewModel.updateResult.collectAsStateWithLifecycle()
@@ -186,6 +187,13 @@ fun CheckUpdateScreen(
                             onClick = { onOpenStore(source.installer) }
                         )
                     } else {
+                        SettingsSwitchItem(
+                            icon = painterResource(R.drawable.ic_refresh_24dp),
+                            title = stringResource(R.string.update_check_auto),
+                            summary = stringResource(R.string.update_check_auto_note),
+                            checked = checksAutomatically,
+                            onCheckedChange = { viewModel.toggleAutomaticCheck(it) }
+                        )
                         SettingsSwitchItem(
                             icon = painterResource(R.drawable.ic_source_code_24dp),
                             title = stringResource(R.string.update_check_pre_release),

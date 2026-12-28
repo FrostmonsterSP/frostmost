@@ -481,6 +481,8 @@
     <string name="update_prepare_failed">Не удалось скачать или проверить обновление. Повторите попытку.</string>
     <string name="update_installer_unavailable">Android не смог открыть установщик обновления.</string>
     <string name="update_check_pre_release">Проверять нестабильные версии</string>
+    <string name="update_check_auto">Проверять обновления автоматически</string>
+    <string name="update_check_auto_note">Вместе с подпиской, а если она не обновляется сама — раз в сутки</string>
     <string name="update_open_google_play">Открыть в Google Play</string>
     <string name="update_open_fdroid">Открыть в F-Droid</string>
     <string name="update_from_store_hint">Магазин сам проверяет и устанавливает обновления</string>

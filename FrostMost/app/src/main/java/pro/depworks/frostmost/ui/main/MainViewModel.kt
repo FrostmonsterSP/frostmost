@@ -429,6 +429,20 @@ class MainViewModel(
         }
     }
 
+    /** "Update" is about the subscription, so a failed check of the app is not shown there. */
+    private fun checkAppUpdate() {
+        viewModelScope.launch {
+            try {
+                withContext(ioDispatcher) { dataSource.checkAppUpdate() }
+                refreshAppUpdate()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "App update check with a subscription failed", e)
+            }
+        }
+    }
+
     private fun dismissAppUpdate(version: String) {
         _uiState.update { it.copy(appUpdate = null) }
         viewModelScope.launch(ioDispatcher) { dataSource.dismissAppUpdate(version) }
@@ -891,6 +905,7 @@ class MainViewModel(
                 switchModel.onUpdateResult(groupId, SubscriptionFailure.DOWNLOAD, lastUpdatedOf(groupId))
                 false
             }
+            checkAppUpdate()
             if (updated) {
                 _uiState.update { it.copy(updateProgress = UpdateProgress(groupId, done = true)) }
                 delay(UPDATE_DONE_MS)
@@ -1047,6 +1062,7 @@ class MainViewModel(
                     toastError(R.string.toast_failure)
                 }
             }
+            checkAppUpdate()
         }
     }
 

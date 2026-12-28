@@ -224,6 +224,7 @@ object SubscriptionUpdater {
                 applicationContext,
                 SubscriptionUpdateMessage(AppConfig.MSG_SUB_UPDATE_START, true, listOf(subId))
             )
+            AppUpdateReminder.checkWithSubscription(applicationContext, subId)
 
             return Result.success()
         }
