@@ -522,7 +522,8 @@ plus the old wordmark) inside the FrostMost package until they were replaced fro
 
 - The last candidate of `1.2` is `1.2rc8`; the pull request of the release, from `develop` to `master`, is a draft. The owner confirmed on a phone the update over `1.1.1`, a connection on the new core and the
   speed in the notification. What is left before the release is listed in the section on 1.2 of
-  `docs/superpowers/plans/2026-12-22-frostmost-legacy.md`. `1.3` starts after it.
+  `docs/superpowers/plans/2026-12-22-frostmost-legacy.md`. `1.2.x` follows: fixes and the open device
+  checks. `1.3` starts after them.
 - The common interface style of 2026-12-26 (`2026-12-26-common-interface-style-design.md`) was checked on the JVM only.
   Its device checks are listed at the end of the current-build document.
 - The changes of the 2026-12-15 design review were rendered on the JVM only. Their device checks are
