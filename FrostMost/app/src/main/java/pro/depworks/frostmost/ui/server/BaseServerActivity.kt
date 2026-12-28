@@ -42,10 +42,10 @@ import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FormDropdownField
 import pro.depworks.frostmost.ui.compose.FormTextField
 import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
+import pro.depworks.frostmost.ui.compose.FrostFieldAction
 import pro.depworks.frostmost.ui.compose.FrostFormSection
 import pro.depworks.frostmost.ui.compose.FrostSaveBar
 import pro.depworks.frostmost.ui.compose.FrostSpacing
-import pro.depworks.frostmost.ui.compose.FrostTextButton
 import pro.depworks.frostmost.ui.compose.SettingsSwitchItem
 import pro.depworks.frostmost.ui.compose.verticalScrollbar
 import pro.depworks.frostmost.util.JsonUtil
@@ -308,7 +308,7 @@ internal abstract class BaseServerSection(environment: SectionEnvironment) : Sec
 
             if (state.streamSecurity == TLS) {
                 SettingsSwitchItem(
-                    horizontalInset = FrostSpacing.xs,
+                    inForm = true,
                     title = stringResource(R.string.server_lab_allow_insecure),
                     checked = state.allowInsecure,
                     onCheckedChange = { state.allowInsecure = it }
@@ -332,12 +332,9 @@ internal abstract class BaseServerSection(environment: SectionEnvironment) : Sec
                 FormTextField(
                     stringResource(R.string.server_lab_pinned_ca256),
                     state.pinnedCA256,
-                    { state.pinnedCA256 = it }
-                )
-                CertificateFetchAction(
-                    state = state,
-                    scope = scope,
-                    buildProfileItem = buildProfileItem
+                    { state.pinnedCA256 = it },
+                    maxLines = 3,
+                    action = certificateFetchAction(state, scope, buildProfileItem),
                 )
             } else if (state.streamSecurity == REALITY) {
                 FormTextField(
@@ -364,30 +361,29 @@ internal abstract class BaseServerSection(environment: SectionEnvironment) : Sec
         }
     }
 
-    /** "Получить отпечаток сертификата": a secondary action, so it is a text action, not a filled one. */
+    /** Fills the fingerprint from the server itself, so it is the button of that field. */
     @Composable
-    private fun CertificateFetchAction(
+    private fun certificateFetchAction(
         state: ServerUiState,
         scope: CoroutineScope,
         buildProfileItem: () -> ProfileItem
-    ) {
+    ): FrostFieldAction {
         val context = LocalContext.current
-        // FrostTextButton has no disabled state, so a fetch in flight is guarded in the handler
-        // instead of silently dropping the tap.
-        FrostTextButton(
+        return FrostFieldAction(
             label = stringResource(R.string.pinned_ca256_action_fetch),
+            iconRes = R.drawable.ic_cloud_download_24dp,
+            enabled = !state.isFetchingCert,
             onClick = {
-                if (state.isFetchingCert) return@FrostTextButton
                 if (state.address.isBlank()) {
                     context.toast(R.string.server_lab_address)
-                    return@FrostTextButton
+                    return@FrostFieldAction
                 }
                 if (
                     state.configType != EConfigType.HYSTERIA2 &&
                     (state.port.toIntOrNull() ?: 0) <= 0
                 ) {
                     context.toast(R.string.server_lab_port)
-                    return@FrostTextButton
+                    return@FrostFieldAction
                 }
                 val temp = buildProfileItem()
                 scope.launch {
@@ -407,7 +403,6 @@ internal abstract class BaseServerSection(environment: SectionEnvironment) : Sec
                     }
                 }
             },
-            modifier = Modifier.padding(start = FrostSpacing.xs),
         )
     }
 

@@ -1,5 +1,6 @@
 package pro.depworks.frostmost.ui.subscription
 
+import pro.depworks.frostmost.ui.base.EXTRA_SUBSCRIPTION_ID
 import pro.depworks.frostmost.ui.base.SectionEnvironment
 import pro.depworks.frostmost.ui.base.SectionActivity
 import pro.depworks.frostmost.ui.base.SectionController
@@ -36,7 +37,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pro.depworks.frostmost.AppConfig
@@ -45,11 +45,13 @@ import pro.depworks.frostmost.dto.entities.SubscriptionCache
 import pro.depworks.frostmost.extension.toast
 import pro.depworks.frostmost.handler.MmkvManager.rememberMmkvBool
 import pro.depworks.frostmost.handler.SettingsManager
+import pro.depworks.frostmost.handler.isManualGroup
 import pro.depworks.frostmost.handler.subscriptionDisplayName
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostActionModal
 import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
 import pro.depworks.frostmost.ui.compose.FrostEmptyNote
+import pro.depworks.frostmost.ui.compose.FrostListGroup
 import pro.depworks.frostmost.ui.compose.FrostModal
 import pro.depworks.frostmost.ui.compose.FrostModalGroup
 import pro.depworks.frostmost.ui.compose.FrostModalItem
@@ -92,7 +94,7 @@ internal class SubSettingSection(environment: SectionEnvironment) : SectionContr
             onAddClick = { startActivity(Intent(this, SubEditActivity::class.java)) },
             onSubUpdate = { viewModel.updateSubscriptions() },
             onEditSub = { subId ->
-                startActivity(Intent(this, SubEditActivity::class.java).putExtra("subId", subId))
+                startActivity(Intent(this, SubEditActivity::class.java).putExtra(EXTRA_SUBSCRIPTION_ID, subId))
             },
             onRemoveSub = { subId -> removeSub(subId) },
             onShareQRCode = viewModel::shareQRCode,
@@ -178,7 +180,7 @@ fun SubSettingScreen(
                 items = subscriptions,
                 key = { _, item -> item.guid }
             ) { _, subCache ->
-                ReorderableItem(reorderableState, key = subCache.guid) { isDragging ->
+                ReorderableItem(reorderableState, key = subCache.guid, enabled = !isManualGroup(subCache.guid)) { isDragging ->
                     ReorderableListItem(
                         scope = this,
                         isDragging = isDragging
@@ -260,27 +262,23 @@ fun SubSettingScreen(
 
         FrostModal(title = stringResource(R.string.title_sub_update), onDismiss = { showUpdateDialog = false }) {
             // The window scrolls by itself: three rows with explanations can be taller than a phone.
-            Column {
+            FrostListGroup {
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_sub_update),
                     checked = updateSubscription,
                     onCheckedChange = { updateSubscription = it },
-                    horizontalInset = 0.dp
                 )
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_auto_test_after_update_subscription),
                     summary = stringResource(R.string.summary_pref_auto_test_after_update_subscription),
                     checked = autoTestAfterUpdateSubscription,
                     onCheckedChange = { autoTestAfterUpdateSubscription = it },
-                    horizontalInset = 0.dp
                 )
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_auto_sort_after_test),
                     summary = stringResource(R.string.summary_pref_auto_sort_after_test),
                     checked = autoSortAfterTest,
-                    enabled = autoTestAfterUpdateSubscription,
                     onCheckedChange = { autoSortAfterTest = it },
-                    horizontalInset = 0.dp
                 )
             }
             Row(
@@ -322,6 +320,7 @@ private fun SubscriptionRow(
     onEnabledChange: (Boolean) -> Unit,
 ) {
     val url = item.subscription.url
+    val isManual = isManualGroup(item.guid)
     val host = remember(url) { url.toUri().host.orEmpty() }
     val updated = Utils.formatTimestamp(item.subscription.lastUpdated)
     val editSubscriptionLabel = stringResource(R.string.acc_edit_subscription_named, remarks)
@@ -366,6 +365,8 @@ private fun SubscriptionRow(
                 )
             }
         }
+        // "Manual" cannot be deleted, turned off or shared, so its row only opens the editor.
+        if (isManual) return@Row
         IconButton(onClick = { menuOpen = true }) {
             Icon(painterResource(R.drawable.ic_more_vert_24dp), contentDescription = actionsLabel)
         }

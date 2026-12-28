@@ -27,10 +27,10 @@ data class MainUiState(
     val status: MainStatus = MainStatus.Disconnected,
     val locateTarget: LocateTarget? = null,
     val confirmRemove: Boolean = true,
-    /** Which apps use the VPN. */
-    val apps: HomeApps = HomeApps.All,
-    /** The stored choice of the picture; read through `resolveScene`. */
-    val homeScene: String? = null,
+    /** Rules and apps per group id; a group is missing until its settings are read. */
+    val groupSettings: Map<String, HomeGroupSettings> = emptyMap(),
+    /** The update of a list asked for in the open window of rules or apps; null when there was none. */
+    val listUpdate: HomeListUpdate? = null,
     val shareQRCodeBitmap: android.graphics.Bitmap? = null,
     /** Group id of a switch made while connected that can still be undone; null when none. */
     val undoTargetId: String? = null,
@@ -50,9 +50,6 @@ data class MainUiState(
     val vpnExplanation: Boolean = false,
     /** Subscription URL per group id, from the same load as [groups]; empty for a manual group. */
     val subscriptionUrls: Map<String, String> = emptyMap(),
-    /** Routing preset the current rules equal; null means custom rules (or not loaded yet, see [routingPresetLoaded]). */
-    val routingPreset: RoutingType? = null,
-    val routingPresetLoaded: Boolean = false,
     /** Rules replacement waiting for the user's confirmation; null when none. */
     val pendingRules: PendingRules? = null,
     /** Text fetched from the clipboard, a QR code or a file, waiting in the Add sheet for the user to confirm; null when none. */
@@ -67,12 +64,16 @@ data class MainUiState(
     val appUpdate: AppUpdateOffer? = null,
 )
 
-/** A replacement of the routing rules that needs the "existing rules will be deleted" confirmation. */
+/** A replacement of the routing rules of [groupId] that needs the "existing rules will be deleted" confirmation. */
 sealed interface PendingRules {
-    data class Preset(val type: RoutingType) : PendingRules
-    data class Import(val json: String) : PendingRules
+    val groupId: String
+
+    data class Preset(override val groupId: String, val type: RoutingType) : PendingRules
+    data class Import(override val groupId: String, val json: String) : PendingRules
     /** Rules downloaded from a `routing` deep link: added (not replacing) and enabled on confirm. */
-    data class AddRouting(val json: String) : PendingRules
+    data class AddRouting(override val groupId: String, val json: String) : PendingRules
+    /** Apps from a `split` deep link: they replace the list of the group and go around the VPN on confirm. */
+    data class BypassApps(override val groupId: String, val packages: List<String>, val skipped: Int) : PendingRules
 }
 
 /**
@@ -124,7 +125,7 @@ sealed interface MainAction {
     /** Shows [text] in the Add sheet with its recognized type instead of importing it at once. */
     data class PrefillImport(val text: String) : MainAction
     data object ClearImportDraft : MainAction
-    data class ApplyRoutingPreset(val type: RoutingType) : MainAction
+    data class ApplyRoutingPreset(val groupId: String, val type: RoutingType) : MainAction
     data object ConfirmRules : MainAction
     data object DismissRules : MainAction
 
@@ -156,8 +157,16 @@ sealed interface MainAction {
     data object RecheckServer : MainAction
     /** The provider's message of [groupId] was closed or opened, so the page does not show it again. */
     data class ReadMessage(val groupId: String) : MainAction
-    /** Which apps use the VPN; a running one restarts to apply it. */
-    data class ApplyAppsMode(val mode: HomeAppsMode) : MainAction
+    /** Which apps the servers of [groupId] work for; a VPN connected to one of them restarts to apply it. */
+    data class ApplyAppsMode(val groupId: String, val mode: HomeAppsMode) : MainAction
+    /** The window of the rules or the apps opened: its values are read again and a former result is forgotten. */
+    data object OpenListWindow : MainAction
+    /** Stores [url] as the address of the list, an empty one to erase it. The list itself stays as it is. */
+    data class SaveListAddress(val groupId: String, val list: HomeList, val url: String) : MainAction
+    /** Loads the list from its stored address, whether or not it is protected from automatic updates. */
+    data class UpdateList(val groupId: String, val list: HomeList) : MainAction
+    /** Whether automatic updates may replace the list. */
+    data class ProtectList(val groupId: String, val list: HomeList, val isProtected: Boolean) : MainAction
 
     /** The app came to the foreground: reads the offer again, as the notification may have been answered. */
     data object RefreshAppUpdate : MainAction

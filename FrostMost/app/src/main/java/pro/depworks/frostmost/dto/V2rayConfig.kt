@@ -23,7 +23,7 @@ data class V2rayConfig(
 ) {
 
     data class LogBean(
-        val access: String? = null,
+        var access: String? = null,
         val error: String? = null,
         var loglevel: String? = null,
         val dnsLog: Boolean? = null
@@ -69,7 +69,6 @@ data class V2rayConfig(
         var settings: OutSettingsBean? = null,
         var streamSettings: StreamSettingsBean? = null,
         val sendThrough: String? = null,
-        var mux: MuxBean? = MuxBean(false),
         var targetStrategy: String? = null
     ) {
         data class OutSettingsBean(
@@ -102,7 +101,16 @@ data class V2rayConfig(
             var remoteDNS: List<String>? = null,
             /*DNS*/
             var rules: List<DnsRuleBean>? = null,
+            /*VMess/VLESS Mux*/
+            var multiplex: MultiplexBean? = null,
         ) {
+            /** A pool size of 0 turns that pool off; with no UDP pool, UDP goes through the TCP one. */
+            data class MultiplexBean(
+                val maxInnerConns: Int,
+                val xudpMaxInnerConns: Int,
+                val xudpProxyUDP443: String? = null,
+            )
+
             data class DnsRuleBean(
                 val action: String,
                 val qType: String? = null
@@ -304,13 +312,6 @@ data class V2rayConfig(
                 )
             }
         }
-
-        data class MuxBean(
-            var enabled: Boolean,
-            var concurrency: Int? = null,
-            var xudpConcurrency: Int? = null,
-            var xudpProxyUDP443: String? = null,
-        )
 
         fun getServerAddress(): String? {
             return if (protocol.equals(EConfigType.WIREGUARD.name, true)) {

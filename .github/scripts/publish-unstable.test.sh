@@ -25,10 +25,14 @@ case "$*" in
     cat "$CASE/release.error" >&2
     exit 1 ;;
   "release download unstable "*) cat "$CASE/published.json" ;;
+  # The list of older builds goes through the script's own filter, the last argument.
+  "api --paginate repos/o/r/releases"*prerelease*)
+    [ ! -f "$CASE/list-fails" ] && jq -r "${!#}" "$CASE/releases.json" ;;
   "api --paginate repos/o/r/releases"*) cat "$CASE/drafts" ;;
   "api -X POST repos/o/r/releases "*) echo 42 ;;
   "release upload "*) [ ! -f "$CASE/upload-fails" ] ;;
-  "release delete "*) [ ! -f "$CASE/delete-fails" ] ;;
+  "release delete unstable "*) [ ! -f "$CASE/delete-fails" ] ;;
+  "release delete "*) [ ! -f "$CASE/older-delete-fails" ] ;;
   "api -X PATCH "*)
     # Refuses as many publications as the case asks for.
     left=$(cat "$CASE/refusals")
@@ -47,6 +51,7 @@ new_case() {
   mkdir -p "$CASE/files"
   : > "$CASE/calls"
   : > "$CASE/drafts"
+  echo '[]' > "$CASE/releases.json"
   echo 0 > "$CASE/refusals"
   echo bbbbbbbb00000000000000000000000000000000 > "$CASE/head"
   echo 'gh: Not Found (HTTP 404)' > "$CASE/release.error"
@@ -58,6 +63,19 @@ new_case() {
 published() {
   echo '{"assets":[{"name":"update.json"}]}' > "$CASE/release.json"
   echo "{\"commitTime\":$1}" > "$CASE/published.json"
+}
+
+# Two older unstable builds next to releases that must stay: the new one (id 42), a stale entry of the replaced
+# one, a stable one and a draft.
+older_builds() {
+  cat > "$CASE/releases.json" <<'JSON'
+[{"id":42,"tag_name":"unstable","draft":false,"prerelease":true},
+ {"id":41,"tag_name":"unstable","draft":false,"prerelease":true},
+ {"id":40,"tag_name":"1.1.1","draft":false,"prerelease":false},
+ {"id":39,"tag_name":"by-hand","draft":true,"prerelease":true},
+ {"id":38,"tag_name":"1.0.2rc4+aaaaaaaa","draft":false,"prerelease":true},
+ {"id":37,"tag_name":"1.0.2rc3+cccccccc","draft":false,"prerelease":true}]
+JSON
 }
 
 run() {
@@ -73,6 +91,7 @@ writes() {
     -e 's/^api -X POST .*/draft/p' \
     -e 's/^release upload .*/upload/p' \
     -e 's/^release delete unstable .*--cleanup-tag.*/delete/p' \
+    -e 's/^release delete .*--cleanup-tag.*/drop-older/p' \
     -e 's/^api -X DELETE .*/drop-draft/p' \
     -e 's/^api -X PATCH .*/publish/p' "$CASE/calls" | paste -sd' ' -
 }
@@ -117,12 +136,26 @@ expect 0 "draft upload delete publish publish publish"
 # The release matters more than the commit of its tag: without it unstable builds get no updates.
 new_case publishes-on-the-default-branch-at-last; published 1999; echo 3 > "$CASE/refusals"; run
 expect 0 "draft upload delete publish publish publish publish"
-tail -1 "$CASE/calls" | grep -q -- "-f target_commitish=master " || { echo "FAIL $NAME: wrong target"; FAILED=1; }
+sed -n '/^api -X PATCH /h; ${x;p}' "$CASE/calls" | grep -q -- "-f target_commitish=master " || { echo "FAIL $NAME: wrong target"; FAILED=1; }
 new_case fails-when-nothing-is-published; published 1999; echo 9 > "$CASE/refusals"; run
 expect 1 "draft upload delete publish publish publish publish"
 new_case ignores-a-tag-that-was-not-deleted; published 1999; touch "$CASE/delete-fails"; run
 expect 0 "draft upload delete publish"
 new_case keeps-a-release-that-was-not-deleted; published 1999; touch "$CASE/delete-fails" "$CASE/release-survives"; run
 expect 1 "draft upload delete"
+
+# One unstable build stays in the repository.
+new_case deletes-older-unstable-builds; published 1999; older_builds; run
+expect 0 "draft upload delete publish drop-older drop-older"
+[ "$(sed -n 's/^release delete \([^ ]*\) .*/\1/p' "$CASE/calls" | paste -sd' ' -)" = \
+  "unstable 1.0.2rc4+aaaaaaaa 1.0.2rc3+cccccccc" ] || { echo "FAIL $NAME: wrong releases"; cat "$CASE/calls"; FAILED=1; }
+new_case deletes-older-builds-after-the-last-attempt; published 1999; older_builds; echo 3 > "$CASE/refusals"; run
+expect 0 "draft upload delete publish publish publish publish drop-older drop-older"
+new_case keeps-older-builds-when-nothing-is-published; published 1999; older_builds; echo 9 > "$CASE/refusals"; run
+expect 1 "draft upload delete publish publish publish publish"
+new_case goes-on-when-an-older-build-stays; published 1999; older_builds; touch "$CASE/older-delete-fails"; run
+expect 0 "draft upload delete publish drop-older drop-older"
+new_case succeeds-when-older-builds-are-not-listed; published 1999; older_builds; touch "$CASE/list-fails"; run
+expect 0 "draft upload delete publish"
 
 exit "$FAILED"

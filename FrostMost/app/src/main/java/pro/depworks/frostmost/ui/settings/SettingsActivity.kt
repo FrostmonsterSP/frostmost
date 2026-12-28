@@ -1,5 +1,6 @@
 package pro.depworks.frostmost.ui.settings
 
+import pro.depworks.frostmost.ui.main.scene.resolveScene
 import pro.depworks.frostmost.ui.base.SectionEnvironment
 import pro.depworks.frostmost.ui.base.SectionActivity
 import pro.depworks.frostmost.ui.base.SectionController
@@ -26,11 +27,12 @@ import androidx.compose.ui.text.style.TextAlign
 import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.ui.compose.FrostChoiceModal
 import pro.depworks.frostmost.ui.compose.FrostConfirmModal
+import pro.depworks.frostmost.ui.compose.FrostQrModal
+import pro.depworks.frostmost.ui.compose.FrostListGroup
 import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostSearchField
 import pro.depworks.frostmost.ui.compose.LocalDarkTheme
 import pro.depworks.frostmost.ui.compose.PreferenceGroupHeader
-import pro.depworks.frostmost.ui.compose.frostCardColors
 import pro.depworks.frostmost.ui.main.accentColor
 import pro.depworks.frostmost.ui.main.scene.HomeSceneKind
 import pro.depworks.frostmost.ui.main.scene.HomeScenePreview
@@ -76,8 +78,6 @@ import pro.depworks.frostmost.ui.compose.CollapsiblePreferenceGroupHeader
 import pro.depworks.frostmost.ui.compose.FrostScreenPadding
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.HomeMotionEnterSpec
-import pro.depworks.frostmost.ui.compose.SettingsCard
-import pro.depworks.frostmost.ui.compose.SettingsDivider
 import pro.depworks.frostmost.ui.compose.SettingsMenuItem
 import pro.depworks.frostmost.ui.compose.ThemeManager
 import pro.depworks.frostmost.ui.compose.verticalScrollbar
@@ -88,6 +88,11 @@ import kotlinx.coroutines.launch
 class SettingsActivity : SectionActivity() {
     @Composable
     override fun ScreenContent() = StandaloneSection(::SettingsSection)
+
+    companion object {
+        /** Opens only the section "Appearance", which has a button of its own in the menu and the rail. */
+        internal const val EXTRA_APPEARANCE_ONLY = "appearanceOnly"
+    }
 }
 
 internal class SettingsSection(environment: SectionEnvironment) : SectionController(environment) {
@@ -97,7 +102,6 @@ internal class SettingsSection(environment: SectionEnvironment) : SectionControl
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 viewModel.refreshSystemVpnSettingsAvailability()
-                viewModel.refreshHomeScene()
                 viewModel.refreshLanAddress()
             }
         }
@@ -141,6 +145,7 @@ internal class SettingsSection(environment: SectionEnvironment) : SectionControl
                 onSystemVpnSettingsClicked = ::openSystemVpnSettings,
                 onCopyProxyAddress = ::copyProxyAddress,
                 onReset = ::resetSettings,
+                appearanceOnly = intent.getBooleanExtra(SettingsActivity.EXTRA_APPEARANCE_ONLY, false),
             )
         }
     }
@@ -155,16 +160,20 @@ fun SettingsScreen(
     onSystemVpnSettingsClicked: () -> Unit,
     onCopyProxyAddress: (String) -> Unit,
     onReset: () -> Unit,
+    appearanceOnly: Boolean = false,
 ) {
     val scrollState = rememberScrollState()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val systemVpnSettingsAvailable by viewModel.systemVpnSettingsAvailable.collectAsStateWithLifecycle()
-    val homeScene by viewModel.homeScene.collectAsStateWithLifecycle()
+    val storedScene by ThemeManager.homeScene.collectAsStateWithLifecycle()
+    val homeScene = resolveScene(storedScene)
     var search by rememberSaveable { mutableStateOf("") }
     var expertExpanded by rememberSaveable { mutableStateOf(false) }
     val lanAddress by viewModel.lanAddress.collectAsStateWithLifecycle()
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var confirmNewCredentials by rememberSaveable { mutableStateOf(false) }
+    var confirmProxyQr by rememberSaveable { mutableStateOf(false) }
+    val proxyQrCode by viewModel.proxyQrCode.collectAsStateWithLifecycle()
 
     var localDns by rememberMmkvBool(AppConfig.PREF_LOCAL_DNS_ENABLED, SettingsManager.localDnsDefault())
     var fakeDns by rememberMmkvBool(AppConfig.PREF_FAKE_DNS_ENABLED, false)
@@ -490,6 +499,18 @@ fun SettingsScreen(
                         onClick = { onCopyProxyAddress(address) },
                     )
                 }
+                // Nobody else can reach a proxy that is closed to the network.
+                if (proxySharing) {
+                    val note = if (lanAddress != null) R.string.settings_proxy_qr_summary else R.string.settings_proxy_qr_no_network
+                    row(R.string.settings_proxy_qr, note) {
+                        SettingsMenuItem(
+                            title = stringResource(R.string.settings_proxy_qr),
+                            subtitle = stringResource(note),
+                            enabled = lanAddress != null,
+                            onClick = { confirmProxyQr = true },
+                        )
+                    }
+                }
             }
             edit(
                 title = R.string.title_pref_socks_username,
@@ -718,7 +739,7 @@ fun SettingsScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             AppTopBar(
-                title = stringResource(R.string.title_settings),
+                title = stringResource(if (appearanceOnly) R.string.settings_section_view else R.string.title_settings),
                 onBackClick = onBackClick,
                 isLoading = isLoading
             )
@@ -735,12 +756,18 @@ fun SettingsScreen(
                 .navigationBarsPadding()
                 .padding(FrostScreenPadding)
         ) {
+            if (appearanceOnly) {
+                // The bar already says what these rows are.
+                FrostListGroup {
+                    sections.first { it.title == R.string.settings_section_view }.rows.forEach { row -> key(row.title) { row.content() } }
+                }
+                return@Column
+            }
             FrostSearchField(
                 query = search,
                 onQueryChange = { search = it },
                 label = stringResource(R.string.settings_search),
                 modifier = Modifier.fillMaxWidth(),
-                colors = frostCardColors(),
             )
             when {
                 found == null -> SettingsGrid {
@@ -784,6 +811,21 @@ fun SettingsScreen(
         )
     }
 
+    if (confirmProxyQr) {
+        val appName = stringResource(R.string.app_name)
+        FrostConfirmModal(
+            title = stringResource(R.string.settings_proxy_qr),
+            message = stringResource(R.string.settings_proxy_qr_confirm),
+            confirmLabel = stringResource(R.string.settings_proxy_qr_action),
+            onConfirm = {
+                confirmProxyQr = false
+                lanAddress?.let { viewModel.showProxyQrCode(it, appName) }
+            },
+            onDismiss = { confirmProxyQr = false },
+        )
+    }
+    FrostQrModal(bitmap = proxyQrCode, onDismiss = viewModel::dismissProxyQrCode)
+
     if (confirmReset) {
         FrostConfirmModal(
             title = stringResource(R.string.settings_reset),
@@ -814,12 +856,10 @@ private fun SceneItem(selected: HomeSceneKind?, onSelected: (HomeSceneKind?) -> 
             options = HomeSceneKind.entries + null,
             optionLabel = { stringResource(sceneLabel(it)) },
             optionPicture = { kind ->
-                if (kind != null) {
-                    HomeScenePreview(
-                        kind, accent, seed = 0,
-                        Modifier.size(ScenePreviewWidth, ScenePreviewHeight).clip(FrostRadius.inner).background(accent),
-                    )
-                }
+                HomeScenePreview(
+                    kind, accent, seed = 0,
+                    Modifier.size(ScenePreviewWidth, ScenePreviewHeight).clip(FrostRadius.inner).background(accent),
+                )
             },
             selected = selected,
             onSelected = onSelected,
@@ -845,13 +885,10 @@ private fun sceneLabel(kind: HomeSceneKind?): Int = when (kind) {
 private fun SettingsSection(section: SettingsSectionRows) {
     Column {
         PreferenceGroupHeader(stringResource(section.title))
-        SettingsCard {
-            section.rows.forEachIndexed { index, row ->
+        FrostListGroup {
+            section.rows.forEach { row ->
                 // A dialog opened from a row belongs to that row, whatever the search leaves above it.
-                key(row.title) {
-                    if (index > 0) SettingsDivider()
-                    row.content()
-                }
+                key(row.title) { row.content() }
             }
         }
     }

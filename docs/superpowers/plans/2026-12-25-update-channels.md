@@ -2,6 +2,10 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+**Status:** implemented, with the boxes below left as they were written. `1.0.2rc5` was never published: the change went out in
+`1.1`, and the single `unstable` release is in use since then. The open device checks are listed in
+`docs/superpowers/specs/2026-12-08-current-build.md`.
+
 **Goal:** The app reads one release per channel, offers it when its commit is newer than the installed build, and leaves store-installed copies to their store.
 
 **Architecture:** Every new release carries `update.json`; the app compares it with two values compiled into the APK. Stable is GitHub's "Latest" release, unstable is one release with the permanent tag `unstable`, which CI replaces. The app change ships first through the old CI scheme, then CI switches.

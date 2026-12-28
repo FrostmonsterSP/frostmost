@@ -8,9 +8,12 @@ import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.entities.WebDavConfig
 import pro.depworks.frostmost.handler.ConfigurationRestore
 import pro.depworks.frostmost.handler.MmkvManager
+import pro.depworks.frostmost.handler.SentCopies
 import pro.depworks.frostmost.handler.SettingsChangeManager
+import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.handler.WebDavManager
 import pro.depworks.frostmost.ui.base.BaseViewModel
+import pro.depworks.frostmost.ui.compose.ThemeManager
 import pro.depworks.frostmost.ui.base.ViewModelEvent
 import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.ZipUtil
@@ -20,8 +23,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Locale
 
 class BackupViewModel(application: Application) : BaseViewModel(application) {
 
@@ -30,7 +31,6 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
 
     sealed interface BackupViewModelEvent : ViewModelEvent {
         data class ShareFile(val filePath: String) : BackupViewModelEvent
-        data class ExportLocal(val cachePath: String, val targetUri: Uri) : BackupViewModelEvent
         object RestoreSuccess : BackupViewModelEvent
     }
 
@@ -60,29 +60,43 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
 
     fun shareBackup(cacheDir: File, appName: String) {
         launchLoading {
-            val ret = backupConfigurationToCache(cacheDir, appName)
-            if (ret.first) {
-                _viewModelEvent.send(BackupViewModelEvent.ShareFile(ret.second))
+            val archive = backupConfigurationToCache(cacheDir, appName)
+            if (archive != null) {
+                _viewModelEvent.send(BackupViewModelEvent.ShareFile(archive.path))
             } else {
                 toastError(R.string.toast_failure)
             }
         }
     }
 
-    fun prepareBackupForUri(cacheDir: File, appName: String, targetUri: Uri) {
+    fun backupToUri(cacheDir: File, appName: String, targetUri: Uri) {
         launchLoading {
-            val ret = backupConfigurationToCache(cacheDir, appName)
-            if (ret.first) {
-                _viewModelEvent.send(BackupViewModelEvent.ExportLocal(ret.second, targetUri))
-            } else {
-                toastError(R.string.toast_failure)
-            }
+            val archive = backupConfigurationToCache(cacheDir, appName)
+            if (archive != null && writeTo(archive, targetUri)) toastSuccess(R.string.toast_success)
+            else toastError(R.string.toast_failure)
         }
     }
 
+    private suspend fun writeTo(archive: File, targetUri: Uri): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val output = getApplication<Application>().contentResolver.openOutputStream(targetUri)
+            output?.use { target -> archive.inputStream().use { it.copyTo(target) } } != null
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to copy backup to Uri", e)
+            false
+        } finally {
+            archive.delete()
+        }
+    }
+
+    /** [zipFile] is a copy made for this restore and is deleted after it. */
     fun restoreConfiguration(cacheDir: File, zipFile: File) {
         launchLoading {
-            val success = performRestore(cacheDir, zipFile)
+            val success = try {
+                performRestore(cacheDir, zipFile)
+            } finally {
+                zipFile.delete()
+            }
             if (success) {
                 toastSuccess(R.string.toast_success)
                 _viewModelEvent.send(BackupViewModelEvent.RestoreSuccess)
@@ -102,13 +116,12 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         launchLoading {
             var tempFile: File? = null
             try {
-                val ret = backupConfigurationToCache(cacheDir, appName)
-                if (!ret.first) {
+                tempFile = backupConfigurationToCache(cacheDir, appName)
+                if (tempFile == null) {
                     toastError(R.string.toast_failure)
                     return@launchLoading
                 }
 
-                tempFile = File(ret.second)
                 WebDavManager.init(config)
 
                 val ok = try {
@@ -165,26 +178,8 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    private fun backupConfigurationToCache(cacheDir: File, appName: String): Pair<Boolean, String> {
-        val dateFormatted = SimpleDateFormat(
-            "yyyy-MM-dd-HH-mm-ss",
-            Locale.getDefault()
-        ).format(System.currentTimeMillis())
-        val folderName = "${appName}_$dateFormatted"
-        val backupDir = cacheDir.absolutePath + "/$folderName"
-        val outputZipFilePath = "${cacheDir.absolutePath}/$folderName.zip"
-
-        val count = MMKV.backupAllToDirectory(backupDir)
-        if (count <= 0) {
-            return Pair(false, "")
-        }
-
-        return if (ZipUtil.zipFromFolder(backupDir, outputZipFilePath)) {
-            Pair(true, outputZipFilePath)
-        } else {
-            Pair(false, "")
-        }
-    }
+    private suspend fun backupConfigurationToCache(cacheDir: File, appName: String): File? =
+        withContext(Dispatchers.IO) { SentCopies.create(cacheDir, appName, MMKV::backupAllToDirectory) }
 
     private suspend fun performRestore(cacheDir: File, zipFile: File): Boolean =
         withContext(Dispatchers.IO) {
@@ -196,6 +191,10 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
 
                 val restored = ConfigurationRestore.of(getApplication<Application>().filesDir).restore(backupDir)
                 if (restored) {
+                    // The backup may come from an older version.
+                    SettingsManager.initApp(getApplication())
+                    // The theme and the picture are held in memory, and the backup brings its own.
+                    ThemeManager.refresh()
                     SettingsChangeManager.makeSetupGroupTab()
                     SettingsChangeManager.makeRestartService()
                 }

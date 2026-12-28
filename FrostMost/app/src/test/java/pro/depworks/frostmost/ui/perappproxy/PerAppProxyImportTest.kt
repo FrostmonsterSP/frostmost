@@ -18,9 +18,9 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.FrostMostApplication
 import pro.depworks.frostmost.R
+import pro.depworks.frostmost.handler.GroupSettings
 import pro.depworks.frostmost.handler.MmkvStorageTestCase
 
 // ExperimentalCoroutinesApi is required until setMain/resetMain are stable in coroutines-test.
@@ -70,6 +70,17 @@ class PerAppProxyImportTest : MmkvStorageTestCase() {
         assertEquals(setOf("com.example.old"), viewModel.blacklist.value)
     }
 
+    @Test
+    fun aChangeIsStoredForItsGroupAndProtectsTheList() = withViewModel { viewModel, _ ->
+        viewModel.toggle("com.example.new")
+        viewModel.setBypassAppsEnabled(true)
+
+        val stored = GroupSettings.apps("p")
+        assertEquals(setOf("com.example.old", "com.example.new"), stored.packages)
+        assertTrue(stored.bypass && stored.isProtected)
+        assertTrue(GroupSettings.apps("other").packages.isEmpty())
+    }
+
     /** The list is read on another thread; its result comes back to the main dispatcher on this one. */
     private fun settle(viewModel: PerAppProxyViewModel) {
         val deadline = System.nanoTime() + WAIT_NANOS
@@ -84,13 +95,13 @@ class PerAppProxyImportTest : MmkvStorageTestCase() {
     private fun withViewModel(block: (PerAppProxyViewModel, Context) -> Unit) {
         val app = mock<FrostMostApplication>()
         val localized = mock<Context>()
-        whenever(settings.decodeStringSet(AppConfig.PREF_PER_APP_PROXY_SET)).thenReturn(mutableSetOf("com.example.old"))
+        GroupSettings.updateApps("p") { it.copy(packages = setOf("com.example.old")) }
         whenever(localized.getString(R.string.per_app_import_failed)).thenReturn("no list")
         Dispatchers.setMain(StandardTestDispatcher(scheduler))
         try {
             mockStatic(ContextCompat::class.java).use { compat ->
                 compat.`when`<Context> { ContextCompat.getContextForLanguage(any()) }.thenReturn(localized)
-                block(PerAppProxyViewModel(app), localized)
+                block(PerAppProxyViewModel(app).apply { open("p") }, localized)
             }
         } finally {
             Dispatchers.resetMain()

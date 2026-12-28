@@ -8,23 +8,22 @@ import android.net.Network
 import android.net.VpnService
 import android.os.Looper
 import android.os.ParcelFileDescriptor
-import com.tencent.mmkv.MMKV
 import libv2ray.CoreController
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
-import org.mockito.MockMakers
 import org.mockito.Mockito
-import org.mockito.Mockito.mockStatic
 import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
 import org.robolectric.shadows.ShadowNetwork
 import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.shadows.ShadowVpnService
@@ -33,11 +32,11 @@ import pro.depworks.frostmost.FrostMostApplication
 import pro.depworks.frostmost.core.CoreServiceManager
 import pro.depworks.frostmost.dto.entities.ProfileItem
 import pro.depworks.frostmost.enums.EConfigType
+import pro.depworks.frostmost.handler.InMemoryStorage
 import pro.depworks.frostmost.handler.MmkvManager
 import java.io.File
 import java.time.Duration
 import java.util.Collections
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -56,15 +55,24 @@ class ShadowVpnBuilder {
         @Volatile
         var requests = 0
 
+        /** The packages kept out of the VPN and the ones let into it. */
+        val disallowed: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        val allowed: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
         fun allClosed() = opened.toList().all { !it.fileDescriptor.valid() }
 
         fun reset() {
             opened.clear()
+            disallowed.clear()
+            allowed.clear()
             gate = CountDownLatch(0)
             refuses = false
             requests = 0
         }
     }
+
+    @RealObject
+    private lateinit var builder: VpnService.Builder
 
     @Implementation
     fun establish(): ParcelFileDescriptor? {
@@ -85,7 +93,16 @@ class ShadowVpnBuilder {
     fun addDnsServer(address: String): VpnService.Builder? = null
 
     @Implementation
-    fun addDisallowedApplication(packageName: String): VpnService.Builder? = null
+    fun addDisallowedApplication(packageName: String): VpnService.Builder {
+        disallowed += packageName
+        return builder
+    }
+
+    @Implementation
+    fun addAllowedApplication(packageName: String): VpnService.Builder {
+        allowed += packageName
+        return builder
+    }
 }
 
 /**
@@ -93,6 +110,8 @@ class ShadowVpnBuilder {
  * The threads are real as well, so a race between a start and a stop is one here too.
  */
 @Config(application = Application::class, sdk = [35], shadows = [ShadowVpnBuilder::class])
+// Robolectric would make Conscrypt the first security provider of the whole process, and the TLS tests that share it fail.
+@ConscryptMode(ConscryptMode.Mode.OFF)
 abstract class ServiceTestCase {
     protected val app: Application get() = RuntimeEnvironment.getApplication()
     protected val rootDir: File get() = File(app.filesDir, AppConfig.ROOT_RUNTIME_DIR)
@@ -100,15 +119,7 @@ abstract class ServiceTestCase {
 
     @Before
     fun prepare() {
-        stores.values.forEach { it.clear() }
-        mockStatic(MMKV::class.java).use { mmkv ->
-            mmkv.`when`<MMKV> { MMKV.mmkvWithID(Mockito.anyString(), Mockito.anyInt()) }.thenAnswer { store(it.getArgument(0)) }
-            // Every handle is resolved here: the services read them on threads this replacement does not reach.
-            MmkvManager::class.java.declaredFields.filter { it.name.endsWith("\$delegate") }.forEach {
-                it.isAccessible = true
-                (it.get(MmkvManager) as Lazy<*>).value
-            }
-        }
+        InMemoryStorage.install()
         FrostMostApplication.application = Mockito.mock(FrostMostApplication::class.java) { it.method.invoke(app, *it.arguments) }
 
         CoreController.reset()
@@ -180,7 +191,8 @@ abstract class ServiceTestCase {
 
     // ---------- What the screen hears ----------
 
-    private fun toUi() = shadowOf(app).broadcastIntents.filter { it.action == AppConfig.BROADCAST_ACTION_ACTIVITY }
+    // A copy: Robolectric gives its live list, and the threads of the service add to it meanwhile.
+    private fun toUi() = shadowOf(app).broadcastIntents.toList().filter { it.action == AppConfig.BROADCAST_ACTION_ACTIVITY }
 
     protected fun messages(): List<Int> = toUi().map { it.getIntExtra("key", 0) }
 
@@ -221,37 +233,5 @@ abstract class ServiceTestCase {
         val suIsStandIn = File.separatorChar == '/' &&
             System.getenv("PATH").orEmpty().split(File.pathSeparator).firstOrNull { File(it, "su").canExecute() }
                 ?.endsWith("src/test/bin") == true
-
-        val stores = ConcurrentHashMap<String, ConcurrentHashMap<String, Any>>()
-
-        fun store(id: String): MMKV {
-            val values = stores.getOrPut(id) { ConcurrentHashMap() }
-            val settings = Mockito.withSettings().mockMaker(MockMakers.SUBCLASS).stubOnly().defaultAnswer { call ->
-                val key = call.arguments.getOrNull(0)
-                val name = call.method.name
-                when {
-                    name == "encode" -> true.also {
-                        val value = call.arguments[1]
-                        if (value == null) values.remove(key as String) else values[key as String] = value
-                    }
-
-                    name.startsWith("decode") -> values[key] ?: call.arguments.getOrNull(1) ?: empty(call.method.returnType)
-                    name == "containsKey" -> values.containsKey(key)
-                    name == "allKeys" -> values.keys.toTypedArray()
-                    name == "removeValueForKey" -> null.also { values.remove(key) }
-                    name == "removeValuesForKeys" -> null.also { (key as Array<*>).forEach { values.remove(it) } }
-                    name == "remove" -> call.mock.also { values.remove(key) }
-                    else -> empty(call.method.returnType)
-                }
-            }
-            return Mockito.mock(MMKV::class.java, settings)
-        }
-
-        private fun empty(type: Class<*>): Any? = when (type) {
-            Boolean::class.java -> false
-            Int::class.java -> 0
-            Long::class.java -> 0L
-            else -> null
-        }
     }
 }

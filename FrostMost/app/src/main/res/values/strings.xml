@@ -34,6 +34,7 @@
     <string name="notification_vpn_lost_blocked">Android blocks the internet while the VPN is off.</string>
     <string name="notification_action_disconnect">Disconnect</string>
     <string name="notification_action_reconnect">Reconnect</string>
+    <string name="notification_speed_line">"↓ %1$s/s  ↑ %2$s/s"</string>
     <string name="toast_services_start">Starting service</string>
     <string name="toast_services_stop">Stopping service</string>
 
@@ -217,7 +218,7 @@
     <string name="title_pref_auto_test_after_update_subscription">Auto test after updating subscription</string>
     <string name="summary_pref_auto_test_after_update_subscription">Automated testing takes a long time. If enabled, the task will run in the background; otherwise, it will run on the current page.</string>
     <string name="title_pref_auto_sort_after_test">Auto sort after testing</string>
-    <string name="summary_pref_auto_sort_after_test">Test results may not be accurate;</string>
+    <string name="summary_pref_auto_sort_after_test">Only in \"Manual\": the order of a subscription is set by its provider</string>
     <string name="title_pref_subscription_traffic_notification">Traffic running out</string>
     <string name="summary_pref_subscription_traffic_notification">Notify when a subscription uses 90% of its traffic or runs out.</string>
     <string name="title_pref_subscription_expiry_notification">Subscription expiry</string>
@@ -293,6 +294,11 @@
     <string name="title_pref_socks_password">Local proxy password</string>
     <string name="summary_pref_socks_password">Password</string>
     <string name="settings_proxy_address_copy">Copy the local proxy address</string>
+    <string name="settings_proxy_qr">Show the proxy QR code</string>
+    <string name="settings_proxy_qr_summary">Address, port, login and password for another device in this network</string>
+    <string name="settings_proxy_qr_no_network">Connect the phone to Wi-Fi or turn on its hotspot</string>
+    <string name="settings_proxy_qr_confirm">The code contains the login and password. Anyone who sees it can use your proxy while in the same network.</string>
+    <string name="settings_proxy_qr_action">Show</string>
     <string name="settings_proxy_credentials_renew">Create a new login and password</string>
     <string name="settings_proxy_credentials_renew_confirm">The local proxy gets a new random login and password. Devices and apps that connect through it will have to be set up again.</string>
     <string name="settings_proxy_credentials_renew_action">Create</string>
@@ -347,7 +353,7 @@
     <string name="title_root_lan_sharing">Share VPN with LAN / tethered devices (root users)</string>
     <string name="summary_root_lan_sharing">Route traffic from Wi-Fi hotspot and USB-tethered devices through the VPN.</string>
 
-    <string name="title_logcat" translatable="false">Logcat</string>
+    <string name="title_logcat">Logs</string>
     <string name="logcat_copy">Copy</string>
     <string name="logcat_clear">Clear</string>
     <string name="logcat_share">Share log</string>
@@ -374,6 +380,7 @@
     <string name="title_sub_update">Update subscription</string>
     <string name="title_ping_all_server">Test TCP delays (TCPing)</string>
     <string name="title_real_ping_all_server">Test real delays</string>
+    <string name="summary_user_asset_setting">The geoip and geosite address lists the rules refer to</string>
     <string name="title_user_asset_setting">Asset files</string>
     <string name="title_sort_by_test_results">Sort by test results</string>
     <string name="title_filter_config">Filter configs</string>
@@ -415,7 +422,8 @@
     <string name="routing_settings_locked">Locked; keep this rule when importing presets</string>
     <string name="routing_settings_domain" translatable="false">domain</string>
     <string name="routing_settings_ip" translatable="false">ip</string>
-    <string name="routing_settings_process">process (Package Name — only supported when using Xray TUN, routeOnly enabled, and Android 10+)</string>
+    <string name="routing_settings_process">App (process)</string>
+    <string name="routing_settings_process_note">Package names. Works only with Xray TUN, with routeOnly enabled and on Android 10+</string>
     <string name="routing_settings_process_select">Select package name</string>
     <string name="routing_settings_port" translatable="false">port</string>
     <string name="routing_settings_protocol" translatable="false">protocol</string>
@@ -469,6 +477,8 @@
     <string name="update_prepare_failed">Could not download or verify the update. Try again.</string>
     <string name="update_installer_unavailable">Android could not open the update installer.</string>
     <string name="update_check_pre_release">Check unstable versions</string>
+    <string name="update_check_auto">Check for updates automatically</string>
+    <string name="update_check_auto_note">Together with the subscription, or once a day if it does not update by itself</string>
     <string name="update_open_google_play">Open in Google Play</string>
     <string name="update_open_fdroid">Open in F-Droid</string>
     <string name="update_from_store_hint">The store checks for updates and installs them</string>
@@ -610,10 +620,8 @@
     <!-- Home screen -->
     <string name="home_add">Add</string>
     <string name="home_menu">Menu</string>
-    <string name="split_subscription_url">App bypass list URL</string>
-    <string name="split_subscription_update">Update bypass list</string>
-    <string name="split_subscription_error">Could not load the app list. Check its HTTPS address and contents.</string>
     <string name="home_open_menu">Open menu</string>
+    <string name="home_subscriptions_manage">Manage subscriptions</string>
     <string name="home_subscriptions">Subscriptions</string>
     <string name="home_configure">Configure</string>
     <string name="home_configure_named">Configure “%1$s”</string>
@@ -723,13 +731,28 @@
     <string name="home_empty">No groups yet</string>
     <string name="home_empty_hint">Servers are here, but no group holds them. Add a link to see a subscription card.</string>
     <string name="home_update_all">Update all subscriptions</string>
-    <string name="home_add_input_label">Link, configuration or rules</string>
+    <string name="home_add_input_label">Link or text</string>
+    <string name="home_add_input_hint">Subscription, configuration or rules</string>
     <string name="home_add_kind_subscription">This is a subscription</string>
     <string name="home_add_kind_config">These are server configurations</string>
     <string name="home_add_kind_routing">These are routing rules</string>
     <string name="home_add_kind_invalid">Not recognized. Paste a subscription link, server links or rules</string>
     <string name="home_add_other">Other ways</string>
+    <string name="home_rules_settings">Routing settings</string>
     <string name="home_rules_add_own">Add your own rules</string>
+    <string name="home_rules_url">Rules list URL</string>
+    <string name="home_apps_url">App list URL</string>
+    <string name="home_list_update">Update</string>
+    <string name="home_list_protect">Protect from automatic updates</string>
+    <string name="home_list_protect_note">The list does not change by itself. The Update button still replaces it. Turns on after your edit</string>
+    <string name="home_list_loading">Loading…</string>
+    <string name="home_list_applied">List updated</string>
+    <string name="home_list_unchanged">No changes</string>
+    <string name="home_list_saved">Address saved</string>
+    <string name="home_list_cleared">Address removed, the list stays as it was</string>
+    <string name="home_list_bad_address">Enter a full address that starts with https://</string>
+    <string name="home_list_unavailable">Could not load the list. The former one stays</string>
+    <string name="home_list_rejected">There is no suitable list at this address. The former one stays</string>
     <string name="home_import_invalid">This doesn’t look like a subscription link</string>
     <string name="home_import_insecure_url">The subscription link must start with https://</string>
     <string name="home_import_download_failed">Couldn’t download the subscription. Check your internet</string>
@@ -745,6 +768,7 @@
     <string name="home_first_manual">Set up manually</string>
     <string name="home_import_downloading">Downloading the subscription…</string>
     <string name="home_import_retry">Retry</string>
+    <string name="home_split_confirm">Apps from the link (%1$d) will bypass the VPN. The current list will be replaced. Continue?</string>
     <string name="home_split_applied">Bypass list applied: %1$d apps, %2$d skipped</string>
     <string name="home_split_failed">Failed to apply bypass list</string>
     <string name="home_link_confirm">Add the subscription “%1$s”?</string>
@@ -756,11 +780,14 @@
     <string name="server_section_transport">Transport</string>
     <string name="server_section_security">TLS</string>
     <string name="server_section_extra">Additional</string>
+    <string name="sub_section_download">Download</string>
+    <string name="sub_section_advanced">Advanced</string>
     <string name="server_section_chain_members">Chain members</string>
     <string name="server_field_required">This field is required</string>
 
     <!-- Shared chrome of the FrostMost rebuild -->
     <string name="acc_clear_search">Clear search</string>
+    <string name="acc_clear_field">Clear the field</string>
     <string name="acc_select_app">Select %1$s</string>
     <string name="acc_deselect_app">Deselect %1$s</string>
     <string name="acc_refresh_log">Refresh log</string>
@@ -785,6 +812,7 @@
     <string name="acc_show_value">Show value</string>
     <string name="acc_hide_value">Hide value</string>
     <string name="home_first_hint">Paste the link your VPN provider gave you. The servers will appear by themselves.</string>
+    <string name="home_add_rules_note">By default Russian sites open directly, without the VPN. You can change this in “Rules”.</string>
     <string name="home_subscription_position">Subscription %1$d of %2$d</string>
     <string name="server_title_policy_group">Policy group</string>
     <string name="server_title_proxy_chain">Proxy chain</string>
@@ -797,7 +825,6 @@
     <string name="modal_group_import">Import</string>
     <string name="modal_group_manual">Create manually</string>
     <string name="modal_group_subscriptions">Subscriptions</string>
-    <string name="modal_group_connection">Connection</string>
     <string name="modal_group_service">Service</string>
     <string name="modal_group_check">Check</string>
     <string name="modal_group_order">Order</string>

@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.vector.VectorGroup
 import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.graphics.vector.toPath
 
-private val SHADE = Color(8, 12, 34)
+internal val SHADE = Color(8, 12, 34)
 private val GLOW = Color(0xFFD3F7EA)
 
 /** A mix of the sRGB values, as the design was drawn; `lerp` goes through another colour space. */
@@ -35,7 +35,7 @@ internal class SceneMark(logo: ImageVector) {
 }
 
 /** Every colour of a picture, made from the accent of the subscription and the page behind it. */
-internal class SceneInk(
+internal open class SceneInk(
     private val accent: Color,
     private val page: Color,
     private val dark: Boolean,
@@ -45,13 +45,13 @@ internal class SceneInk(
      * The colour of one part: [quiet] of the accent over the page while the VPN is off, and the accent moved
      * by [light] towards white (above zero) or towards shadow (below it) while the page is [lit].
      */
-    fun tone(quiet: Float, light: Float, lit: Float): Color {
+    open fun tone(quiet: Float, light: Float, lit: Float): Color {
         val off = mixColor(page, accent, if (dark) (quiet * 1.5f + 0.06f).coerceAtMost(1f) else quiet)
         val on = if (light >= 0f) mixColor(accent, Color.White, light) else mixColor(accent, SHADE, -light)
         return mixColor(off, on, lit)
     }
 
-    fun ray(share: Int, stop: Int, lit: Float): Color {
+    open fun ray(share: Int, stop: Int, lit: Float): Color {
         val off = mixColor(page, accent, if (dark) 0.95f else 0.55f + 0.1f * share)
         return mixColor(off, mixColor(accent, RAYS[share], RAY_LIGHT[stop]), lit).copy(alpha = RAY_ALPHA[stop])
     }
@@ -61,6 +61,9 @@ internal class SceneInk(
         else -> if (dark) Color(0xFFF5C97A) else Color(0xFFC98200)
     }
 
+    /** The plate of the logo. */
+    protected open val plate: Color = Color.White
+
     /** The logo on its white plate; it reads on every accent and in both themes. */
     fun DrawScope.medallion(center: Offset, radius: Float, rotation: Float = 0f, scale: Float = 1f, alpha: Float = 1f) {
         withTransform({
@@ -68,14 +71,15 @@ internal class SceneInk(
             rotate(rotation, Offset.Zero)
             scale(scale, scale, Offset.Zero)
         }) {
-            drawCircle(Color.White, radius, Offset.Zero, alpha)
-            val side = radius * MARK_SHARE
-            withTransform({
-                translate(-side / 2, -side / 2)
-                scale(side / mark.viewport, side / mark.viewport, Offset.Zero)
-            }) { drawPath(mark.path, accent, alpha) }
+            drawCircle(plate, radius, Offset.Zero, alpha)
+            logo(Offset.Zero, radius * MARK_SHARE, accent, alpha)
         }
     }
+
+    fun DrawScope.logo(center: Offset, side: Float, color: Color, alpha: Float = 1f) = withTransform({
+        translate(center.x - side / 2, center.y - side / 2)
+        scale(side / mark.viewport, side / mark.viewport, Offset.Zero)
+    }) { drawPath(mark.path, color, alpha) }
 
     private companion object {
         const val MARK_SHARE = 1.24f

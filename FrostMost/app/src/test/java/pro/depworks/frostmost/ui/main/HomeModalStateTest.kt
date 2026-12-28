@@ -66,14 +66,36 @@ class HomeModalStateTest {
 
     @Test fun serversMenuLeavesOutTheCheckWhichHasItsOwnButton() {
         listOf(true, false).forEach { testing ->
-            val commands = serversCommands(isTesting = testing, isRunning = true)
+            val commands = serversCommands(isTesting = testing, isRunning = true, isManual = true)
             assertFalse(MainMoreMenuAction.TestAllRealPing in commands)
             assertFalse(MainMoreMenuAction.StopTesting in commands)
         }
     }
 
     @Test fun serversMenuOffersARestartOnlyToARunningVpn() {
-        assertTrue(MainMoreMenuAction.RestartService in serversCommands(isTesting = false, isRunning = true))
-        assertFalse(MainMoreMenuAction.RestartService in serversCommands(isTesting = false, isRunning = false))
+        assertTrue(MainMoreMenuAction.RestartService in serversCommands(isTesting = false, isRunning = true, isManual = true))
+        assertFalse(MainMoreMenuAction.RestartService in serversCommands(isTesting = false, isRunning = false, isManual = true))
+    }
+
+    /** Any change of a subscription's list would be undone by its next update. */
+    @Test fun theListOfASubscriptionIsOnlyCheckedUpdatedAndShared() = assertEquals(
+        listOf(
+            MainMoreMenuAction.TestAll, MainMoreMenuAction.LocateSelected,
+            MainMoreMenuAction.UpdateSubscriptions, MainMoreMenuAction.ExportAll, MainMoreMenuAction.RestartService,
+        ),
+        serversCommands(isTesting = false, isRunning = true, isManual = false),
+    )
+
+    @Test fun manualIsSortedAndCleanedUpButNeverUpdated() {
+        val commands = serversCommands(isTesting = false, isRunning = true, isManual = true)
+        assertFalse(MainMoreMenuAction.UpdateSubscriptions in commands)
+        assertTrue(
+            commands.containsAll(
+                listOf(
+                    MainMoreMenuAction.SortByTestResults, MainMoreMenuAction.DeleteAll,
+                    MainMoreMenuAction.DeleteDuplicate, MainMoreMenuAction.DeleteInvalid,
+                ),
+            ),
+        )
     }
 }

@@ -78,4 +78,20 @@ class FrostModalLayoutTest {
 
     @Test
     fun headerAndButtonsScrollAwayWhenTheKeyboardLeavesLittleRoom() = assertFalse(frostModalPinsChrome(279.dp))
+
+    @Test
+    fun onlyAPhoneWindowWithoutAFieldIsASheet() {
+        assertTrue(frostModalIsSheet(FrostModalPlacement.Bottom, hasTextField = false))
+        assertFalse(frostModalIsSheet(FrostModalPlacement.Bottom, hasTextField = true))
+        assertFalse(frostModalIsSheet(FrostModalPlacement.Center, hasTextField = false))
+        assertFalse(frostModalIsSheet(FrostModalPlacement.Top, hasTextField = false))
+    }
+
+    @Test
+    fun theLastRowOfAGroupFillsItsLine() {
+        assertEquals(listOf(1, 1, 2), frostGridSpans(count = 3, columns = 2))
+        assertEquals(listOf(1, 1, 1, 1), frostGridSpans(count = 4, columns = 2))
+        assertEquals(listOf(1, 1, 1), frostGridSpans(count = 3, columns = 1))
+        assertEquals(emptyList<Int>(), frostGridSpans(count = 0, columns = 2))
+    }
 }

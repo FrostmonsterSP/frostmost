@@ -43,7 +43,7 @@ class SubscriptionSchedulingTest : MmkvStorageTestCase() {
     @Test
     fun manualRefreshReplacesPendingRetriesWithOneDelayedDownload() = withScheduler {
         settingsValues[AppConfig.PREF_SPLIT_APP_LIST_URL] = "https://example.org/apps"
-        SubscriptionUpdater.scheduleSplitApps(context, manualRefresh = true)
+        SubscriptionUpdater.scheduleManualLists(context, manualRefresh = true)
         val request = argumentCaptor<PeriodicWorkRequest>()
         verify(scheduler).enqueueUniquePeriodicWork(
             eq("split_app_list"), eq(ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE), request.capture(),

@@ -38,7 +38,7 @@ import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostActionModal
-import pro.depworks.frostmost.ui.compose.FrostCardGroup
+import pro.depworks.frostmost.ui.compose.FrostListGroup
 import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
 import pro.depworks.frostmost.ui.compose.FrostInputModal
 import pro.depworks.frostmost.ui.compose.FrostSpacing
@@ -77,10 +77,6 @@ internal class BackupSection(environment: SectionEnvironment) : SectionControlle
                     when (event) {
                         is BackupViewModel.BackupViewModelEvent.ShareFile -> {
                             handleShareFile(event.filePath)
-                        }
-
-                        is BackupViewModel.BackupViewModelEvent.ExportLocal -> {
-                            handleExportLocal(event.cachePath, event.targetUri)
                         }
 
                         is BackupViewModel.BackupViewModelEvent.RestoreSuccess -> {
@@ -136,21 +132,6 @@ internal class BackupSection(environment: SectionEnvironment) : SectionControlle
         )
     }
 
-    private fun handleExportLocal(cachePath: String, targetUri: Uri) {
-        try {
-            contentResolver.openOutputStream(targetUri)?.use { output ->
-                File(cachePath).inputStream().use { input ->
-                    input.copyTo(output)
-                }
-            }
-            File(cachePath).delete()
-            toastSuccess(R.string.toast_success)
-        } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to copy backup to Uri", e)
-            toastError(R.string.toast_failure)
-        }
-    }
-
     private fun backupViaLocal() {
         val dateFormatted = SimpleDateFormat(
             "yyyy-MM-dd-HH-mm-ss",
@@ -160,7 +141,7 @@ internal class BackupSection(environment: SectionEnvironment) : SectionControlle
 
         launchCreateDocument(defaultFileName) { uri ->
             if (uri != null) {
-                viewModel.prepareBackupForUri(cacheDir, getString(R.string.app_name), uri)
+                viewModel.backupToUri(cacheDir, getString(R.string.app_name), uri)
             }
         }
     }
@@ -231,7 +212,7 @@ fun BackupScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(FrostSpacing.cardGap),
         ) {
-            FrostCardGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
+            FrostListGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_backup_24dp),
                     title = stringResource(R.string.title_configuration_backup),
@@ -248,7 +229,7 @@ fun BackupScreen(
                     onClick = { showRestoreDialog = true }
                 )
             }
-            FrostCardGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
+            FrostListGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
                 SettingsMenuItem(
                     icon = painterResource(R.drawable.ic_delete_24dp),
                     title = stringResource(R.string.title_profile_storage_cleanup),

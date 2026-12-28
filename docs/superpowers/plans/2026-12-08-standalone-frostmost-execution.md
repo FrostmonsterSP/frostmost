@@ -18,7 +18,7 @@
 | «Остановлено» после остановки ядра и закрытия TUN | Сделано, проверено только на JVM и сборкой |
 | Один координатор сеанса вместо состояния в `CoreServiceManager` и трёх службах | Не начато. Охватывает все три режима: VPN, прокси и root ([root остаётся](2026-12-22-frostmost-legacy.md#3-переработать-запуск-прокси-и-уведомление)) |
 | Собственная сборка ядра | Не делаем: [ни скорости, ни экономии батареи она не даёт](../specs/2026-12-08-standalone-frostmost-design.md#обёртка-ядра). Остаёмся на `2dust/AndroidLibXrayLite` |
-| Выбор TUN | Открыт. Кандидат — [Zeptun](../specs/2026-12-08-standalone-frostmost-design.md#выбор-tun-для-frostmost), прототип [описан и отложен](2026-12-22-android-geo-tun-checks.md#task-7-phase-c--zeptun-prototype). Замеров на телефоне нет |
+| Выбор TUN | Открыт. Кандидат — [Zeptun](../specs/2026-12-08-standalone-frostmost-design.md#выбор-tun-для-frostmost), прототип [описан и входит в `1.2`](2026-12-22-android-geo-tun-checks.md#task-7-phase-c--zeptun-prototype). Замеров на телефоне нет |
 | Волна 4, проверка кандидата на устройствах | Не начата |
 
 ## Организация работы

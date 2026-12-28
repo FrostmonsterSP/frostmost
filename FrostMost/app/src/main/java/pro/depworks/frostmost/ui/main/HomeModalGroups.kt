@@ -27,15 +27,13 @@ internal fun addModalGroups(): List<HomeModalGroup<ImportMenuAction>> = listOf(
 )
 
 /**
- * The commands of "Menu". Importing lives in "Add" alone; [Add] closes this window and opens that one.
+ * The commands of "Menu". Importing lives in "Add" alone; [Add] closes this window and opens that one. What a button of
+ * the page leads to is not repeated here: the subscriptions, the rules and the apps have their own.
  */
 internal enum class HomeMenuItem(val destination: MainDestination?) {
     UpdateAll(null),
-    Subscriptions(MainDestination.Subscriptions),
-    PerAppProxy(MainDestination.PerAppProxy),
-    Routing(MainDestination.Routing),
-    UserAssets(MainDestination.UserAssets),
     Settings(MainDestination.Settings),
+    Appearance(MainDestination.Appearance),
     BackupRestore(MainDestination.BackupRestore),
     CheckUpdate(MainDestination.CheckUpdate),
     Logcat(MainDestination.Logcat),
@@ -44,14 +42,13 @@ internal enum class HomeMenuItem(val destination: MainDestination?) {
 }
 
 internal fun menuModalGroups(): List<HomeModalGroup<HomeMenuItem>> = listOf(
-    HomeModalGroup(R.string.modal_group_subscriptions, listOf(HomeMenuItem.UpdateAll, HomeMenuItem.Subscriptions)),
-    HomeModalGroup(
-        R.string.modal_group_connection,
-        listOf(HomeMenuItem.PerAppProxy, HomeMenuItem.Routing, HomeMenuItem.UserAssets, HomeMenuItem.Settings),
-    ),
+    HomeModalGroup(R.string.modal_group_subscriptions, listOf(HomeMenuItem.UpdateAll, HomeMenuItem.Add)),
     HomeModalGroup(
         R.string.modal_group_service,
-        listOf(HomeMenuItem.BackupRestore, HomeMenuItem.CheckUpdate, HomeMenuItem.Logcat, HomeMenuItem.About, HomeMenuItem.Add),
+        listOf(
+            HomeMenuItem.Settings, HomeMenuItem.Appearance, HomeMenuItem.BackupRestore, HomeMenuItem.CheckUpdate,
+            HomeMenuItem.Logcat, HomeMenuItem.About,
+        ),
     ),
 )
 
@@ -77,20 +74,31 @@ internal fun serversModalGroups(isTesting: Boolean): List<HomeModalGroup<MainMor
     HomeModalGroup(R.string.modal_group_service_restart, listOf(MainMoreMenuAction.RestartService)),
 )
 
-/** The same commands as one list for "⋯": the check has its own button, and a restart needs a running VPN. */
-internal fun serversCommands(isTesting: Boolean, isRunning: Boolean): List<MainMoreMenuAction> =
+/**
+ * The same commands as one list for "⋯": the check has its own button, and a restart needs a running VPN. The list of a
+ * subscription is its provider's, so only "Manual" ([isManual]) is sorted and cleaned up, and only the other is updated.
+ */
+internal fun serversCommands(isTesting: Boolean, isRunning: Boolean, isManual: Boolean): List<MainMoreMenuAction> =
     serversModalGroups(isTesting).flatMap { it.items }.filter {
-        it != MainMoreMenuAction.TestAllRealPing && it != MainMoreMenuAction.StopTesting && isServersActionEnabled(it, isRunning)
+        it != MainMoreMenuAction.TestAllRealPing && it != MainMoreMenuAction.StopTesting &&
+            isServersActionEnabled(it, isRunning) &&
+            (if (isManual) it != MainMoreMenuAction.UpdateSubscriptions else !it.changesList)
     }
 
-/** One server's window: sharing, then the profile itself. A composite profile has no link to share. */
-internal fun serverModalGroups(isComplexProfile: Boolean): List<HomeModalGroup<ServerMenuAction>> {
-    val actions = serverMenuActions(isComplexProfile = isComplexProfile, includeManagementActions = true)
+/**
+ * One server's window: sharing, then the profile itself, which only "Manual" ([isManual]) lets the user change. A
+ * composite profile has no link to share.
+ */
+internal fun serverModalGroups(isComplexProfile: Boolean, isManual: Boolean): List<HomeModalGroup<ServerMenuAction>> {
+    val actions = serverMenuActions(isComplexProfile = isComplexProfile, includeManagementActions = isManual)
     return listOf(
         HomeModalGroup(R.string.modal_group_share, actions.filter { it.isShareAction }),
         HomeModalGroup(R.string.modal_group_profile, actions.filterNot { it.isShareAction }),
-    )
+    ).filter { it.items.isNotEmpty() }
 }
+
+private val MainMoreMenuAction.changesList: Boolean
+    get() = isDanger || this == MainMoreMenuAction.SortByTestResults
 
 internal val MainMoreMenuAction.isDanger: Boolean
     get() = this == MainMoreMenuAction.DeleteAll ||

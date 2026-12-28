@@ -1,0 +1,358 @@
+{
+  "MAIN": {
+    "SELECTED_SERVER": "00000000000000000000000000000002",
+    "SUB_IDS": [
+      "5a000000000000000000000000000001",
+      "5b000000000000000000000000000002",
+      "__default_subscription__"
+    ],
+    "SUB_SERVERS_5a000000000000000000000000000001": [
+      "00000000000000000000000000000001",
+      "00000000000000000000000000000002",
+      "00000000000000000000000000000003",
+      "00000000000000000000000000000004",
+      "00000000000000000000000000000005"
+    ],
+    "SUB_SERVERS_5b000000000000000000000000000002": [
+      "00000000000000000000000000000006",
+      "00000000000000000000000000000007"
+    ],
+    "SUB_SERVERS___default_subscription__": [
+      "00000000000000000000000000000008",
+      "00000000000000000000000000000009",
+      "0000000000000000000000000000000a",
+      "0000000000000000000000000000000b",
+      "0000000000000000000000000000000c"
+    ]
+  },
+  "SUB": {
+    "5a000000000000000000000000000001": {
+      "remarks": "Provider A",
+      "url": "https://panel.example.invalid/sub/a",
+      "enabled": true,
+      "addedTime": 1766000000000,
+      "lastUpdated": 1766500000000,
+      "autoUpdate": true,
+      "updateInterval": 120,
+      "filter": "Provider",
+      "allowInsecureUrl": false,
+      "userAgent": "synthetic/1.0",
+      "requestHeaders": "{\"X-Test\":\"synthetic\"}",
+      "usageInfo": {
+        "upload": 1073741824,
+        "download": 5368709120,
+        "total": 107374182400,
+        "expire": 1798761600,
+        "title": "Provider A",
+        "supportUrl": "https://t.me/example",
+        "webPageUrl": "https://panel.example.invalid/",
+        "announce": "Synthetic message"
+      },
+      "selectedGuid": "00000000000000000000000000000002",
+      "readAnnounceHash": 12345
+    },
+    "5b000000000000000000000000000002": {
+      "remarks": "Provider B",
+      "url": "https://panel.example.invalid/sub/b",
+      "enabled": false,
+      "addedTime": 1766000001000,
+      "lastUpdated": -1,
+      "autoUpdate": false,
+      "updateInterval": 1440,
+      "prevProfile": "Manual SOCKS",
+      "nextProfile": "Manual HTTP",
+      "allowInsecureUrl": false
+    },
+    "__default_subscription__": {
+      "remarks": "Default",
+      "url": "",
+      "enabled": true,
+      "addedTime": 1766000002000,
+      "lastUpdated": -1,
+      "autoUpdate": true,
+      "updateInterval": 120,
+      "allowInsecureUrl": false
+    }
+  },
+  "PROFILE_FULL_CONFIG": {
+    "00000000000000000000000000000001": {
+      "configVersion": 4,
+      "configType": "VLESS",
+      "subscriptionId": "5a000000000000000000000000000001",
+      "addedTime": 1766000000001,
+      "remarks": "Provider A · Reality",
+      "server": "192.0.2.11",
+      "serverPort": "443",
+      "password": "b831381d-6324-4d53-ad4f-8cda48b30811",
+      "method": "none",
+      "flow": "xtls-rprx-vision",
+      "network": "tcp",
+      "headerType": "none",
+      "security": "reality",
+      "sni": "www.example.invalid",
+      "fingerPrint": "chrome",
+      "publicKey": "c3ludGhldGljLXB1YmxpYy1rZXktZm9yLXRlc3RzLTE",
+      "shortId": "0123abcd",
+      "spiderX": "/"
+    },
+    "00000000000000000000000000000002": {
+      "configVersion": 4,
+      "configType": "VMESS",
+      "subscriptionId": "5a000000000000000000000000000001",
+      "addedTime": 1766000000002,
+      "remarks": "Provider A · WebSocket",
+      "server": "192.0.2.12",
+      "serverPort": "443",
+      "password": "b831381d-6324-4d53-ad4f-8cda48b30811",
+      "method": "auto",
+      "network": "ws",
+      "host": "edge.example.invalid",
+      "path": "/ws",
+      "alpn": "http/1.1",
+      "security": "tls",
+      "sni": "edge.example.invalid",
+      "fingerPrint": "chrome",
+      "insecure": false
+    },
+    "00000000000000000000000000000003": {
+      "configVersion": 4,
+      "configType": "TROJAN",
+      "subscriptionId": "5a000000000000000000000000000001",
+      "addedTime": 1766000000003,
+      "remarks": "Provider A · gRPC",
+      "server": "192.0.2.13",
+      "serverPort": "8443",
+      "password": "synthetic-trojan",
+      "network": "grpc",
+      "mode": "gun",
+      "serviceName": "tunnel",
+      "authority": "",
+      "security": "tls",
+      "sni": "edge.example.invalid",
+      "fingerPrint": "chrome",
+      "insecure": false
+    },
+    "00000000000000000000000000000004": {
+      "configVersion": 4,
+      "configType": "HYSTERIA2",
+      "subscriptionId": "5a000000000000000000000000000001",
+      "addedTime": 1766000000004,
+      "remarks": "Provider A · Hysteria2",
+      "server": "192.0.2.14",
+      "serverPort": "8443",
+      "password": "synthetic-hy2",
+      "obfsPassword": "synthetic-obfs",
+      "portHopping": "20000-21000",
+      "portHoppingInterval": "30",
+      "security": "tls",
+      "sni": "edge.example.invalid",
+      "fingerPrint": "chrome",
+      "insecure": false
+    },
+    "00000000000000000000000000000005": {
+      "configVersion": 4,
+      "configType": "VLESS",
+      "subscriptionId": "5a000000000000000000000000000001",
+      "addedTime": 1766000000005,
+      "remarks": "Provider A · XHTTP",
+      "server": "2001:db8::15",
+      "serverPort": "443",
+      "password": "b831381d-6324-4d53-ad4f-8cda48b30811",
+      "method": "none",
+      "network": "xhttp",
+      "host": "edge.example.invalid",
+      "path": "/x",
+      "xhttpMode": "auto",
+      "security": "tls",
+      "sni": "edge.example.invalid",
+      "fingerPrint": "chrome",
+      "insecure": false
+    },
+    "00000000000000000000000000000006": {
+      "configVersion": 4,
+      "configType": "SHADOWSOCKS",
+      "subscriptionId": "5b000000000000000000000000000002",
+      "addedTime": 1766000000006,
+      "remarks": "Provider B · Exit",
+      "server": "198.51.100.21",
+      "serverPort": "8388",
+      "password": "synthetic-ss",
+      "method": "aes-256-gcm",
+      "network": "tcp"
+    },
+    "00000000000000000000000000000007": {
+      "configVersion": 4,
+      "configType": "WIREGUARD",
+      "subscriptionId": "5b000000000000000000000000000002",
+      "addedTime": 1766000000007,
+      "remarks": "Provider B · WireGuard",
+      "server": "198.51.100.22",
+      "serverPort": "51820",
+      "secretKey": "c3ludGhldGljLXNlY3JldC1rZXktZm9yLXRlc3RzLTE=",
+      "publicKey": "c3ludGhldGljLXB1YmxpYy1rZXktZm9yLXRlc3RzLTI=",
+      "localAddress": "10.8.0.2/32",
+      "reserved": "1,2,3",
+      "mtu": 1420
+    },
+    "00000000000000000000000000000008": {
+      "configVersion": 4,
+      "configType": "SOCKS",
+      "subscriptionId": "",
+      "addedTime": 1766000000008,
+      "remarks": "Manual SOCKS",
+      "server": "203.0.113.31",
+      "serverPort": "1080",
+      "username": "user",
+      "password": "synthetic-socks"
+    },
+    "00000000000000000000000000000009": {
+      "configVersion": 4,
+      "configType": "HTTP",
+      "subscriptionId": "",
+      "addedTime": 1766000000009,
+      "remarks": "Manual HTTP",
+      "server": "203.0.113.32",
+      "serverPort": "3128"
+    },
+    "0000000000000000000000000000000a": {
+      "configVersion": 4,
+      "configType": "CUSTOM",
+      "subscriptionId": "",
+      "addedTime": 1766000000010,
+      "remarks": "Manual JSON",
+      "server": "203.0.113.33",
+      "serverPort": "443"
+    },
+    "0000000000000000000000000000000b": {
+      "configVersion": 4,
+      "configType": "POLICYGROUP",
+      "subscriptionId": "",
+      "addedTime": 1766000000011,
+      "remarks": "Fastest of A",
+      "policyGroupType": "0",
+      "policyGroupSubscriptionId": "5a000000000000000000000000000001",
+      "policyGroupFilter": "Reality|WebSocket|gRPC"
+    },
+    "0000000000000000000000000000000c": {
+      "configVersion": 4,
+      "configType": "PROXYCHAIN",
+      "subscriptionId": "",
+      "addedTime": 1766000000012,
+      "remarks": "Manual chain",
+      "proxyChainProfiles": "Manual SOCKS,Provider A · Reality"
+    }
+  },
+  "SERVER_RAW": {
+    "0000000000000000000000000000000a": {
+      "log": {
+        "loglevel": "warning"
+      },
+      "inbounds": [
+        {
+          "tag": "socks",
+          "port": 10808,
+          "listen": "127.0.0.1",
+          "protocol": "socks",
+          "settings": {
+            "udp": true
+          }
+        }
+      ],
+      "outbounds": [
+        {
+          "tag": "proxy",
+          "protocol": "vless",
+          "settings": {
+            "vnext": [
+              {
+                "address": "203.0.113.33",
+                "port": 443,
+                "users": [
+                  {
+                    "id": "b831381d-6324-4d53-ad4f-8cda48b30811",
+                    "encryption": "none"
+                  }
+                ]
+              }
+            ]
+          },
+          "streamSettings": {
+            "network": "tcp"
+          },
+          "mux": {
+            "enabled": true,
+            "concurrency": 8
+          }
+        },
+        {
+          "tag": "direct",
+          "protocol": "freedom"
+        }
+      ],
+      "routing": {
+        "rules": []
+      },
+      "policy": {
+        "levels": {
+          "8": {
+            "connIdle": 300
+          }
+        },
+        "system": {
+          "statsOutboundUplink": true
+        }
+      }
+    }
+  },
+  "SERVER_AFF": {
+    "00000000000000000000000000000001": {
+      "testDelayMillis": 87
+    },
+    "00000000000000000000000000000002": {
+      "testDelayMillis": -1
+    }
+  },
+  "SETTING": {
+    "pref_routing_ruleset": [
+      {
+        "id": "rule-1",
+        "remarks": "Block udp443",
+        "outboundTag": "block",
+        "enabled": true,
+        "locked": false,
+        "port": "443",
+        "network": "udp"
+      },
+      {
+        "id": "rule-2",
+        "remarks": "Direct LAN IP",
+        "outboundTag": "direct",
+        "enabled": true,
+        "locked": false,
+        "ip": [
+          "geoip:private"
+        ]
+      },
+      {
+        "id": "rule-3",
+        "remarks": "Through B",
+        "outboundTag": "Provider B · Exit",
+        "enabled": true,
+        "locked": false,
+        "domain": [
+          "domain:example.invalid"
+        ]
+      },
+      {
+        "id": "rule-4",
+        "remarks": "Turned off",
+        "outboundTag": "direct",
+        "enabled": false,
+        "locked": false,
+        "domain": [
+          "geosite:category-ru"
+        ]
+      }
+    ]
+  }
+}

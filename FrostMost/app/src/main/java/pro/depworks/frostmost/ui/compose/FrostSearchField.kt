@@ -28,7 +28,8 @@ import pro.depworks.frostmost.R
 
 /**
  * A single-line search input that is always visible: a leading glyph, a clear action and [label] as both the
- * placeholder and the accessible name. The search hidden behind an icon lives in the app bar instead.
+ * placeholder and the accessible name. The search hidden behind an icon lives in the app bar instead. It lies on the
+ * page or on a window, so it has the tone of the other fields there ([FrostTextField]).
  */
 @Composable
 internal fun FrostSearchField(
@@ -36,8 +37,8 @@ internal fun FrostSearchField(
     onQueryChange: (String) -> Unit,
     label: String,
     modifier: Modifier = Modifier,
-    colors: FrostSurfaceColors = frostInnerColors(),
 ) {
+    val colors = frostRaisedColors()
     FrostSurface(
         colors = colors,
         modifier = modifier,

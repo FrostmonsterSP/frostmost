@@ -1,5 +1,6 @@
 package pro.depworks.frostmost.ui.subscription
 
+import pro.depworks.frostmost.ui.base.EXTRA_SUBSCRIPTION_ID
 import pro.depworks.frostmost.ui.base.SectionEnvironment
 import pro.depworks.frostmost.ui.base.SectionActivity
 import pro.depworks.frostmost.ui.base.SectionController
@@ -39,7 +40,6 @@ import pro.depworks.frostmost.handler.subscriptionDisplayName
 import pro.depworks.frostmost.handler.subscriptionStoredName
 import pro.depworks.frostmost.handler.SubscriptionUpdater
 import pro.depworks.frostmost.ui.compose.AppTopBar
-import pro.depworks.frostmost.ui.compose.FormDropdownField
 import pro.depworks.frostmost.ui.compose.FormTextField
 import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
 import pro.depworks.frostmost.ui.compose.FrostFormSection
@@ -58,7 +58,8 @@ class SubEditActivity : SectionActivity() {
 }
 
 internal class SubEditSection(environment: SectionEnvironment) : SectionController(environment) {
-    private val editSubId by lazy { intent.getStringExtra("subId").orEmpty() }
+    private val editSubId by lazy { intent.getStringExtra(EXTRA_SUBSCRIPTION_ID).orEmpty() }
+    private val isManual get() = editSubId == AppConfig.DEFAULT_SUBSCRIPTION_ID
     private lateinit var suggestions: List<String>
     private lateinit var subItem: SubscriptionItem
 
@@ -94,13 +95,8 @@ internal class SubEditSection(environment: SectionEnvironment) : SectionControll
         if (TextUtils.isEmpty(subItem.remarks)) {
             return false
         }
-        if (subItem.url.isNotEmpty()) {
-            if (!Utils.isValidUrl(subItem.url)) {
-                return false
-            }
-            if (!Utils.isValidSubUrl(subItem.url) && !subItem.allowInsecureUrl) {
-                return false
-            }
+        if (!isManual && !isSubscriptionUrl(subItem.url, subItem.allowInsecureUrl)) {
+            return false
         }
 
         if (subItem.autoUpdate && subItem.updateInterval < AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES) {
@@ -112,8 +108,12 @@ internal class SubEditSection(environment: SectionEnvironment) : SectionControll
             subItem.remarks,
             getString(R.string.subscription_default_name),
         )
-        MmkvManager.encodeSubscription(editSubId, subItem)
-        SubscriptionUpdater.syncOne(subId = editSubId)
+        val savedId = if (editSubId.isEmpty()) {
+            SettingsManager.createSubscription(subItem)
+        } else {
+            MmkvManager.encodeSubscription(editSubId, subItem)
+        }
+        if (!isManual) SubscriptionUpdater.syncOne(subId = savedId)
         SettingsChangeManager.makeSetupGroupTab()
         toastSuccess(R.string.toast_success)
         finish()
@@ -132,6 +132,10 @@ internal class SubEditSection(environment: SectionEnvironment) : SectionControll
     }
 }
 
+/** A subscription is its address, so an empty one is an error; plain HTTP needs the permission of the user. */
+private fun isSubscriptionUrl(url: String, allowInsecure: Boolean): Boolean =
+    Utils.isValidUrl(url) && (allowInsecure || Utils.isValidSubUrl(url))
+
 @Composable
 fun SubEditScreen(
     editSubId: String,
@@ -141,7 +145,8 @@ fun SubEditScreen(
     onSave: (SubscriptionItem) -> Boolean,
     onDelete: () -> Unit
 ) {
-    //val context = LocalContext.current
+    // "Manual" holds the user's own servers: it has a name and a chain, but nothing to download and nothing to delete.
+    val isManual = editSubId == AppConfig.DEFAULT_SUBSCRIPTION_ID
     var remarks by rememberSaveable { mutableStateOf(initial.remarks.orEmpty()) }
     var isRemarksError by rememberSaveable { mutableStateOf(false) }
     var url by rememberSaveable { mutableStateOf(initial.url.orEmpty()) }
@@ -179,10 +184,8 @@ fun SubEditScreen(
 
     val onSaveClick = {
         isRemarksError = remarks.isBlank()
-        isUrlError = url.isNotEmpty() && (
-            !Utils.isValidUrl(url) || (!Utils.isValidSubUrl(url) && !allowInsecureUrl)
-        )
-        isUpdateIntervalError = autoUpdate &&
+        isUrlError = !isManual && !isSubscriptionUrl(url, allowInsecureUrl)
+        isUpdateIntervalError = !isManual && autoUpdate &&
             updateInterval.toLongEx() < AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES
 
         if (!isRemarksError && !isUrlError && !isUpdateIntervalError) {
@@ -195,10 +198,10 @@ fun SubEditScreen(
         containerColor = frostPageColors().container,
         topBar = {
             AppTopBar(
-                title = stringResource(R.string.title_sub_setting),
+                title = if (isManual) stringResource(R.string.subscription_default_name) else stringResource(R.string.modal_group_subscription),
                 onBackClick = onBackClick,
                 actions = {
-                    if (editSubId.isNotEmpty()) {
+                    if (editSubId.isNotEmpty() && !isManual) {
                         IconButton(onClick = {
                             if (confirmRemove) showDeleteConfirm = true else onDelete()
                         }) {
@@ -233,33 +236,39 @@ fun SubEditScreen(
                     isError = isRemarksError,
                     supportingText = if (isRemarksError) stringResource(R.string.server_field_required) else null
                 )
-                FormTextField(
-                    label = stringResource(R.string.sub_setting_url),
-                    value = url,
-                    onValueChange = {
-                        url = it
-                        isUrlError = false
-                    },
-                    keyboardType = KeyboardType.Uri,
-                    isError = isUrlError,
-                    supportingText = if (isUrlError) stringResource(R.string.toast_invalid_url) else null
-                )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.sub_allow_insecure_url),
-                    checked = allowInsecureUrl,
-                    onCheckedChange = {
-                        allowInsecureUrl = it
-                        isUrlError = false
-                    },
-                    horizontalInset = FrostSpacing.xs,
-                )
+                if (!isManual) {
+                    FormTextField(
+                        label = stringResource(R.string.sub_setting_url),
+                        value = url,
+                        onValueChange = {
+                            url = it
+                            isUrlError = false
+                        },
+                        keyboardType = KeyboardType.Uri,
+                        isError = isUrlError,
+                        supportingText = when {
+                            !isUrlError -> null
+                            url.isBlank() -> stringResource(R.string.server_field_required)
+                            else -> stringResource(R.string.toast_invalid_url)
+                        }
+                    )
+                    SettingsSwitchItem(
+                        title = stringResource(R.string.sub_allow_insecure_url),
+                        checked = allowInsecureUrl,
+                        onCheckedChange = {
+                            allowInsecureUrl = it
+                            isUrlError = false
+                        },
+                        inForm = true,
+                    )
+                }
             }
-            FrostFormSection(title = stringResource(R.string.sub_section_update)) {
+            if (!isManual) FrostFormSection(title = stringResource(R.string.sub_section_update)) {
                 SettingsSwitchItem(
                     title = stringResource(R.string.sub_setting_enable),
                     checked = enabled,
                     onCheckedChange = { enabled = it },
-                    horizontalInset = FrostSpacing.xs,
+                    inForm = true,
                 )
                 SettingsSwitchItem(
                     title = stringResource(R.string.sub_auto_update),
@@ -268,7 +277,7 @@ fun SubEditScreen(
                         autoUpdate = it
                         isUpdateIntervalError = false
                     },
-                    horizontalInset = FrostSpacing.xs,
+                    inForm = true,
                 )
                 FormTextField(
                     label = stringResource(R.string.title_pref_auto_update_interval),
@@ -283,31 +292,20 @@ fun SubEditScreen(
                     supportingText = if (isUpdateIntervalError) stringResource(R.string.toast_invalid_update_interval) else null
                 )
             }
-            FrostFormSection(title = stringResource(R.string.server_title_proxy_chain)) {
-                FormDropdownField(
-                    label = stringResource(R.string.sub_setting_pre_profile),
-                    placeholder = stringResource(R.string.sub_setting_pre_profile_tip),
-                    value = prevProfile,
-                    options = profileSuggestions,
-                    onValueChange = { prevProfile = it },
-                    editable = true,
-                    supportingText = stringResource(R.string.sub_setting_entry_proxy_tip)
-                )
-                FormDropdownField(
-                    label = stringResource(R.string.sub_setting_next_profile),
-                    placeholder = stringResource(R.string.sub_setting_pre_profile_tip),
-                    value = nextProfile,
-                    options = profileSuggestions,
-                    onValueChange = { nextProfile = it },
-                    editable = true,
-                    supportingText = stringResource(R.string.sub_setting_exit_proxy_tip)
-                )
-            }
-            FrostFormSection(title = stringResource(R.string.server_section_extra)) {
-                FormTextField(stringResource(R.string.sub_setting_filter), filter, { filter = it })
-                FormTextField(stringResource(R.string.sub_setting_user_agent), userAgent, { userAgent = it })
-                FormTextField(stringResource(R.string.sub_setting_request_headers), requestHeaders, { requestHeaders = it })
-            }
+            SubscriptionAdvancedSection(
+                filter = filter,
+                userAgent = userAgent,
+                requestHeaders = requestHeaders,
+                prevProfile = prevProfile,
+                nextProfile = nextProfile,
+                profileSuggestions = profileSuggestions,
+                onFilterChange = { filter = it },
+                onUserAgentChange = { userAgent = it },
+                onRequestHeadersChange = { requestHeaders = it },
+                onPrevProfileChange = { prevProfile = it },
+                onNextProfileChange = { nextProfile = it },
+                isManual = isManual,
+            )
         }
     }
 

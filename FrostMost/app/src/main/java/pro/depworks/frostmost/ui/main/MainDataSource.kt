@@ -41,13 +41,10 @@ interface MainDataSource : Closeable {
     fun encodeServerList(guids: List<String>, groupId: String)
 
     fun removeServer(guid: String)
-    fun removeAllServer(): Int
     fun removeInvalidServerByGuid(guid: String): Int
-    fun removeInvalidServersInGroup(groupId: String): Int
 
     fun clearAllTestDelayResults(guids: List<String>)
     fun sortByTestResultsForSub(subId: String)
-    fun getSubsList(): List<String>
 
     suspend fun importBatchConfig(
         server: String?,
@@ -61,12 +58,27 @@ interface MainDataSource : Closeable {
     /** Blocking: downloads the subscription headers. Call off the main thread; null when there is no title. */
     fun previewSubscriptionTitle(url: String): String?
 
-    /** Replaces the rules (locked ones stay) with preset [type]. Reads assets: call off the main thread. */
-    fun applyRoutingPreset(type: RoutingType)
-    /** Replaces the rules (locked ones stay) with exported rules [json]; false when it holds no rules. */
-    fun resetRoutingRulesets(json: String): Boolean
-    /** Appends the downloaded rules [json] to the stored rules (keeping them all), enabling the new ones. */
-    fun addRoutingRulesets(json: String): Boolean
+    /** The rules and the apps of a group as the home screen shows them. Reads assets: call off the main thread. */
+    fun groupSettings(groupId: String): HomeGroupSettings
+    /** Whether the settings of [groupId] are in force: it holds the selected server. */
+    fun isActiveGroup(groupId: String): Boolean
+
+    /** Replaces the rules of a group (locked ones stay) with preset [type]. Reads assets: call off the main thread. */
+    fun applyRoutingPreset(groupId: String, type: RoutingType)
+    /** Replaces the rules of a group (locked ones stay) with exported rules [json]; false when it holds no rules. */
+    fun resetRoutingRulesets(groupId: String, json: String): Boolean
+    /** Appends the downloaded rules [json] to the rules of a group (keeping them all), enabling the new ones. */
+    fun addRoutingRulesets(groupId: String, json: String): Boolean
+    /** Changes the mode; the chosen apps and, for [HomeAppsMode.ALL], the direction stay for the next change. */
+    fun applyAppsMode(groupId: String, mode: HomeAppsMode)
+    /** Lets [packages] go around the VPN; false when that was not stored. */
+    fun applyBypassApps(groupId: String, packages: Set<String>): Boolean
+    /** Stores the address of a list, an empty one to erase it. It neither loads the list nor minds its protection. */
+    fun saveListAddress(groupId: String, list: HomeList, url: String): HomeListResult
+    /** Loads a list from its stored address, a protected one too. Blocking: call off the main thread. */
+    fun updateList(groupId: String, list: HomeList): HomeListResult
+    /** Protects a list from automatic updates or lets them in again. */
+    fun protectList(groupId: String, list: HomeList, isProtected: Boolean)
     /** Downloads [url] and returns its content when it parses as a non-empty ruleset array; null otherwise. */
     fun downloadRoutingRuleset(url: String): String?
 
@@ -95,13 +107,15 @@ interface MainDataSource : Closeable {
     fun cancelAllPing()
     fun testCurrentServerRealPing(requestId: String)
 
-    /** Routing preset the current rules equal, or null for custom rules. Reads assets: call off the main thread. */
-    fun currentRoutingPreset(): RoutingType?
-
     fun syncSubscriptions()
+
+    /** Removes backups and logs left in the cache after sending. */
+    fun removeOldCopies()
 
     /** Schedules the daily check for a new release of the app. */
     fun scheduleAppUpdateCheck()
+    /** Looks for a new release now, unless the user turned the automatic check off; [pendingAppUpdate] has the result. */
+    suspend fun checkAppUpdate()
     /** The release to offer on the home screen, or null when there is none or the user refused it. */
     fun pendingAppUpdate(): AppUpdateOffer?
     fun dismissAppUpdate(version: String)

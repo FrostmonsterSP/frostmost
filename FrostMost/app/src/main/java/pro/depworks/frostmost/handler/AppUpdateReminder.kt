@@ -28,9 +28,10 @@ import pro.depworks.frostmost.util.LogUtil
 import java.util.concurrent.TimeUnit
 
 /**
- * Tells the user about a new release: a daily check, one notification per version and the window on
- * the home screen. [UpdateCheckerManager] finds and downloads releases; this object owns only what
- * was found last and what the user answered, so a refusal in either place counts in both.
+ * Tells the user about a new release: a check together with the subscription in use, or a daily one, one
+ * notification per version and the window on the home screen. [UpdateCheckerManager] finds and downloads
+ * releases; this object owns only what was found last and what the user answered, so a refusal in either place
+ * counts in both.
  */
 object AppUpdateReminder {
     private const val WORK_NAME = "app_update_check"
@@ -46,8 +47,27 @@ object AppUpdateReminder {
     @Volatile
     private var acceptedVersion: String? = null
 
+    /** Whether the app looks for a new release by itself. The update screen checks whenever it is opened. */
+    fun checksAutomatically(): Boolean = MmkvManager.decodeSettingsBool(AppConfig.PREF_APP_UPDATE_AUTO, true)
+
+    fun setAutomaticCheck(context: Context, enabled: Boolean) {
+        storeAutomaticCheck(enabled)
+        if (!enabled) cancelNotification(context)
+        schedule(context)
+    }
+
+    /** Whoever turns the check off is not reminded of what it has found before either. */
+    internal fun storeAutomaticCheck(enabled: Boolean) {
+        MmkvManager.encodeSettings(AppConfig.PREF_APP_UPDATE_AUTO, enabled)
+        if (!enabled) MmkvManager.encodeSettings(AppConfig.PREF_APP_UPDATE_OFFER, "")
+    }
+
     /** Keeps the existing schedule, so opening the app does not postpone the next check. */
     fun schedule(context: Context) {
+        if (!checksAutomatically()) {
+            RemoteWorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+            return
+        }
         val request = PeriodicWorkRequestBuilder<CheckTask>(INTERVAL_HOURS, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
@@ -117,6 +137,32 @@ object AppUpdateReminder {
     private fun includeUnstable(): Boolean =
         MmkvManager.decodeSettingsBool(AppConfig.PREF_CHECK_UPDATE_PRE_RELEASE, false)
 
+    /** Looks for a release for the user who is updating the subscription; [pendingOffer] then tells what to show. */
+    suspend fun checkNow(context: Context) {
+        if (checksAutomatically()) store(UpdateCheckerManager.checkForUpdate(context, includeUnstable()))
+    }
+
+    /**
+     * Part of the automatic update of the subscription [subId]: the one in use brings the check of the app with it.
+     * A failure is left to the next update, because a retry would download the subscription again.
+     */
+    internal suspend fun checkWithSubscription(context: Context, subId: String) {
+        if (!checksAutomatically() || subId != GroupSettings.activeGroupId()) return
+        try {
+            checkNow(context)
+            notifyOnce(context)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "App update check with a subscription failed", e)
+        }
+    }
+
+    /** The subscription in use updates by itself, so [checkWithSubscription] replaces the daily check. */
+    internal fun subscriptionBringsCheck(): Boolean =
+        MmkvManager.decodeSubscription(GroupSettings.activeGroupId())
+            ?.let { it.enabled && it.autoUpdate && it.url.isNotBlank() } == true
+
     /** Stores the outcome of a check. A release that is no longer published is not offered either. */
     internal fun store(result: CheckUpdateResult) {
         val version = result.latestVersion?.takeIf { result.hasUpdate }
@@ -180,7 +226,9 @@ object AppUpdateReminder {
 
     class CheckTask(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result = try {
-            store(UpdateCheckerManager.checkForUpdate(applicationContext, includeUnstable()))
+            // Decided at every run, so a change of the server or of its subscription needs no new schedule.
+            if (!checksAutomatically() || subscriptionBringsCheck()) return Result.success()
+            checkNow(applicationContext)
             notifyOnce(applicationContext)
             Result.success()
         } catch (e: CancellationException) {

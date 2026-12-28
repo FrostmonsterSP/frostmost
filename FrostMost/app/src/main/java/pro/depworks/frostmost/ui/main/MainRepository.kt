@@ -28,9 +28,14 @@ import pro.depworks.frostmost.enums.RoutingType
 import pro.depworks.frostmost.extension.serializable
 import pro.depworks.frostmost.handler.ProfileConfigManager
 import pro.depworks.frostmost.handler.AppLocaleManager
+import pro.depworks.frostmost.handler.GroupLists
+import pro.depworks.frostmost.handler.GroupSettings
+import pro.depworks.frostmost.handler.ListUpdate
 import pro.depworks.frostmost.handler.MmkvManager
+import pro.depworks.frostmost.handler.isManualGroup
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.handler.AppUpdateReminder
+import pro.depworks.frostmost.handler.SentCopies
 import pro.depworks.frostmost.handler.SubscriptionUpdater
 import pro.depworks.frostmost.helper.MessageHelper
 import pro.depworks.frostmost.util.HttpUtil
@@ -180,17 +185,8 @@ class MainRepository(
 
     override fun removeServer(guid: String) = MmkvManager.removeServer(guid)
 
-    override fun removeAllServer(): Int = MmkvManager.removeAllServer()
-
     override fun removeInvalidServerByGuid(guid: String): Int =
         MmkvManager.removeInvalidServer(guid)
-
-    override fun removeInvalidServersInGroup(groupId: String): Int =
-        if (groupId.isEmpty()) {
-            MmkvManager.removeInvalidServer("")
-        } else {
-            getServerGuidList(groupId).sumOf(::removeInvalidServerByGuid)
-        }
 
     override fun clearAllTestDelayResults(guids: List<String>) =
         MmkvManager.clearAllTestDelayResults(guids)
@@ -198,8 +194,6 @@ class MainRepository(
     override fun sortByTestResultsForSub(subId: String) {
         ProfileConfigManager.sortByTestResultsForSub(subId)
     }
-
-    override fun getSubsList(): List<String> = MmkvManager.decodeSubsList()
 
     override suspend fun importBatchConfig(
         server: String?,
@@ -214,11 +208,77 @@ class MainRepository(
 
     override fun previewSubscriptionTitle(url: String): String? = ProfileConfigManager.previewSubscriptionTitle(url)
 
-    override fun applyRoutingPreset(type: RoutingType) = SettingsManager.resetRoutingRulesetsFromPresets(app, type)
+    override fun groupSettings(groupId: String): HomeGroupSettings {
+        val rules = GroupSettings.rules(groupId)
+        val apps = GroupSettings.apps(groupId)
+        return HomeGroupSettings(
+            preset = SettingsManager.currentRoutingPreset(app, groupId),
+            apps = homeApps(perApp = apps.enabled, bypass = apps.bypass, count = apps.packages.size),
+            rulesSource = HomeListSource(rules.url, rules.isProtected),
+            appsSource = HomeListSource(apps.url, apps.isProtected),
+        )
+    }
 
-    override fun resetRoutingRulesets(json: String): Boolean = SettingsManager.resetRoutingRulesets(json)
+    override fun isActiveGroup(groupId: String): Boolean = GroupSettings.activeGroupId() == GroupSettings.groupIdOf(groupId)
 
-    override fun addRoutingRulesets(json: String): Boolean = SettingsManager.addRoutingRulesets(json)
+    override fun applyRoutingPreset(groupId: String, type: RoutingType) =
+        SettingsManager.resetRoutingRulesetsFromPresets(app, groupId, type)
+
+    override fun resetRoutingRulesets(groupId: String, json: String): Boolean =
+        SettingsManager.resetRoutingRulesets(groupId, json)
+
+    override fun addRoutingRulesets(groupId: String, json: String): Boolean =
+        SettingsManager.addRoutingRulesets(groupId, json)
+
+    override fun applyAppsMode(groupId: String, mode: HomeAppsMode) {
+        GroupSettings.updateApps(groupId) { stored ->
+            val bypass = if (mode == HomeAppsMode.ALL) stored.bypass else mode == HomeAppsMode.BYPASS
+            val changed = stored.copy(enabled = mode != HomeAppsMode.ALL, bypass = bypass)
+            // Only a real choice protects the list from updates, not a tap on the mode it already has.
+            if (changed == stored) null else changed.copy(isProtected = true)
+        }
+    }
+
+    override fun applyBypassApps(groupId: String, packages: Set<String>): Boolean =
+        GroupSettings.updateApps(groupId) {
+            it.copy(enabled = true, bypass = true, packages = packages, isProtected = true)
+        }
+
+    override fun saveListAddress(groupId: String, list: HomeList, url: String): HomeListResult {
+        val stored = when (list) {
+            HomeList.RULES -> GroupLists.setRulesUrl(groupId, url)
+            HomeList.APPS -> GroupLists.setAppsUrl(groupId, url)
+        }
+        if (!stored) return HomeListResult.BAD_ADDRESS
+        scheduleManualLists(groupId)
+        return if (url.isBlank()) HomeListResult.CLEARED else HomeListResult.SAVED
+    }
+
+    override fun updateList(groupId: String, list: HomeList): HomeListResult {
+        scheduleManualLists(groupId)
+        val update = when (list) {
+            HomeList.RULES -> GroupLists.refreshRules(groupId, byUser = true)
+            HomeList.APPS -> GroupLists.refreshApps(groupId, byUser = true)
+        }
+        return when (update) {
+            ListUpdate.APPLIED -> HomeListResult.APPLIED
+            ListUpdate.UNCHANGED -> HomeListResult.UNCHANGED
+            ListUpdate.UNAVAILABLE -> HomeListResult.UNAVAILABLE
+            ListUpdate.REJECTED -> HomeListResult.REJECTED
+        }
+    }
+
+    override fun protectList(groupId: String, list: HomeList, isProtected: Boolean) {
+        when (list) {
+            HomeList.RULES -> GroupSettings.updateRules(groupId) { it.copy(isProtected = isProtected) }
+            HomeList.APPS -> GroupSettings.updateApps(groupId) { it.copy(isProtected = isProtected) }
+        }
+        scheduleManualLists(groupId)
+    }
+
+    private fun scheduleManualLists(groupId: String) {
+        if (isManualGroup(groupId)) SubscriptionUpdater.scheduleManualLists(app, manualRefresh = true)
+    }
 
     override fun downloadRoutingRuleset(url: String): String? {
         val content = HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = 15000)) ?: return null
@@ -278,13 +338,15 @@ class MainRepository(
         }
     }
 
-    override fun currentRoutingPreset(): RoutingType? = SettingsManager.currentRoutingPreset(app)
-
     override fun syncSubscriptions() {
         SubscriptionUpdater.sync(app)
     }
 
+    override fun removeOldCopies() = SentCopies.removeOld(app.cacheDir)
+
     override fun scheduleAppUpdateCheck() = AppUpdateReminder.schedule(app)
+
+    override suspend fun checkAppUpdate() = AppUpdateReminder.checkNow(app)
 
     override fun pendingAppUpdate(): AppUpdateOffer? = AppUpdateReminder.pendingOffer(app)
 

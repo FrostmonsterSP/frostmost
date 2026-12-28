@@ -16,11 +16,12 @@ import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.core.CoreServiceManager
 import pro.depworks.frostmost.core.LostReason
+import pro.depworks.frostmost.dto.OutboundTrafficStat
 import pro.depworks.frostmost.dto.entities.ProfileItem
 import pro.depworks.frostmost.enums.NotificationChannelType
 import pro.depworks.frostmost.enums.VpnNotificationState
 import pro.depworks.frostmost.extension.delay
-import pro.depworks.frostmost.extension.toSpeedString
+import pro.depworks.frostmost.extension.trafficParts
 import pro.depworks.frostmost.helper.NotificationHelper
 import pro.depworks.frostmost.ui.main.MainActivity
 import pro.depworks.frostmost.ui.shortcut.ScStartActivity
@@ -31,7 +32,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.math.min
+import java.util.Locale
+
+/** The bytes the core counted since the last question. Blocked traffic is in none of them. */
+internal data class TrafficTotals(val proxyUp: Long, val proxyDown: Long, val directUp: Long, val directDown: Long)
 
 object NotificationManager {
     private const val NOTIFICATION_ID = 1
@@ -300,26 +304,44 @@ object NotificationManager {
         return mNotificationManager
     }
 
+    /** Every outbound that is neither direct nor blocked is a proxy, whatever tag a subscription gave it. */
+    internal fun trafficTotals(stats: List<OutboundTrafficStat>): TrafficTotals {
+        fun sum(direction: String, ofTag: (String) -> Boolean) =
+            stats.filter { it.direction == direction && ofTag(it.tag) }.sumOf { it.value }
+
+        val direct = { tag: String -> tag == AppConfig.TAG_DIRECT }
+        val proxy = { tag: String -> tag != AppConfig.TAG_DIRECT && tag != AppConfig.TAG_BLOCKED }
+        return TrafficTotals(
+            proxyUp = sum(AppConfig.UPLINK, proxy),
+            proxyDown = sum(AppConfig.DOWNLINK, proxy),
+            directUp = sum(AppConfig.UPLINK, direct),
+            directDown = sum(AppConfig.DOWNLINK, direct),
+        )
+    }
+
+    internal fun speedAmount(bytesPerSecond: Long, units: Array<String>, locale: Locale): String {
+        val (size, unit) = bytesPerSecond.trafficParts()
+        return String.format(locale, "%.1f\u00A0%s", size, units[unit])
+    }
+
     /**
-     * Appends the speed string to the given text.
-     * @param text The text to append to.
-     * @param name The name of the tag.
-     * @param up The uplink speed.
-     * @param down The downlink speed.
+     * The speed of everything that goes through the core. The language is the one of [context]: the default
+     * locale of the daemon process stays the one of the system when the app has its own.
      */
-    private fun appendSpeedString(text: StringBuilder, name: String?, up: Double, down: Double) {
-        var n = name ?: "no tag"
-        n = n.take(min(n.length, 6))
-        text.append(n)
-        for (i in n.length..6 step 2) {
-            text.append("\t")
-        }
-        text.append("•  ${up.toLong().toSpeedString()}↑  ${down.toLong().toSpeedString()}↓\n")
+    internal fun speedLine(context: Context, totals: TrafficTotals, seconds: Double): String {
+        val units = context.resources.getStringArray(R.array.traffic_units)
+        val locale = context.resources.configuration.locales[0]
+        fun perSecond(bytes: Long) = speedAmount((bytes / seconds).toLong(), units, locale)
+        return context.getString(
+            R.string.notification_speed_line,
+            perSecond(totals.proxyDown + totals.directDown),
+            perSecond(totals.proxyUp + totals.directUp),
+        )
     }
 
     /**
      * Updates the speed notification once.
-     * Queries traffic stats, separates proxy and direct, and updates the notification.
+     * Queries traffic stats and shows their speed; proxy and direct stay apart only for the icon.
      * @param lastZeroSpeed The previous zero speed state.
      * @return The current zero speed state.
      */
@@ -335,47 +357,13 @@ object NotificationManager {
         }
         val sinceLastQueryInSeconds = sinceLastQueryIn / 1000.0
 
-        var proxyUplink = 0L
-        var proxyDownlink = 0L
-        var directUplink = 0L
-        var directDownlink = 0L
-
-        CoreServiceManager.queryAllOutboundTrafficStats().forEach { stat ->
-            when {
-                stat.tag == AppConfig.TAG_DIRECT -> {
-                    when (stat.direction) {
-                        AppConfig.UPLINK -> directUplink += stat.value
-                        AppConfig.DOWNLINK -> directDownlink += stat.value
-                    }
-                }
-
-                // Accumulate stats for all proxy outbounds (including custom subscription tags)
-                stat.tag != AppConfig.TAG_BLOCKED -> {
-                    when (stat.direction) {
-                        AppConfig.UPLINK -> proxyUplink += stat.value
-                        AppConfig.DOWNLINK -> proxyDownlink += stat.value
-                    }
-                }
-            }
-        }
-
-        val proxyTotal = proxyUplink + proxyDownlink
-        val directTotal = directUplink + directDownlink
+        val totals = trafficTotals(CoreServiceManager.queryAllOutboundTrafficStats())
+        val proxyTotal = totals.proxyUp + totals.proxyDown
+        val directTotal = totals.directUp + totals.directDown
         val zeroSpeed = proxyTotal + directTotal == 0L
         if (!zeroSpeed || !lastZeroSpeed) {
-            val text = StringBuilder()
-            appendSpeedString(
-                text, AppConfig.TAG_PROXY,
-                proxyUplink / sinceLastQueryInSeconds,
-                proxyDownlink / sinceLastQueryInSeconds
-            )
-
-            appendSpeedString(
-                text, AppConfig.TAG_DIRECT,
-                directUplink / sinceLastQueryInSeconds,
-                directDownlink / sinceLastQueryInSeconds
-            )
-            updateNotification(text.toString(), proxyTotal, directTotal)
+            val line = getService()?.let { speedLine(it, totals, sinceLastQueryInSeconds) }
+            updateNotification(line, proxyTotal, directTotal)
         }
         lastQueryTime = queryTime
         return zeroSpeed

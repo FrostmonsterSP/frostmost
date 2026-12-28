@@ -9,19 +9,14 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkerParameters
 import androidx.work.multiprocess.RemoteWorkManager
 import androidx.work.workDataOf
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import pro.depworks.frostmost.FrostMostApplication
 import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.dto.SubscriptionUpdateMessage
-import pro.depworks.frostmost.dto.UrlContentRequest
-import pro.depworks.frostmost.core.LauncherManager
 import pro.depworks.frostmost.helper.MessageHelper
-import pro.depworks.frostmost.util.HttpUtil
 import pro.depworks.frostmost.util.LogUtil
 import java.util.concurrent.TimeUnit
 
@@ -59,7 +54,7 @@ object SubscriptionUpdater {
                     existingWorkPolicy = existingWorkPolicy
                 )
             }
-        scheduleSplitApps(context)
+        scheduleManualLists(context)
         LogUtil.i(
             AppConfig.TAG,
             "SubscriptionUpdater: sync complete forceReschedule=$forceReschedule"
@@ -96,17 +91,14 @@ object SubscriptionUpdater {
     private const val SPLIT_INTERVAL_MINUTES = 120L
     private const val SPLIT_WORK_NAME = "split_app_list"
 
-    private fun splitListUrl(): String? =
-        MmkvManager.decodeSettingsString(AppConfig.PREF_SPLIT_APP_LIST_URL)
-            ?.takeIf { it.startsWith("https://") && it.toHttpUrlOrNull() != null }
-
-    internal fun scheduleSplitApps(context: Context, manualRefresh: Boolean = false) {
+    /** The lists of "Manual" have no subscription to be updated with, so they have a timer of their own. */
+    internal fun scheduleManualLists(context: Context, manualRefresh: Boolean = false) {
         val manager = RemoteWorkManager.getInstance(context)
-        if (splitListUrl() == null) {
+        if (!GroupLists.hasListsToRefresh(AppConfig.DEFAULT_SUBSCRIPTION_ID)) {
             manager.cancelUniqueWork(SPLIT_WORK_NAME)
             return
         }
-        // The settings screen does the first download itself. Replace pending retries
+        // The window does the first download itself. Replace pending retries
         // on explicit refresh only, so opening the app never postpones a scheduled run.
         val policy = if (manualRefresh) {
             ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE
@@ -120,36 +112,11 @@ object SubscriptionUpdater {
         manager.enqueueUniquePeriodicWork(SPLIT_WORK_NAME, policy, request)
     }
 
+    /** WorkManager keeps the name of this class with the jobs of older versions, so it must not change. */
     class SplitAppListTask(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result {
-            val url = splitListUrl() ?: return Result.success()
-            return try {
-                val content = withContext(Dispatchers.IO) {
-                    HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = 15000), httpsOnly = true)
-                }
-                val fetched = SplitAppList.classifyPeriodic(content)
-                currentCoroutineContext().ensureActive()
-                if (splitListUrl() != url) return Result.success()
-                val packages = when (fetched) {
-                    SplitAppList.PeriodicFetch.Unavailable -> return Result.retry()
-                    SplitAppList.PeriodicFetch.Rejected -> {
-                        LogUtil.w(AppConfig.TAG, "Split app list periodic update: list rejected, keeping the applied selection")
-                        return Result.success()
-                    }
-                    is SplitAppList.PeriodicFetch.Valid -> fetched.packages
-                }
-                if (MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET)?.toSet() == packages &&
-                    MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY) &&
-                    MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS)) return Result.success()
-                if (!MmkvManager.applySplitBypassApps(packages)) return Result.retry()
-                LauncherManager.restartService(applicationContext)
-                Result.success()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Split app list periodic update failed", e)
-                Result.retry()
-            }
+            val updates = withContext(Dispatchers.IO) { GroupLists.refresh(AppConfig.DEFAULT_SUBSCRIPTION_ID) }
+            return if (ListUpdate.UNAVAILABLE in updates) Result.retry() else Result.success()
         }
     }
 
@@ -257,6 +224,7 @@ object SubscriptionUpdater {
                 applicationContext,
                 SubscriptionUpdateMessage(AppConfig.MSG_SUB_UPDATE_START, true, listOf(subId))
             )
+            AppUpdateReminder.checkWithSubscription(applicationContext, subId)
 
             return Result.success()
         }

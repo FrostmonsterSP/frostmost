@@ -34,6 +34,7 @@
     <string name="notification_vpn_lost_blocked">Android блокирует интернет, пока VPN выключен.</string>
     <string name="notification_action_disconnect">Отключить</string>
     <string name="notification_action_reconnect">Переподключить</string>
+    <string name="notification_speed_line">"↓ %1$s/с  ↑ %2$s/с"</string>
     <string name="toast_services_start">Запуск служб</string>
     <string name="toast_services_stop">Остановка служб</string>
 
@@ -186,7 +187,7 @@
     <string name="settings_search_nothing">По запросу «%1$s» ничего не найдено</string>
     <string name="settings_section_connection">Подключение</string>
     <string name="settings_section_notifications">Уведомления</string>
-    <string name="settings_section_view">Вид</string>
+    <string name="settings_section_view">Внешний вид</string>
     <string name="settings_section_other">Остальное</string>
     <string name="settings_section_expert">Для опытных</string>
     <string name="settings_section_expert_note">DNS, ядро, мультиплексирование, фрагментация</string>
@@ -216,8 +217,8 @@
     <string name="subscription_updater_job_tips">Задача будет выполняться в фоновом режиме, информация о ходе выполнения будет отображаться в уведомлении.</string>
     <string name="title_pref_auto_test_after_update_subscription">Автопроверка после обновления подписки</string>
     <string name="summary_pref_auto_test_after_update_subscription">Автоматическая проверка занимает много времени. Если включено, задача выполняется в фоновом режиме; иначе — для текущей вкладки.</string>
-    <string name="title_pref_auto_sort_after_test">Автосортировка профилей</string>
-    <string name="summary_pref_auto_sort_after_test">Автоматическая сортировка профилей после проверки (результаты проверки могут быть неточными)</string>
+    <string name="title_pref_auto_sort_after_test">Сортировать после проверки</string>
+    <string name="summary_pref_auto_sort_after_test">Только «Ручные серверы»: порядок в подписке задаёт провайдер</string>
     <string name="title_pref_subscription_traffic_notification">Заканчивается трафик</string>
     <string name="summary_pref_subscription_traffic_notification">Уведомлять, когда у подписки израсходовано 90% трафика или он закончился.</string>
     <string name="title_pref_subscription_expiry_notification">Истекает срок подписки</string>
@@ -293,6 +294,11 @@
     <string name="title_pref_socks_password">Пароль локального прокси</string>
     <string name="summary_pref_socks_password">Пароль</string>
     <string name="settings_proxy_address_copy">Скопировать адрес локального прокси</string>
+    <string name="settings_proxy_qr">Показать QR-код прокси</string>
+    <string name="settings_proxy_qr_summary">Адрес, порт, логин и пароль для другого устройства в этой сети</string>
+    <string name="settings_proxy_qr_no_network">Подключите телефон к Wi-Fi или включите точку доступа</string>
+    <string name="settings_proxy_qr_confirm">В коде записаны логин и пароль. Любой, кто его увидит, сможет пользоваться вашим прокси, находясь в той же сети.</string>
+    <string name="settings_proxy_qr_action">Показать</string>
     <string name="settings_proxy_credentials_renew">Создать новые логин и пароль</string>
     <string name="settings_proxy_credentials_renew_confirm">Локальный прокси получит новые случайные логин и пароль. Устройства и приложения, которые через него подключаются, придётся настроить заново.</string>
     <string name="settings_proxy_credentials_renew_action">Создать</string>
@@ -347,7 +353,7 @@
     <string name="title_root_lan_sharing">Доступ к VPN для устройств LAN/точки доступа (root)</string>
     <string name="summary_root_lan_sharing">Направлять через VPN трафик устройств, подключённых к точке доступа Wi-Fi или по USB</string>
 
-    <string name="title_logcat" translatable="false">Logcat</string>
+    <string name="title_logcat">Логи</string>
     <string name="logcat_copy">Копировать</string>
     <string name="logcat_clear">Очистить</string>
     <string name="logcat_share">Поделиться журналом</string>
@@ -374,6 +380,7 @@
     <string name="title_sub_update">Обновить подписку</string>
     <string name="title_ping_all_server">Проверить TCP-задержку</string>
     <string name="title_real_ping_all_server">Проверить реальную задержку</string>
+    <string name="summary_user_asset_setting">Списки адресов geoip и geosite, на которые ссылаются правила</string>
     <string name="title_user_asset_setting">Файлы ресурсов</string>
     <string name="title_sort_by_test_results">Сортировать по результатам теста</string>
     <string name="title_filter_config">Фильтр профилей</string>
@@ -419,7 +426,8 @@
     <string name="routing_settings_locked">Постоянное (сохранится при импорте правил)</string>
     <string name="routing_settings_domain" translatable="false">domain</string>
     <string name="routing_settings_ip" translatable="false">ip</string>
-    <string name="routing_settings_process">process (имя пакета — поддерживается только при использовании Xray TUN, включённой функции «Домен только для маршрутизации (routeOnly)» и Android 10+)</string>
+    <string name="routing_settings_process">Приложение (process)</string>
+    <string name="routing_settings_process_note">Имена пакетов. Работает только с Xray TUN, при включённой функции «Домен только для маршрутизации (routeOnly)» и на Android 10+</string>
     <string name="routing_settings_process_select">Выбор названия пакета</string>
     <string name="routing_settings_port" translatable="false">port</string>
     <string name="routing_settings_protocol" translatable="false">protocol</string>
@@ -473,6 +481,8 @@
     <string name="update_prepare_failed">Не удалось скачать или проверить обновление. Повторите попытку.</string>
     <string name="update_installer_unavailable">Android не смог открыть установщик обновления.</string>
     <string name="update_check_pre_release">Проверять нестабильные версии</string>
+    <string name="update_check_auto">Проверять обновления автоматически</string>
+    <string name="update_check_auto_note">Вместе с подпиской, а если она не обновляется сама — раз в сутки</string>
     <string name="update_open_google_play">Открыть в Google Play</string>
     <string name="update_open_fdroid">Открыть в F-Droid</string>
     <string name="update_from_store_hint">Магазин сам проверяет и устанавливает обновления</string>
@@ -613,10 +623,8 @@
     <!-- Home screen -->
     <string name="home_add">Добавить</string>
     <string name="home_menu">Меню</string>
-    <string name="split_subscription_url">Адрес списка приложений для обхода VPN</string>
-    <string name="split_subscription_update">Обновить список обхода</string>
-    <string name="split_subscription_error">Не удалось загрузить список приложений. Проверьте HTTPS-адрес и содержимое.</string>
     <string name="home_open_menu">Открыть меню</string>
+    <string name="home_subscriptions_manage">Управление подписками</string>
     <string name="home_subscriptions">Подписки</string>
     <string name="home_configure">Настроить</string>
     <string name="home_configure_named">Настроить «%1$s»</string>
@@ -726,13 +734,28 @@
     <string name="home_empty">Групп пока нет</string>
     <string name="home_empty_hint">Серверы есть, но ни одна группа их не содержит. Добавьте ссылку, чтобы появилась карта подписки.</string>
     <string name="home_update_all">Обновить все подписки</string>
-    <string name="home_add_input_label">Ссылка, конфигурация или правила</string>
+    <string name="home_add_input_label">Ссылка или текст</string>
+    <string name="home_add_input_hint">Подписка, конфигурация или правила</string>
     <string name="home_add_kind_subscription">Это подписка</string>
     <string name="home_add_kind_config">Это конфигурации серверов</string>
     <string name="home_add_kind_routing">Это правила маршрутизации</string>
     <string name="home_add_kind_invalid">Не распознано. Вставьте ссылку на подписку, ссылки на серверы или правила</string>
     <string name="home_add_other">Другие способы</string>
+    <string name="home_rules_settings">Настройки маршрутизации</string>
     <string name="home_rules_add_own">Добавить свои правила</string>
+    <string name="home_rules_url">Адрес списка правил</string>
+    <string name="home_apps_url">Адрес списка приложений</string>
+    <string name="home_list_update">Обновить</string>
+    <string name="home_list_protect">Защитить от автообновления</string>
+    <string name="home_list_protect_note">Список не меняется сам. Кнопка «Обновить» его заменит. Включается после вашей правки</string>
+    <string name="home_list_loading">Загружаю…</string>
+    <string name="home_list_applied">Список обновлён</string>
+    <string name="home_list_unchanged">Изменений нет</string>
+    <string name="home_list_saved">Адрес сохранён</string>
+    <string name="home_list_cleared">Адрес удалён, список остался прежним</string>
+    <string name="home_list_bad_address">Нужен полный адрес, который начинается с https://</string>
+    <string name="home_list_unavailable">Не удалось загрузить список. Прежний остался</string>
+    <string name="home_list_rejected">По этому адресу нет подходящего списка. Прежний остался</string>
     <string name="home_import_invalid">Это не похоже на ссылку подписки</string>
     <string name="home_import_insecure_url">Ссылка на подписку должна начинаться с https://</string>
     <string name="home_import_download_failed">Не удалось скачать подписку. Проверьте интернет</string>
@@ -748,6 +771,7 @@
     <string name="home_first_manual">Настроить вручную</string>
     <string name="home_import_downloading">Скачиваю подписку…</string>
     <string name="home_import_retry">Повторить</string>
+    <string name="home_split_confirm">Приложения из ссылки (%1$d) пойдут в обход VPN. Прежний список будет заменён. Продолжить?</string>
     <string name="home_split_applied">Список обхода применён: %1$d приложений, %2$d пропущено</string>
     <string name="home_split_failed">Не удалось применить список обхода</string>
     <string name="home_link_confirm">Добавить подписку «%1$s»?</string>
@@ -759,11 +783,14 @@
     <string name="server_section_transport">Транспорт</string>
     <string name="server_section_security">TLS</string>
     <string name="server_section_extra">Дополнительно</string>
+    <string name="sub_section_download">Загрузка</string>
+    <string name="sub_section_advanced">Расширенные</string>
     <string name="server_section_chain_members">Участники цепочки</string>
     <string name="server_field_required">Поле обязательно для заполнения</string>
 
     <!-- Общие элементы интерфейса пересборки FrostMost -->
     <string name="acc_clear_search">Очистить поиск</string>
+    <string name="acc_clear_field">Очистить поле</string>
     <string name="acc_select_app">Выбрать «%1$s»</string>
     <string name="acc_deselect_app">Снять выбор с «%1$s»</string>
     <string name="acc_refresh_log">Обновить журнал</string>
@@ -788,6 +815,7 @@
     <string name="acc_show_value">Показать значение</string>
     <string name="acc_hide_value">Скрыть значение</string>
     <string name="home_first_hint">Вставьте ссылку, которую дал ваш VPN-провайдер. Серверы появятся сами.</string>
+    <string name="home_add_rules_note">По умолчанию российские сайты открываются напрямую, без VPN. Это можно изменить в «Правилах».</string>
     <string name="home_subscription_position">Подписка %1$d из %2$d</string>
     <string name="server_title_policy_group">Политика группы</string>
     <string name="server_title_proxy_chain">Цепочка прокси</string>
@@ -800,7 +828,6 @@
     <string name="modal_group_import">Импорт</string>
     <string name="modal_group_manual">Создать вручную</string>
     <string name="modal_group_subscriptions">Подписки</string>
-    <string name="modal_group_connection">Подключение</string>
     <string name="modal_group_service">Сервис</string>
     <string name="modal_group_check">Проверка</string>
     <string name="modal_group_order">Порядок</string>

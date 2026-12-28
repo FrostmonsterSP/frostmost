@@ -223,7 +223,7 @@ Run each scenario once in HEV mode and once in built-in mode.
 Zeptun is the first candidate to replace HEV: on Linux it does not wake up with silent sessions (HEV: 4 times a second)
 and costs less CPU per GiB. The prototype can be written without a phone. Whether it ships is decided by Task 9.
 
-**Status: postponed by the owner on 25 December 2026, nothing is written yet.** To resume:
+**Status: planned for release 1.3, moved there from 1.2 by the owner on 28 December 2026. Nothing is written yet.** Before step 1:
 
 1. Start from a commit that contains `0a1f3ac1` (branch `feat/session-readiness` until it is merged): the prototype
    relies on `Tun2SocksControl.isTun2SocksRunning()` and on the order of a stop from there.

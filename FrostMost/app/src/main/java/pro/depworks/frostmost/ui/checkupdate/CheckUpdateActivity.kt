@@ -40,7 +40,7 @@ import pro.depworks.frostmost.R
 import pro.depworks.frostmost.handler.UpdateSource
 import pro.depworks.frostmost.handler.storePageUri
 import pro.depworks.frostmost.ui.compose.AppTopBar
-import pro.depworks.frostmost.ui.compose.FrostCardGroup
+import pro.depworks.frostmost.ui.compose.FrostListGroup
 import pro.depworks.frostmost.ui.compose.FrostModal
 import pro.depworks.frostmost.ui.compose.FrostPrimaryButton
 import pro.depworks.frostmost.ui.compose.FrostSpacing
@@ -138,6 +138,7 @@ fun CheckUpdateScreen(
 ) {
     val installSource by viewModel.installSource.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val checksAutomatically by viewModel.checksAutomatically.collectAsStateWithLifecycle()
     val checkPreRelease by viewModel.checkPreRelease.collectAsStateWithLifecycle()
     val showUpdateDialog by viewModel.showUpdateDialog.collectAsStateWithLifecycle()
     val updateResult by viewModel.updateResult.collectAsStateWithLifecycle()
@@ -174,7 +175,7 @@ fun CheckUpdateScreen(
             verticalArrangement = Arrangement.spacedBy(FrostSpacing.cardGap),
         ) {
             installSource?.let { source ->
-                FrostCardGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
+                FrostListGroup(Modifier.padding(horizontal = FrostSpacing.screenH)) {
                     if (source.kind.isStore) {
                         SettingsMenuItem(
                             icon = painterResource(R.drawable.ic_check_update_24dp),
@@ -186,6 +187,13 @@ fun CheckUpdateScreen(
                             onClick = { onOpenStore(source.installer) }
                         )
                     } else {
+                        SettingsSwitchItem(
+                            icon = painterResource(R.drawable.ic_refresh_24dp),
+                            title = stringResource(R.string.update_check_auto),
+                            summary = stringResource(R.string.update_check_auto_note),
+                            checked = checksAutomatically,
+                            onCheckedChange = { viewModel.toggleAutomaticCheck(it) }
+                        )
                         SettingsSwitchItem(
                             icon = painterResource(R.drawable.ic_source_code_24dp),
                             title = stringResource(R.string.update_check_pre_release),

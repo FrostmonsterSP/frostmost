@@ -1,0 +1,57 @@
+{
+  "log": {
+    "access": "none",
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "socks",
+      "port": 10808,
+      "listen": "127.0.0.1",
+      "protocol": "socks",
+      "settings": {
+        "udp": true,
+        "auth": "password",
+        "accounts": [
+          {
+            "user": "synthetic-user",
+            "pass": "synthetic-password"
+          }
+        ]
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "proxy",
+      "protocol": "vless",
+      "settings": {
+        "id": "b831381d-6324-4d53-ad4f-8cda48b30811",
+        "encryption": "none",
+        "address": "203.0.113.33",
+        "port": 443,
+        "multiplex": {
+          "maxInnerConns": 8,
+          "xudpMaxInnerConns": 0
+        }
+      },
+      "streamSettings": {
+        "network": "tcp"
+      }
+    },
+    {
+      "tag": "direct",
+      "protocol": "freedom"
+    }
+  ],
+  "routing": {
+    "rules": []
+  },
+  "policy": {
+    "levels": {
+      "8": {
+        "connIdle": 300
+      }
+    }
+  }
+}

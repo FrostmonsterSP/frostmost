@@ -233,6 +233,9 @@ GRADLE_USER_HOME=/home/frostmonster/Projects/Personal/v2rayNG/.tmp/gradle-home \
 The former `fork-toolchain` directory no longer exists. `FrostMost/local.properties` is untracked and its
 `sdk.dir` overrides `ANDROID_HOME`, so a stale path there fails the build.
 
+The machine is short of memory. Run only the test classes of the change, in one fork, and stop the Gradle and Kotlin daemons
+you started when the run ends. The whole suite and lint run on GitHub; until they pass, list them as `Not run`.
+
 `.tmp/` holds that cache and the screenshots of device runs. It is not tracked; leave it out of
 commits and delete it only when no device check needs it.
 
@@ -259,17 +262,44 @@ them, and do not write a new clickable-plus-background combination by hand.
 - `FrostSurface.kt` — `FrostSurfaceColors(container, content)` and `FrostSurface`. The background and
   its foreground are created together and pushed down through `LocalContentColor`, which is why text
   can no longer end up black-on-black. Every coloured block goes through this.
+  A container whose colour is animated is passed as `containerAt`, never read in the composition: there it builds the
+  whole block again on every frame (`HomeRecompositionTest`).
 - `FrostTypography.kt` — Manrope (OFL, Cyrillic verified in the packaged APK), an 8-step scale.
   Do not set font sizes ad hoc; use `MaterialTheme.typography`.
 - `FrostShapes.kt` / `FrostSpacing.kt` — closed scales for radii, elevation and spacing. Every gap and
   corner comes from here.
 - `FrostComponents.kt` — buttons and chips. `FrostStructure.kt` — `FrostSectionTitle`, `FrostSaveBar`
-  (the pinned Save of every editor) and `FrostEmptyNote`. `SettingsItem.kt` — settings rows, cards and
+  (the pinned Save of every editor) and `FrostEmptyNote`. `SettingsItem.kt` — settings rows and
   `FrostSwitch`, the one switch of the app. `FrostSearchField.kt` — the one search field (servers, settings).
   `FrostChoiceModal` can draw a preview per option (`optionPicture`).
+- `FrostList.kt` — `FrostListGroup` and `FrostListItem`, the one list of the app: settings, choices, commands
+  and servers are Material's `SegmentedListItem` through it. A row that only commands, chooses or switches must be a
+  `FrostListItem`; `FrostCardGroup` holds free content (forms, texts), not rows. A lazy list uses `frostListPlate`.
+- `FrostModal.kt` — the one window. On a phone it is Material's bottom sheet, closed by a swipe; a window with a text
+  field (`hasTextField`), a confirmation and every window from 600 dp are a `Dialog`. The experimental `ModalBottomSheet`
+  stays inside the private `FrostSheet`. `hasTextField` must not change while the window is open: the window would be
+  replaced and the keyboard would close. Commands in a window are `FrostModalItem` rows. The one exception is the menu of a
+  narrow window (`HomeMenu.kt`, `branded`): the accent and the chosen picture at its foot fill it, and it has large type with
+  no cards, lines or handle. Do not bring a list back into it.
+- `FrostWindowColors.kt` / `FrostWindowHead.kt` — the colours and the head of every window and of the open rail. The head is the
+  accent of the shown subscription with the chosen picture; the page under it is tinted with it
+  (`frostNeutralWindowColors`), or is the accent itself over a page filled with it (`homeWindowScheme`). The home screen provides
+  them in `LocalFrostWindowColors`, and `AccentPage` those of a screen behind it. A window asks for theme roles only.
+- `ui/main/AccentPage.kt` — every screen behind the home one: the accent fills it, whatever the VPN does. A screen about one
+  subscription (`FrostNavigator.group`) takes its accent, any other the one of the app. A screen asks for theme roles only: a
+  colour made for a grey page is unreadable here, and no red is readable at all.
+- `FrostHead.kt` and `AppTopBar` — the large title that folds into the bar. The page listens to the scroll, so a screen does
+  nothing for it. Only the shown one of its two texts may be a semantic node.
+- `FrostBackdrop.kt` / `main/scene/SceneBackdrop.kt` — the picture chosen in "Appearance" as a quiet drawing behind heads and at the
+  foot of the menu; nothing for "no picture". Do not draw another decoration there. No part may be lighter than
+  `BACKDROP_HEAD_LIGHT` and `BACKDROP_FOOT_LIGHT`, or the text over it fails the contrast.
+- Nothing separates the rows of a list, and no bar has a line or a plate of its own: the owner wants no stripes.
+- `material3` is pinned apart from the Compose BOM in `libs.versions.toml`, because the BOM's version has no
+  `SegmentedListItem`. The comment there names when to drop the pin.
 - `FrostTextField` in `FormFields.kt` is the one labelled text field. Do not go back to a filled
   `OutlinedTextField`: its label cuts a gap that shows the page colour, and a two-line label covers
-  the value.
+  the value. A button that acts on the text of a field is its `action` (`FrostFieldAction`), on the same line; never put it
+  under the field.
 - `Icon` tints with `LocalContentColor` unless told otherwise, so a white vector outside a
   `FrostSurface` comes out in the page's `onBackground`.
 - Theme wiring lives in `Theme.kt` (`FrostTypography`, `FrostShapesForComposition`, `LocalStatusColors`).
@@ -286,8 +316,13 @@ them, and do not write a new clickable-plus-background combination by hand.
   palettes are checked by `HomeModelsTest` and `ColourSchemeTest`.
 - A status label never sits directly on a saturated accent: it travels in a chip with its own
   background (measured 1.08–1.29:1 otherwise, at every hue).
-- The menu button carries only the menu glyph, in the top bar and in the rail; the brand mark lives in the picture.
-  It opens the compact menu or expands the wide rail. Rules and Apps open windows. There is no Servers row: the
+- The menu button carries only the menu glyph, in the top bar and in the rail; the brand mark lives in the picture and in the
+  head of the open menu.
+  It opens the compact menu or expands the wide rail. The rail keeps "Appearance", "Logs" and "About" at its bottom, closed
+  too (`railBottom`). It has no VPN control, and no item may change its place in a section or when the rail opens
+  (`FrostRailHostTest`). Neither repeats what the page has a button for: the name in the
+  card leads to the subscriptions, "Rules" to an own rule and the routing settings (the asset files are a row there),
+  "Apps" to the list of apps. Rules and Apps open windows. There is no Servers row: the
   second line of the card's panel opens the servers window or does what it says (cancel, choose another server,
   explain the failure). The subscription name opens the list of subscriptions. The rest of the card, the power glyph
   included, toggles the VPN. So does a tap on the picture; a long press on it opens the servers window in every state
@@ -298,7 +333,7 @@ them, and do not write a new clickable-plus-background combination by hand.
 - An error is shown inside the thing it is about (the panel, a caption, "Update"), never as a strip, a bar or a
   new row. The card has one height in every state: each text it can show is measured and the tallest one holds the
   place. A new state or text must join that measurement.
-- The accent fills the page only in `CONNECTED`.
+- The accent fills the home page only in `CONNECTED`.
 - Every window has the same page: the top bar over the full width, the picture, and
   one column up to 720 dp with the rows, the card and its actions. `homeBlocksAtBottom` picks only the place of that
   column. When it does not fit a wide window together with 112 dp for the picture (`homeBesideCard`), the card keeps
@@ -309,7 +344,8 @@ them, and do not write a new clickable-plus-background combination by hand.
   part; a new label must do the same. Only a subscription or server name too long for two lines may end in an ellipsis.
 - The picture (`ui/main/scene/`) is shown wherever 40 dp are free and is the first of the blocks to give way. A scene gets only
   `SceneTarget`, a size and colours, and knows nothing of subscriptions or the service. It allocates nothing per frame,
-  and endless animation runs only in the waiting states. A logo is drawn as a path (`SceneMark`), never through a
+  and endless animation runs only in the waiting states; the one exception is the slow light of the logo button (`LogoScene`),
+  which stands in the place of the picture for "no picture" and works as it does. A logo is drawn as a path (`SceneMark`), never through a
   `Painter`: that one keeps a bitmap in the small units of the scene, and the canvas enlarges it into a blur. An unknown stored scene reads as the default one.
 - The navigation stack, the search text and the shown group must survive rotation; keys are domain ids
   (group id, server GUID), never list positions.
@@ -319,17 +355,25 @@ them, and do not write a new clickable-plus-background combination by hand.
   `HomeFit` (the second line of the values of "Rules" and "Apps", the label of "Configure", the large figure, the labels
   of the actions), and last the
   whole page is drawn smaller (`homeShrink`). A new block must fit through these steps; do not add a scroll.
+- "Add" on this page, in its window and on the first run shows its name only where `homeAddIsLabelled` allows it (the width
+  divided by the font scale is 720 dp or more), otherwise an icon with a spoken name. Read `LocalHomeAddLabelled`; do not
+  decide it anew in a component.
 - Gaps shrink in a low window through `homeGap`; a new block on this page must use it.
 - The provider's message is never on the page. The bell in the top bar is always there; it opens the shown
   subscription's message, or says there is none, and a dot marks a text nobody has opened (`readAnnounceHash`). The
+  message is a window that comes out from under the top bar and lies over the page: nothing on the page, the picture
+  first of all, may move or change its size for it (`HomeMessageWindowTest`). The
   card carries no control for it. An update that brings a new text posts one notification per subscription
   (`ProviderMessageNotice`) and tells the open screen to read the subscriptions again; the first download and an
   already read text are not notified.
 
 ## Group order and the card's rails (learned the hard way)
 
-- The internal default group (`AppConfig.DEFAULT_SUBSCRIPTION_ID`, remarks `"Default"`) is storage for
-  servers without a subscription, not a group the user added, and must sort **last**. The rule lives in
+- The app has no groups for the user: there are subscriptions and "Manual". Everything the user adds goes to Manual
+  (`isManualGroup`, `handler/ManualServers.kt`), whatever card is open. The servers of a subscription are selected, tested
+  and shared, never edited, deleted or sorted: the next update would erase the change.
+- The internal default group (`AppConfig.DEFAULT_SUBSCRIPTION_ID`, remarks `"Default"`) is the storage of Manual,
+  not a group the user added, and must sort **last**. The rule lives in
   `handler/SubscriptionGroupOrder.kt` and is applied where a group is **added**
   (`MmkvManager.encodeSubscription`). Applying it only where the default group is *created* does not
   work: on a fresh install it is the only group, and the import that breaks the order happens later.
@@ -348,7 +392,8 @@ them, and do not write a new clickable-plus-background combination by hand.
 - `MMKV` handles are static, so JVM suites that touch `MmkvManager` must share one stubbing of them —
   extend `MmkvStorageTestCase`, which installs the handles once. Two suites that each `reset` and
   re-stub the same mocks in `@BeforeEach` silently cancel each other, and the failure shows up as a
-  different suite breaking depending on run order.
+  different suite breaking depending on run order. A test that needs a storage that remembers what was written uses
+  `InMemoryStorage.install()`; never use both in one suite.
 
 ## Device checks in this worktree
 
@@ -372,10 +417,21 @@ the file's timestamp before installing it.
   `NoSuchMethodError`. The stand-in must never run the command it is given.
 - Robolectric downloads its Android image to `~/.m2` on the first run, outside of Gradle and `--offline`.
 
+## Tests of the interface
+
+- `FrostListTest`, `FrostModalWindowTest`, `FrostFieldActionTest`, `HomeMessageWindowTest` and others run Compose on the JVM with Robolectric and JUnit 4:
+  extend `ComposeTestCase`. `captureToImage` sees only one window; a dialog or a sheet is a window of its own.
+
 ## Current fork behavior and versioning
 
-- The home row “Приложения” offers three modes over the two existing keys (`pref_per_app_proxy`,
-  `pref_bypass_apps`) and displays the current one. The default routing preset for a new install is Russia.
+- Rules, the mode of the apps and their list belong to a subscription or to Manual (`GroupSettings`, one record each per
+  group). Those of the selected server's group are in force; a change of another group must not restart the VPN. The common
+  keys of 1.1.1 are only read, for a group without a record: never write or delete them. Create a subscription through
+  `SettingsManager.createSubscription`, which gives it the preset Russia and the VPN for all apps.
+- `GroupLists` loads both lists, over HTTPS only. The provider names them in `FrostMost-Routing-URL` and
+  `FrostMost-Split-Apps-URL`; an address the user typed is never replaced. Every change of a list by the user sets `isProtected`,
+  which keeps only automatic updates away. The address, "Update" and the protection are three separate things: saving an address
+  loads nothing, "Update" loads a protected list too, and none of them changes another. There is no merge and no common setting on top.
 - Traffic and expiry alerts are on by default only for a new install (`SettingsManager.ensureDefaultSettings`);
   an existing install keeps what it had. “Reset settings” clears only `RESETTABLE_KEYS`: a new setting on the
   settings page must be added there, and data (subscriptions, servers, rules, chosen apps) must not.
@@ -390,24 +446,32 @@ the file's timestamp before installing it.
 - The dynamic proxy port is chosen only where the daemon accepts a start (`CoreServiceManager.acceptStart`) and stored
   for all processes. Never keep it in memory or refresh it elsewhere: the running core would be on another port.
 - New server subscriptions default to automatic updates every 120 minutes. An explicit user choice
-  must survive save/load. The split-app URL is global, HTTPS-only, and supplies exact Android package
-  names, one per line. A rejected or empty response must retain the previously applied selection.
-  The applied selection enables bypass and must reach a running VPN through service restart.
+  must survive save/load. A list of apps supplies exact Android package names, one per line. A rejected or empty
+  response of either list must retain the former one. An applied list of apps enables bypass, and a running VPN of that
+  group must get the change through a service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.1.1` (code 775); `1.0.2` was never released. The next build in `develop` needs a code of 776
-  or higher and an `rc` name: `develop` does not publish a release name. A hotfix of an older version
+- The latest release is `1.2` (code 787); `1.0.2` was never released. The next build in `develop` needs a code of 788 or
+  higher and an `rc` name: `develop` does not publish a release name. A hotfix of an older version
   needs a code below the one in `develop`, or unstable builds are offered it.
 - The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.
   It compares `commitTime` and `versionCode` of the release's `update.json` (`ReleaseManifest`) with
   `BuildConfig.COMMIT_TIME` and `BASE_VERSION_CODE`. Do not bring back a comparison of version names, and do not use
   `BuildConfig.VERSION_CODE` here: it carries the ABI offset. A failed request is an error, never "no update".
+- The app looks for its update together with the automatic update of the subscription in use (`checkWithSubscription`); the
+  daily task does it only when that subscription has none. `PREF_APP_UPDATE_AUTO` turns off both and the check of "Update".
 - "Not now" on an update offer lasts seven days (`AppUpdateReminder.storeRefusal`), then one more notification comes.
   Do not make it permanent: a swiped notification would leave the user on the old version until the next release.
 - A copy installed by Google Play or an F-Droid client (`InstallSourceResolver`) must not read GitHub; its store
   updates it.
+- `gh` picks the v2rayNG repository in this checkout. Name ours in every call: `gh -R FrostmonsterSP/frostmost`.
+- `CR.md` is the privacy policy the app opens from `master`. A change of what is stored, sent or requested must update both of
+  its languages; the owner sets its effective date with the release.
+- CI runs the unit tests and lint of both distributions (job `check`) next to the build; without either nothing is
+  published.
 - CI publishes every push to `master` as a stable release tagged with `versionName`, and every push to `develop`
-  replaces the one release tagged `unstable` (`.github/scripts/publish-unstable.sh`; its test needs no network). Both
+  replaces the release tagged `unstable` and then deletes every other prerelease with its tag
+  (`.github/scripts/publish-unstable.sh`; its test needs no network): never mark a release to keep as a prerelease. Both
   carry `update.json`; change its fields together with `ReleaseManifest`. Builds up to
   `1.0.2rc4` do not know the tag `unstable`: they are offered only a release whose tag equals its `versionName`. `rc5`
   was never published; `1.1` is the release that moves them on.
@@ -461,6 +525,12 @@ plus the old wordmark) inside the FrostMost package until they were replaced fro
 
 ## Open work
 
+- `1.2` is released. `1.2.x` follows: the fixes and the open device checks in the section on 1.2.x of
+  `docs/superpowers/plans/2026-12-22-frostmost-legacy.md`. `1.3` starts after them.
+- Changes of design, layout and UX are discussed with the owner first (`docs/roadmap.md`, "Дизайн, разметка и UX"). Do not
+  start one before it has a release number there.
+- The common interface style of 2026-12-26 (`2026-12-26-common-interface-style-design.md`) was checked on the JVM only.
+  Its device checks are listed at the end of the current-build document.
 - The changes of the 2026-12-15 design review were rendered on the JVM only. Their device checks are
   listed in section 12 of the design map.
 - The home screen of 2026-12-25 (`2026-12-25-home-honest-states-design.md`) is implemented except provider branding

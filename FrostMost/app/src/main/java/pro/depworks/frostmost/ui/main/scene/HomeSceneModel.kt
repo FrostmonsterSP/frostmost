@@ -1,6 +1,8 @@
 package pro.depworks.frostmost.ui.main.scene
 
 import pro.depworks.frostmost.ui.main.HomeStatus
+import kotlin.math.PI
+import kotlin.math.sin
 
 /** The pictures of the home screen; [stored] is the value kept in the settings and sent by a provider. */
 internal enum class HomeSceneKind(val stored: String) {
@@ -17,11 +19,11 @@ internal enum class HomeSceneKind(val stored: String) {
 /** The stored choice that follows the provider and, without one, the default picture. */
 internal const val HOME_SCENE_AUTO = "auto"
 
-/** The stored choice of a page without a picture. */
+/** The stored choice of a page without a picture: the logo alone stands in its place. */
 internal const val HOME_SCENE_NONE = "none"
 
 /**
- * The picture to draw, or null for none: the user's own choice, then the [provider]'s, then the bridge.
+ * The picture to draw, or null for the logo alone: the user's own choice, then the [provider]'s, then the bridge.
  * An unknown [stored] value counts as "no choice", so a value of a newer version never hides the picture.
  */
 internal fun resolveScene(stored: String?, provider: HomeSceneKind? = null): HomeSceneKind? =
@@ -65,11 +67,12 @@ private const val FULL_HEIGHT = 200f
  * How many units of a picture are visible in [heightDp]. A low place shows less sky instead of a smaller
  * picture: the thing that tells the state must stay readable there.
  */
-internal fun sceneVisibleUnits(kind: HomeSceneKind, heightDp: Float): Float {
+internal fun sceneVisibleUnits(kind: HomeSceneKind?, heightDp: Float): Float {
     val lowest = when (kind) {
         HomeSceneKind.BRIDGE -> 112f
         HomeSceneKind.ARCHES, HomeSceneKind.AURORA -> 200f
         HomeSceneKind.CRYSTAL -> 225f
+        null -> 170f
     }
     val t = ((heightDp - LOW_HEIGHT) / (FULL_HEIGHT - LOW_HEIGHT)).coerceIn(0f, 1f)
     return lowest + (SCENE_UNITS - lowest) * t
@@ -86,6 +89,8 @@ internal class SceneFrame {
     var danger = false
     /** Seconds since the wait began. */
     var time = 0f
+    /** The slow light of the logo, 0..1; it goes on in every state, so [snapTo] leaves it alone. */
+    var breath = 0.5f
     /** Degrees a picture with sixfold symmetry has turned by, 0..60. */
     var turn = 0f
 
@@ -150,6 +155,12 @@ internal class SceneMotion(private val status: HomeStatus, private val frame: Sc
         const val TURN_PER_MS = 0.0132f
     }
 }
+
+/** One breath of the logo's light, in milliseconds. */
+private const val BREATH_MS = 4_200f
+
+/** The light of the logo [elapsed] milliseconds after it came, from the half it stands still at. */
+internal fun sceneBreath(elapsed: Float): Float = 0.5f + 0.5f * sin(elapsed / BREATH_MS * 2 * PI.toFloat())
 
 internal fun mix(from: Float, to: Float, t: Float): Float = from + (to - from) * t
 

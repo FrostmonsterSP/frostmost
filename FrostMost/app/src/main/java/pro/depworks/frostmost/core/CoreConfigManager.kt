@@ -13,6 +13,7 @@ import pro.depworks.frostmost.dto.entities.RulesetItem
 import pro.depworks.frostmost.enums.BalancerStrategyType
 import pro.depworks.frostmost.enums.CoreResolvedType
 import pro.depworks.frostmost.enums.EConfigType
+import pro.depworks.frostmost.enums.NetworkType
 import pro.depworks.frostmost.extension.isNotNullEmpty
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
@@ -117,6 +118,7 @@ object CoreConfigManager {
         val result = ConfigResult(true, configContext.guid, raw)
 
         val json = JsonUtil.parseString(raw)?.takeIf { it.isJsonObject }?.asJsonObject ?: return result
+        LegacyOutboundFormat.upgrade(json)
 
         // Inject or remove traffic statistics configuration based on user preference
         if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SPEED_ENABLED) == true) {
@@ -142,7 +144,10 @@ object CoreConfigManager {
             }
         }
 
-        if (!configContext.isForSharing) protectCustomInbounds(json)
+        if (!configContext.isForSharing) {
+            protectCustomInbounds(json)
+            limitAccessLog(json)
+        }
 
         if (!needTun()) {
             return JsonUtil.toJsonPretty(json)?.let { ConfigResult(true, configContext.guid, it) } ?: result
@@ -240,6 +245,7 @@ object CoreConfigManager {
 
         val v2rayConfig = initV2rayConfig(configContext)
         v2rayConfig.log.loglevel = MmkvManager.decodeSettingsString(AppConfig.PREF_LOGLEVEL) ?: "warning"
+        v2rayConfig.log.access = accessLog(v2rayConfig.log.loglevel)
         v2rayConfig.remarks = primaryResolvedOutbound.profile.remarks
 
         configureInbounds(v2rayConfig, configContext.isForSharing)
@@ -519,13 +525,14 @@ object CoreConfigManager {
      */
     private fun postProcessForSpeedtest(v2rayConfig: V2rayConfig) {
         v2rayConfig.log.loglevel = MmkvManager.decodeSettingsString(AppConfig.PREF_LOGLEVEL) ?: "warning"
+        v2rayConfig.log.access = accessLog(v2rayConfig.log.loglevel)
         v2rayConfig.inbounds.clear()
         v2rayConfig.routing.rules.clear()
         v2rayConfig.dns = null
         v2rayConfig.fakedns = null
         v2rayConfig.stats = null
         v2rayConfig.policy = null
-        v2rayConfig.outbounds.forEach { key -> key.mux = null }
+        v2rayConfig.outbounds.forEach { key -> key.settings?.multiplex = null }
     }
 
     /**
@@ -659,44 +666,6 @@ object CoreConfigManager {
     }
 
     /**
-     * Collect domain rules that target one outbound tag.
-     */
-    private fun collectUserRuleDomainsByTag(tag: String): ArrayList<String> {
-        val domain = ArrayList<String>()
-
-        val rulesetItems = MmkvManager.decodeRoutingRulesets()
-        rulesetItems?.forEach { key ->
-            if (key.enabled && key.outboundTag == tag && !key.domain.isNullOrEmpty()) {
-                key.domain?.forEach {
-                    domain.add(it)
-                }
-            }
-        }
-
-        return domain
-    }
-
-    /**
-     * Collect domain rules that target non-builtin outbound tags.
-     */
-    private fun collectCustomOutboundDomains(): ArrayList<String> {
-        val domain = ArrayList<String>()
-
-        val rulesetItems = MmkvManager.decodeRoutingRulesets()
-        rulesetItems?.forEach { key ->
-            if (key.enabled && !AppConfig.BUILTIN_OUTBOUND_TAGS.contains(key.outboundTag)
-                && !key.domain.isNullOrEmpty()
-            ) {
-                key.domain?.forEach {
-                    domain.add(it)
-                }
-            }
-        }
-
-        return domain
-    }
-
-    /**
      * Configure local DNS inbounds, outbounds, and routing rules.
      */
     private fun configureLocalDns(configContext: CoreConfigContext, v2rayConfig: V2rayConfig) {
@@ -750,8 +719,7 @@ object CoreConfigManager {
                 protocol = "dns",
                 tag = "dns-out",
                 settings = null,
-                streamSettings = null,
-                mux = null
+                streamSettings = null
             )
             if (SettingsManager.isVpnMode()) forwardOtherRecordTypes(dnsOutbound, v2rayConfig)
             v2rayConfig.outbounds.add(dnsOutbound)
@@ -802,8 +770,7 @@ object CoreConfigManager {
                     protocol = "dns",
                     tag = "dns-out",
                     settings = null,
-                    streamSettings = null,
-                    mux = null
+                    streamSettings = null
                 )
             )
         }
@@ -818,148 +785,6 @@ object CoreConfigManager {
             v2rayConfig.policy?.system = null
         }
     }
-
-    /*
-    /**
-     * Configure DNS servers, hosts, and DNS routing rules.
-     */
-    private fun configureDns(
-        v2rayConfig: V2rayConfig,
-        policyGroupBalancerTags: Map<String, String>,
-    ) {
-        val hosts = mutableMapOf<String, Any>()
-        val servers = ArrayList<Any>()
-
-        //remote Dns
-        val remoteDns = SettingsManager.getRemoteDnsServers()
-        val proxyDomain = (collectUserRuleDomainsByTag(AppConfig.TAG_PROXY) + collectCustomOutboundDomains()).distinct()
-        remoteDns.forEach {
-            servers.add(it)
-        }
-        if (proxyDomain.isNotEmpty()) {
-            servers.add(
-                V2rayConfig.DnsBean.ServersBean(
-                    address = remoteDns.first(),
-                    domains = proxyDomain,
-                )
-            )
-        }
-
-        // domestic DNS
-        val domesticDns = SettingsManager.getDomesticDnsServers()
-        val directDomain = collectUserRuleDomainsByTag(AppConfig.TAG_DIRECT)
-        val isCnRoutingMode = directDomain.contains(AppConfig.GEOSITE_CN)
-        val cnRegionFilter = { domain: String ->
-            domain.startsWith("geosite:") && (domain.endsWith("-cn") || domain.endsWith("@cn"))
-                    || domain == AppConfig.GEOSITE_CN
-        }
-        val finalDirectDomain = if (isCnRoutingMode) directDomain.filterNot {
-            cnRegionFilter(it)
-        } else directDomain
-        val domesticDnsTags = mutableListOf<String>()
-        domesticDns.forEachIndexed { index, element ->
-            val tag = AppConfig.TAG_DOMESTIC_DNS + index
-            servers.add(
-                V2rayConfig.DnsBean.ServersBean(
-                    address = element,
-                    domains = finalDirectDomain,
-                    skipFallback = true,
-                    tag = tag
-                )
-            )
-            domesticDnsTags.add(tag)
-        }
-        if (isCnRoutingMode) {
-            val geoipCn = arrayListOf(AppConfig.GEOIP_CN)
-            val cnRegionDomain = directDomain.filter { cnRegionFilter(it) }
-            domesticDns.forEachIndexed { index, element ->
-                val geositeCnDnsTag = AppConfig.TAG_DOMESTIC_DNS + index + "_cn_expect"
-                servers.add(
-                    V2rayConfig.DnsBean.ServersBean(
-                        address = element,
-                        domains = cnRegionDomain,
-                        expectIPs = geoipCn,
-                        skipFallback = true,
-                        tag = geositeCnDnsTag
-                    )
-                )
-                domesticDnsTags.add(geositeCnDnsTag)
-            }
-        }
-
-        //block dns
-        val blkDomain = collectUserRuleDomainsByTag(AppConfig.TAG_BLOCKED)
-        if (blkDomain.isNotEmpty()) {
-            hosts.putAll(blkDomain.map { it to AppConfig.LOOPBACK })
-        }
-
-        // hardcode googleapi rule to fix play store problems
-        hosts[AppConfig.GOOGLEAPIS_CN_DOMAIN] = AppConfig.GOOGLEAPIS_COM_DOMAIN
-
-        // hardcode popular Android Private DNS rule to fix localhost DNS problem
-        hosts[AppConfig.DNS_ALIDNS_DOMAIN] = AppConfig.DNS_ALIDNS_ADDRESSES
-        hosts[AppConfig.DNS_CISCO_SSE_DOMAIN] = AppConfig.DNS_CISCO_SSE_ADDRESSES
-        hosts[AppConfig.DNS_CISCO_UMBRELLA_DOMAIN] = AppConfig.DNS_CISCO_UMBRELLA_ADDRESSES
-        hosts[AppConfig.DNS_CLOUDFLARE_ONE_DOMAIN] = AppConfig.DNS_CLOUDFLARE_ONE_ADDRESSES
-        hosts[AppConfig.DNS_CLOUDFLARE_ONEDOT_DNS_DOMAIN] = AppConfig.DNS_CLOUDFLARE_ONEDOT_DNS_ADDRESSES
-        hosts[AppConfig.DNS_CLOUDFLARE_DNS_COM_DOMAIN] = AppConfig.DNS_CLOUDFLARE_DNS_COM_ADDRESSES
-        hosts[AppConfig.DNS_CLOUDFLARE_DNS_DOMAIN] = AppConfig.DNS_CLOUDFLARE_DNS_ADDRESSES
-        hosts[AppConfig.DNS_CLOUDFLARE_WARP_DOMAIN] = AppConfig.DNS_CLOUDFLARE_WARP_ADDRESSES
-        hosts[AppConfig.DNS_DNSPOD_DOH_DOMAIN] = AppConfig.DNS_DNSPOD_DOH_ADDRESSES
-        hosts[AppConfig.DNS_DNSPOD_DOT_DOMAIN] = AppConfig.DNS_DNSPOD_DOT_ADDRESSES
-        hosts[AppConfig.DNS_GOOGLE_DOMAIN] = AppConfig.DNS_GOOGLE_ADDRESSES
-        hosts[AppConfig.DNS_QUAD9_DOMAIN] = AppConfig.DNS_QUAD9_ADDRESSES
-        hosts[AppConfig.DNS_SB_DOMAIN] = AppConfig.DNS_SB_ADDRESSES
-        hosts[AppConfig.DNS_YANDEX_DOMAIN] = AppConfig.DNS_YANDEX_ADDRESSES
-
-        //User DNS hosts
-        val userHosts = MmkvManager.decodeSettingsString(AppConfig.PREF_DNS_HOSTS)
-        if (userHosts.isNotNullEmpty()) {
-            val userHostsMap = userHosts?.split(",")
-                ?.filter { it.isNotEmpty() }
-                ?.filter { it.contains(":") }
-                ?.associate { it.split(":").let { (k, v) -> k to v } }
-            if (userHostsMap != null) {
-                hosts.putAll(userHostsMap)
-            }
-        }
-
-        // DNS dns
-        v2rayConfig.dns = V2rayConfig.DnsBean(
-            servers = servers,
-            hosts = hosts,
-            tag = AppConfig.TAG_DNS,
-            enableParallelQuery = if ((domesticDns.size + remoteDns.size) > 2) true else null
-        )
-
-        // DNS routing
-        v2rayConfig.routing.rules.add(
-            V2rayConfig.RoutingBean.RulesBean(
-                outboundTag = AppConfig.TAG_DIRECT,
-                inboundTag = domesticDnsTags,
-                domain = null
-            )
-        )
-        val dnsProxyBalancerTag = policyGroupBalancerTags[AppConfig.TAG_PROXY]
-        if (dnsProxyBalancerTag != null) {
-            v2rayConfig.routing.rules.add(
-                V2rayConfig.RoutingBean.RulesBean(
-                    balancerTag = dnsProxyBalancerTag,
-                    inboundTag = arrayListOf(AppConfig.TAG_DNS),
-                    domain = null
-                )
-            )
-        } else {
-            v2rayConfig.routing.rules.add(
-                V2rayConfig.RoutingBean.RulesBean(
-                    outboundTag = AppConfig.TAG_PROXY,
-                    inboundTag = arrayListOf(AppConfig.TAG_DNS),
-                    domain = null
-                )
-            )
-        }
-    }
-    */
 
     /**
      * Configure DNS servers, hosts, and DNS routing rules.
@@ -1178,11 +1003,7 @@ object CoreConfigManager {
             }
 
             if (newHosts.containsKey(domain)) {
-                item.ensureSockopt().domainStrategy = "UseIP"
-                item.ensureSockopt().happyEyeballs = V2rayConfig.OutboundBean.StreamSettingsBean.HappyEyeballsBean(
-                    prioritizeIPv6 = preferIpv6,
-                    interleave = 2
-                )
+                chooseAddressFamily(item, preferIpv6)
                 continue
             }
 
@@ -1191,11 +1012,7 @@ object CoreConfigManager {
                 continue
             }
 
-            item.ensureSockopt().domainStrategy = "UseIP"
-            item.ensureSockopt().happyEyeballs = V2rayConfig.OutboundBean.StreamSettingsBean.HappyEyeballsBean(
-                prioritizeIPv6 = preferIpv6,
-                interleave = 2
-            )
+            chooseAddressFamily(item, preferIpv6)
             newHosts[domain] = if (resolvedIps.size == 1) {
                 resolvedIps[0]
             } else {
@@ -1273,8 +1090,7 @@ object CoreConfigManager {
             MmkvManager.decodeSettingsString(AppConfig.PREF_ROUTING_DOMAIN_STRATEGY)
                 ?: "AsIs"
 
-        val rulesetItems = MmkvManager.decodeRoutingRulesets()
-        rulesetItems?.forEach { key ->
+        configContext.routingRules.forEach { key ->
             appendRoutingUserRule(configContext, key, v2rayConfig, policyGroupBalancerTags)
         }
     }
@@ -1413,4 +1229,53 @@ object CoreConfigManager {
     )
 
     //endregion
+}
+
+/**
+ * Lets the core connect to a server by either address family. Android returns IPv6 addresses only while the network has
+ * IPv6, and the config is built again when the network changes, so the addresses offered here fit the current network.
+ *
+ * Over TCP the core races both families and keeps the one that answers. A transport over UDP has no such race: the core
+ * would take one of the offered addresses at random. It gets one family instead, and the other one only when the
+ * server has no address of the first.
+ */
+internal fun chooseAddressFamily(outbound: V2rayConfig.OutboundBean, preferIpv6: Boolean) {
+    val overUdp = isDialedOverUdp(outbound)
+    val sockopt = outbound.ensureSockopt()
+    sockopt.domainStrategy = when {
+        !overUdp -> "UseIP"
+        preferIpv6 -> "UseIPv6v4"
+        else -> "UseIPv4v6"
+    }
+    sockopt.happyEyeballs = if (overUdp) null else V2rayConfig.OutboundBean.StreamSettingsBean.HappyEyeballsBean(
+        prioritizeIPv6 = preferIpv6,
+        interleave = 2
+    )
+}
+
+private fun isDialedOverUdp(outbound: V2rayConfig.OutboundBean): Boolean {
+    if (outbound.protocol.equals(EConfigType.WIREGUARD.name, ignoreCase = true)) return true
+    val stream = outbound.streamSettings ?: return false
+    return when (stream.network) {
+        NetworkType.HYSTERIA.type, NetworkType.KCP.type -> true
+        // The core speaks HTTP/3 only when it is the single protocol offered.
+        NetworkType.XHTTP.type -> stream.security == AppConfig.TLS && stream.tlsSettings?.alpn == listOf("h3")
+        else -> false
+    }
+}
+
+/**
+ * Whether the core records each connection with its address: `null` leaves that to the core, which does it at any level.
+ * Only someone who asked for a detailed log gets it, because the log can be shared.
+ */
+internal fun accessLog(level: String?): String? =
+    if (level.equals("info", ignoreCase = true) || level.equals("debug", ignoreCase = true)) null else "none"
+
+/** The same for a configuration of the user, unless it names an access log of its own. Without a `log` the core writes none. */
+internal fun limitAccessLog(config: JsonObject) {
+    val log = config.get("log")?.takeIf { it.isJsonObject }?.asJsonObject ?: return
+    fun text(key: String) = log.get(key)?.takeIf { it.isJsonPrimitive }?.asString
+    // An empty name means the same as none at all.
+    if (!text("access").isNullOrEmpty()) return
+    accessLog(text("loglevel"))?.let { log.addProperty("access", it) }
 }

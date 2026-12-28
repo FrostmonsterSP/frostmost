@@ -1,15 +1,24 @@
 package pro.depworks.frostmost.ui.compose
 
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,19 +27,15 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.Checkbox
@@ -39,13 +44,13 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -81,18 +86,21 @@ import sh.calvin.reorderable.ReorderableCollectionItemScope
 /**
  * Shared chrome of FrostMost.
  *
- * The top bar is drawn as part of the page instead of on a Material `TopAppBar`: the page, the bar
- * and the search field all take `surface`/`onSurface`, so navigating to a sub-screen never paints a
- * tinted strip over a differently toned page. The signature is unchanged, because every screen in
- * the app uses it.
+ * The top bar is Material's own in the colours of the page: navigating to a sub-screen never paints a
+ * tinted strip over a differently toned page.
  */
 
-/** Height of one bar row, excluding the status-bar inset. */
-private val TOP_BAR_HEIGHT = 56.dp
+/** A window lower than this has no height for the large title under the bar. */
+private val LargeTitleMinHeight = 480.dp
+
+/** How far the ends of the drawing melt into a page that is wider than the bar. */
+private const val HEAD_EDGE = 0.08f
 
 /**
- * The top bar. It owns the status-bar inset: it adds that height above its own row, so the content
- * below starts at the bar and no screen pads for the status bar a second time.
+ * The top bar and, in a [FrostHead], the large title of the page under it, over the picture chosen for the home screen.
+ * The title folds into the bar while the content scrolls, and gives its place to the keyboard. It owns the status-bar
+ * inset: it adds that height above its own row, so the content below starts at the bar and no screen pads for the status
+ * bar a second time.
  */
 @Composable
 fun AppTopBar(
@@ -104,87 +112,88 @@ fun AppTopBar(
     onSearchQueryChange: (String) -> Unit = {},
     onSearchClose: () -> Unit = {},
     searchPlaceholder: String? = null,
-    navigationIcon: @Composable (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val surface = frostPageColors()
+    val window = LocalWindowInfo.current.containerSize
+    val high = with(LocalDensity.current) { window.height.toDp() } >= LargeTitleMinHeight
+    val head = LocalFrostHead.current?.takeIf { high && !isSearchActive }
+    val folded by remember(head) { derivedStateOf { head == null || head.share > 0.6f } }
     // Back leaves the search first and the screen second, the same order as the arrow in the bar.
     BackHandler(enabled = isSearchActive, onBack = onSearchClose)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(surface.container)
-            .windowInsetsPadding(WindowInsets.statusBars)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = TOP_BAR_HEIGHT)
-                .padding(start = FrostSpacing.xs, end = FrostSpacing.s),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(FrostSpacing.xxs),
-        ) {
-            // The back arrow doubles as the search close control while the search field is open,
-            // because stopping the search is what the icon means in that state.
-            val backLabel = stringResource(if (isSearchActive) R.string.acc_close_search else R.string.acc_back)
+    // A section can finish loading after the rail click. Request focus once its title exists.
+    val titleFocus = remember { FocusRequester() }
+    val input = LocalInputModeManager.current
+    val wide = LocalFrostWindowClass.current != FrostWindowClass.Compact
+    LaunchedEffect(Unit) {
+        if (wide && !isSearchActive && input.inputMode == InputMode.Keyboard) titleFocus.requestFocus()
+    }
+    // Two texts show the title, and only the one in sight is a node: the heading of the page.
+    val heading: @Composable (shown: Boolean, style: TextStyle, lines: Int, modifier: Modifier) -> Unit = { shown, style, lines, place ->
+        Text(
+            text = title,
+            modifier = place.then(
+                when {
+                    !shown -> Modifier.clearAndSetSemantics {}
+                    wide -> Modifier.focusRequester(titleFocus).focusable().semantics { heading() }
+                    else -> Modifier.semantics { heading() }
+                }
+            ),
+            style = style,
+            maxLines = lines,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    Column(Modifier.fillMaxWidth().background(surface.container)) {
+        Box(Modifier.clipToBounds()) {
             Box(
-                Modifier
-                    .clip(CircleShape)
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = backLabel,
-                        onClick = if (isSearchActive) onSearchClose else onBackClick,
-                    )
-                    // A click label is only the verb of the action; the node still needs a name.
-                    .semantics { contentDescription = backLabel },
-            ) {
-                Row(
-                    Modifier
-                        .defaultMinSize(FrostSpacing.touchTarget, FrostSpacing.touchTarget)
-                        .padding(horizontal = FrostSpacing.s),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    // The caller's navigation icon inherits the bar's foreground like the rest of it.
-                    CompositionLocalProvider(LocalContentColor provides surface.content) {
-                        if (navigationIcon != null) {
-                            navigationIcon()
+                Modifier.matchParentSize().behindHead(head).frostBackdrop(FrostBackdropPlace.Head)
+                    .headEdges(surface.container, windowWidth = window.width),
+            )
+            Column {
+                TopAppBar(
+                    title = {
+                        if (isSearchActive) {
+                            SearchInputField(
+                                query = searchQuery,
+                                onQueryChange = onSearchQueryChange,
+                                placeholder = searchPlaceholder,
+                            )
                         } else {
-                            BackGlyph()
+                            val shown by animateFloatAsState(if (folded) 1f else 0f, label = "barTitle")
+                            heading(folded, MaterialTheme.typography.titleLarge, 1, Modifier.graphicsLayer { alpha = shown })
+                        }
+                    },
+                    navigationIcon = {
+                        // The back arrow doubles as the search close control while the search field is open,
+                        // because stopping the search is what the icon means in that state.
+                        IconButton(onClick = if (isSearchActive) onSearchClose else onBackClick) {
+                            Icon(
+                                painterResource(R.drawable.ic_arrow_back_24dp),
+                                contentDescription = stringResource(if (isSearchActive) R.string.acc_close_search else R.string.acc_back),
+                            )
+                        }
+                    },
+                    actions = { if (!isSearchActive) actions() },
+                    windowInsets = WindowInsets.statusBars,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                        navigationIconContentColor = surface.content,
+                        titleContentColor = surface.content,
+                        actionIconContentColor = surface.content,
+                    ),
+                )
+                if (head != null) {
+                    CompositionLocalProvider(LocalContentColor provides surface.content) {
+                        Box(Modifier.fillMaxWidth().foldedBy(head)) {
+                            heading(
+                                !folded, MaterialTheme.typography.headlineMedium, 2,
+                                Modifier.padding(start = FrostSpacing.screenH, end = FrostSpacing.screenH, top = FrostSpacing.xs, bottom = FrostSpacing.l),
+                            )
                         }
                     }
                 }
-            }
-            if (isSearchActive) {
-                SearchInputField(
-                    query = searchQuery,
-                    onQueryChange = onSearchQueryChange,
-                    placeholder = searchPlaceholder,
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                // A section can finish loading after the rail click. Request focus once its title exists.
-                val titleFocus = remember { FocusRequester() }
-                val input = LocalInputModeManager.current
-                val wide = LocalFrostWindowClass.current != FrostWindowClass.Compact
-                LaunchedEffect(Unit) {
-                    if (wide && input.inputMode == InputMode.Keyboard) titleFocus.requestFocus()
-                }
-                Text(
-                    text = title,
-                    modifier = Modifier
-                        .weight(1f)
-                        .then(if (wide) Modifier.focusRequester(titleFocus).focusable() else Modifier)
-                        .semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(FrostSpacing.xxs),
-                    content = actions,
-                )
             }
         }
         AnimatedVisibility(
@@ -198,21 +207,16 @@ fun AppTopBar(
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             )
         }
-        HorizontalDivider(
-            thickness = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
     }
 }
 
-/** The 24 dp back glyph. Decorative: the clickable row around it carries the action's name. */
-@Composable
-private fun BackGlyph() {
-    Icon(
-        painter = painterResource(R.drawable.ic_arrow_back_24dp),
-        contentDescription = null,
-        modifier = Modifier.size(24.dp),
+/** A bar beside the rail, or on a page wider than its content, must not cut the drawing with a straight line. */
+private fun Modifier.headEdges(page: Color, windowWidth: Int): Modifier = drawWithCache {
+    val edges = Brush.horizontalGradient(
+        0f to page, HEAD_EDGE to page.copy(alpha = 0f), 1f - HEAD_EDGE to page.copy(alpha = 0f), 1f to page,
     )
+    val narrower = size.width < windowWidth
+    onDrawBehind { if (narrower) drawRect(edges) }
 }
 
 /** "Clear" glyph for the search field. */
@@ -367,8 +371,7 @@ fun AppDivider(modifier: Modifier = Modifier) {
 }
 
 /**
- * A card group: the rows of one topic on a single card, so a long screen reads as a few plates
- * rather than as a hundred stripes. Rows inside keep their own dividers.
+ * A card with free content: a text, a field, a file with its buttons. Rows of a list go into a [FrostListGroup].
  *
  * The plate is separated from the page by tone — `surface` on `background` — and not by a border.
  */

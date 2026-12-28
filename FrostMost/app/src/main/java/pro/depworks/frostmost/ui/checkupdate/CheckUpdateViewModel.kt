@@ -35,6 +35,9 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
     )
     val checkPreRelease: StateFlow<Boolean> = _checkPreRelease.asStateFlow()
 
+    private val _checksAutomatically = MutableStateFlow(AppUpdateReminder.checksAutomatically())
+    val checksAutomatically: StateFlow<Boolean> = _checksAutomatically.asStateFlow()
+
     /** Null until resolved; a copy installed by a store is updated there, not on this screen. */
     private val _installSource = MutableStateFlow<InstallSource?>(null)
     val installSource: StateFlow<InstallSource?> = _installSource.asStateFlow()
@@ -72,6 +75,11 @@ class CheckUpdateViewModel(application: Application) : BaseViewModel(application
             _coreVersion.value = CoreNativeManager.getLibVersion()
         }
         checkForUpdates()
+    }
+
+    fun toggleAutomaticCheck(enabled: Boolean) {
+        _checksAutomatically.value = enabled
+        viewModelScope.launch(Dispatchers.IO) { AppUpdateReminder.setAutomaticCheck(app, enabled) }
     }
 
     fun toggleCheckPreRelease(enabled: Boolean) {

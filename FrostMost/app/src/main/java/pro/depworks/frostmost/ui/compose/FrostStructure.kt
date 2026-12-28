@@ -13,7 +13,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -40,7 +43,7 @@ import pro.depworks.frostmost.R
 fun FrostSectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.primary,
         modifier = modifier
             .padding(horizontal = FrostSpacing.xs)
@@ -52,7 +55,7 @@ fun FrostSectionTitle(text: String, modifier: Modifier = Modifier) {
  * The pinned bar of an editor. Save is its only action: deleting sits in the top bar, away from the
  * button the thumb aims at.
  *
- * The insets pad the inside of the plate, so the plate itself reaches the screen edge, and the IME
+ * It has no plate of its own: the form fades into the page above the button. The insets pad the inside, and the IME
  * is one of them: with the keyboard open the bar rides above it and the form can be saved without
  * closing the keyboard. A window too short for both (a phone on its side) keeps the bar under the
  * keyboard instead, because the field being typed into matters more. The scaffold's `innerPadding` then already includes the keyboard, so the
@@ -63,11 +66,16 @@ fun FrostSaveBar(onSave: () -> Unit) {
     val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val bars = WindowInsets.navigationBars
     val insets = if (windowHeight < MIN_HEIGHT_OVER_IME) bars else bars.union(WindowInsets.ime)
-    FrostSurface(
-        colors = frostCardColors(),
-        modifier = Modifier.fillMaxWidth(),
-        // The bar is the screen edge, not a card resting on it.
-        shape = RectangleShape,
+    val page = frostPageColors().container
+    Box(
+        Modifier.fillMaxWidth().drawWithCache {
+            val above = SAVE_BAR_FADE.toPx()
+            val fade = Brush.verticalGradient(listOf(page.copy(alpha = 0f), page), startY = -above, endY = 0f)
+            onDrawBehind {
+                drawRect(fade, Offset(0f, -above), Size(size.width, above))
+                drawRect(page)
+            }
+        },
     ) {
         FrostPrimaryButton(
             label = stringResource(R.string.acc_save),
@@ -80,6 +88,8 @@ fun FrostSaveBar(onSave: () -> Unit) {
         )
     }
 }
+
+private val SAVE_BAR_FADE = 24.dp
 
 /** Below this the keyboard, the top bar and the save bar leave less than one field of the form. */
 private val MIN_HEIGHT_OVER_IME = 480.dp

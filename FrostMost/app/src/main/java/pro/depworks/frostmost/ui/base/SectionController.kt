@@ -22,6 +22,12 @@ abstract class SectionActivity : HelperBaseComponentActivity() {
     }
 }
 
+/** The subscription or "Manual" a screen of rules or apps works with. */
+internal const val EXTRA_GROUP_ID = "groupId"
+
+/** The subscription an editor was opened for, empty for a new one. */
+internal const val EXTRA_SUBSCRIPTION_ID = "subId"
+
 internal typealias SectionFactory = (SectionEnvironment) -> SectionController
 
 internal class SectionEnvironment(
@@ -41,6 +47,10 @@ internal abstract class SectionController(
     protected val intent get() = environment.intent
     private var resultCode = android.app.Activity.RESULT_CANCELED
     private var result: Intent? = null
+
+    /** The group the screen was opened for; without one, the group whose settings are in force. */
+    protected val groupId: String
+        get() = intent.getStringExtra(EXTRA_GROUP_ID) ?: pro.depworks.frostmost.handler.GroupSettings.activeGroupId()
 
     protected inline fun <reified T : ViewModel> sectionViewModel() = lazy {
         ViewModelProvider(environment.owner.viewModelStore, environment.activity.defaultViewModelProviderFactory,

@@ -79,6 +79,8 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
     }
 
     fun move(fromPosition: Int, toPosition: Int) {
+        // "Manual" stays last: it neither moves nor gives its place.
+        if (listOf(fromPosition, toPosition).any { subscriptions.getOrNull(it)?.guid == AppConfig.DEFAULT_SUBSCRIPTION_ID }) return
         if (subscriptions.moveItem(fromPosition, toPosition)) {
             MmkvManager.encodeSubsList(subscriptions.mapTo(mutableListOf()) { it.guid })
             SettingsChangeManager.makeSetupGroupTab()

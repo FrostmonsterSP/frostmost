@@ -2,6 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+**Status:** closed. The one row of "Rules" and "Apps" is implemented; the dismissible message was cancelled on 2026-12-26 and
+replaced by the bell and its window. Do not carry out the open boxes about the message.
+
 **Goal:** The provider's message can be dismissed and never takes the picture's place; "Rules" and "Apps" are one row.
 
 **Architecture:** "Dismissed" reuses the stored `readAnnounceHash`, so there is no new field. The page layout decides

@@ -1,34 +1,27 @@
 package pro.depworks.frostmost.ui.main
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.ui.compose.FrostChip
+import pro.depworks.frostmost.ui.compose.FrostListItem
 import pro.depworks.frostmost.ui.compose.FrostRadius
-import pro.depworks.frostmost.ui.compose.FrostSurface
-import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.LocalStatusColors
 import pro.depworks.frostmost.ui.compose.StatusColors
-import pro.depworks.frostmost.ui.compose.frostInnerColors
+import pro.depworks.frostmost.ui.compose.frostCardColors
 import pro.depworks.frostmost.ui.compose.frostRaisedColors
 
 /**
@@ -44,71 +37,33 @@ internal fun ServerRow(
     onAction: (MainAction) -> Unit,
     onOpenMenu: () -> Unit = {},
 ) {
-    // Protocol and transport only: the address and port are rarely what a name is chosen by, and
-    // one calm line reads better than a technical dump.
-    val detail = row.typeDescription
     val selectedLabel = stringResource(R.string.acc_selected_server)
-    // The selected row takes the raised neutral tone of its section and states the fact in text, so
-    // the mark is not carried by colour alone.
-    //
-    // Why the neutral tone and not the primary pair: onPrimaryContainer on primaryContainer is
-    // 9.99:1 in the light theme as the pair is defined, so the text is safe. The delay chip stops
-    // being safe. In the light theme the delay chips (LightStatusSuccess and friends) are pale tints
-    // of about 0.93-0.94 luminance: their own text stays at 6.16-7.94:1, but on primaryContainer
-    // they sit at about 1.04-1.05:1, so the chip stops reading as a control and its rounded edge
-    // disappears (WCAG 1.4.11 asks for 3:1). Measured the same way, the raised neutral
-    // (surfaceContainerHigh) is 1.10:1 from the surfaceContainerLow of an idle row in the light
-    // theme and 1.19:1 in the dark one, and onSurface on it is 14.47:1 and 11.50:1. That tone
-    // separation is why the selection no longer needs a tick, and it never fights a chip.
-    val colors = if (isSelected) frostRaisedColors() else frostInnerColors()
+    val selectLabel = stringResource(R.string.home_server_select)
+    val tone = serverLatencyTone(row.testDelayMillis)
+    // The menu stands beside the row and not inside it: a remote cannot move from a control to its own child.
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = FrostSpacing.s)
-            .heightIn(min = FrostSpacing.rowHeight),
+            .clip(FrostRadius.segment)
+            .background((if (isSelected) frostRaisedColors() else frostCardColors()).container),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FrostSurface(
-            colors = colors,
-            shape = FrostRadius.tile,
+        FrostListItem(
+            title = row.remarks,
+            // Protocol and transport only: the address and port are rarely what a name is chosen by, and
+            // one calm line reads better than a technical dump.
+            note = row.typeDescription,
+            selected = isSelected,
+            singleLine = true,
+            onClick = { onAction(MainAction.SelectServer(row.guid)) },
             modifier = Modifier.weight(1f).semantics {
-                selected = isSelected
+                onClick(label = selectLabel, action = null)
                 if (isSelected) stateDescription = selectedLabel
             },
-            onClick = { onAction(MainAction.SelectServer(row.guid)) },
-            onClickLabel = stringResource(R.string.home_server_select),
-        ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = FrostSpacing.m, end = FrostSpacing.xs, top = FrostSpacing.s, bottom = FrostSpacing.s),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        row.remarks,
-                        style = MaterialTheme.typography.bodyLarge,
-                        // The tick is gone, so the name itself carries the mark for a reader who
-                        // scans the list rather than hears it: the weight changes, the size does not.
-                        fontWeight = if (isSelected) FontWeight.SemiBold else null,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (detail.isNotBlank()) {
-                        Text(
-                            detail,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                // The delay is a chip that brings its own background: a saturated status tone as
-                // bare text is unreadable on some surfaces, while a chip carries its own pair.
-                val tone = serverLatencyTone(row.testDelayMillis)
-                if (tone != ServerLatencyTone.Unknown) {
+            // The delay is a chip that brings its own background: a saturated status tone as
+            // bare text is unreadable on some surfaces, while a chip carries its own pair.
+            trailing = if (tone == ServerLatencyTone.Unknown) null else {
+                {
                     val chip = latencyChip(tone)
                     FrostChip(
                         label = latencyLabel(row.testDelayMillis),
@@ -116,8 +71,8 @@ internal fun ServerRow(
                         content = chip.onChip,
                     )
                 }
-            }
-        }
+            },
+        )
         ServerRowMenu(
             row = row,
             dialogs = dialogs,

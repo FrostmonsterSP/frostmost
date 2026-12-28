@@ -7,6 +7,7 @@ import pro.depworks.frostmost.core.LostReason
 import pro.depworks.frostmost.core.StartFailure
 import pro.depworks.frostmost.dto.GroupMapItem
 import pro.depworks.frostmost.dto.entities.SubscriptionCache
+import pro.depworks.frostmost.ui.compose.FROST_MUTED_ON_ACCENT_ALPHA
 import pro.depworks.frostmost.ui.compose.FrostSurfaceColors
 
 /**
@@ -338,7 +339,7 @@ internal val ACCENT_ON_PAGE = androidx.compose.ui.graphics.Color.White
  * `HomeModelsTest.everyTextOnTheAccentedPageStaysReadable` holds this number in place; lowering it
  * fails that test at the exact accent it breaks on.
  */
-internal val ACCENT_ON_PAGE_MUTED = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.96f)
+internal val ACCENT_ON_PAGE_MUTED = androidx.compose.ui.graphics.Color.White.copy(alpha = FROST_MUTED_ON_ACCENT_ALPHA)
 
 /**
  * Whether the whole page — not just the hero card — is painted with the subscription accent.

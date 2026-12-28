@@ -31,7 +31,7 @@ per-app VPN bypass. A standalone client with direct library integration is still
   that always pair a background with its foreground, one typography scale, closed spacing, radius and
   elevation scales. Text can no longer end up invisible or black-on-black.
 - **Branding.** Own app name (`FrostMost`), own launcher icon, own notification and quick-settings
-  glyph, own brand mark in the top bar.
+  glyph, own brand mark in the picture of the home screen.
 - **Application identity.** A different application id, so FrostMost installs **alongside** v2rayNG
   instead of replacing it. Deep links use its own scheme.
 - **Locales.** Only English and Russian are built in.
@@ -39,14 +39,17 @@ per-app VPN bypass. A standalone client with direct library integration is still
   and in-place server and routing configuration.
 - **Routing and subscriptions.** Russia is the default routing preset. New subscriptions enable
   automatic updates every 120 minutes unless configured otherwise.
-- **Per-app bypass.** A shared HTTPS subscription can supply full Android package names to bypass
-  the VPN. The home screen opens this setting through “Apps”.
+- **Own rules and apps.** Each subscription has its own routing rules and its own choice of apps, and so do the servers
+  added by hand. Both lists can be loaded over HTTPS from an address you enter or one the provider sends in the
+  `FrostMost-Routing-URL` and `FrostMost-Split-Apps-URL` headers. A list you changed yourself is not overwritten.
+- **Subscriptions are read-only.** Their servers can be selected, tested and shared, not edited. Everything you add
+  yourself is kept in “Manual”.
 - **In-app updates.** The updater reads this repository's releases, downloads through the local proxy
   first and directly second, and shows the progress. A release installs only over an APK signed with
   the FrostMost release key; for any other build the app explains how to reinstall. An unstable build
   is offered every later unstable build and the stable release that replaces it.
-- **Build version.** The latest release is `1.1.1`. Builds of `develop` are unstable: they use
-  a name such as `1.1.2rc1+<short commit SHA>` as `versionName` and are published as one release with the tag `unstable`.
+- **Build version.** The latest release is `1.2`. Builds of `develop` are unstable: they use
+  a name such as `1.2.1rc1+<short commit SHA>` as `versionName` and are published as one release with the tag `unstable`.
 
 ### Inherited from v2rayNG / Унаследовано от v2rayNG
 

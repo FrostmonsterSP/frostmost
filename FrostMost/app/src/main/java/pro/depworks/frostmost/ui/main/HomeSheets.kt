@@ -2,9 +2,7 @@ package pro.depworks.frostmost.ui.main
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -25,11 +22,11 @@ import pro.depworks.frostmost.enums.RoutingType
 import pro.depworks.frostmost.handler.ImportClassifier
 import pro.depworks.frostmost.handler.ImportKind
 import pro.depworks.frostmost.ui.compose.FrostConfirmModal
+import pro.depworks.frostmost.ui.compose.FrostFieldAction
 import pro.depworks.frostmost.ui.compose.FrostModal
 import pro.depworks.frostmost.ui.compose.FrostModalGroup
 import pro.depworks.frostmost.ui.compose.FrostModalItem
 import pro.depworks.frostmost.ui.compose.FrostModalScope
-import pro.depworks.frostmost.ui.compose.FrostPrimaryButton
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostTextField
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +55,7 @@ internal val RULE_PRESETS = listOf(
     RoutingType.BLACK,
 )
 
-/** The modals of the home screen and the rules-replacement confirmation. */
+/** The modals of the home screen and the confirmation of new rules or apps. */
 @Composable
 internal fun HomeSheetHost(
     sheet: HomeSheet?,
@@ -97,17 +94,22 @@ internal fun HomeSheetHost(
         HomeSheet.AddWithoutInput -> FrostModal(title = stringResource(R.string.home_add_other), onDismiss = close) {
             AddWaysContent(onAction = act, onNavigate = navigate)
         }
-        HomeSheet.More -> FrostModal(title = stringResource(R.string.home_menu), onDismiss = close) {
-            MoreSheetContent(onAction = act, onNavigate = navigate, onAdd = { onSheetChange(HomeSheet.Add) })
+        HomeSheet.More -> FrostModal(title = stringResource(R.string.app_name), onDismiss = close, branded = true) {
+            HomeMenu(
+                onUpdateAll = { act(MainAction.UpdateGroupSubscription(ALL_SUBSCRIPTIONS_ID)) },
+                onAdd = { onSheetChange(HomeSheet.Add) },
+                onNavigate = navigate,
+            )
         }
         null -> Unit
     }
     if (pendingRules != null) {
         FrostConfirmModal(
-            message = stringResource(
-                if (pendingRules is PendingRules.AddRouting) R.string.routing_settings_import_rulesets_add_tip
-                else R.string.routing_settings_import_rulesets_tip
-            ),
+            message = when (pendingRules) {
+                is PendingRules.BypassApps -> stringResource(R.string.home_split_confirm, pendingRules.packages.size)
+                is PendingRules.AddRouting -> stringResource(R.string.routing_settings_import_rulesets_add_tip)
+                else -> stringResource(R.string.routing_settings_import_rulesets_tip)
+            },
             onConfirm = { onAction(MainAction.ConfirmRules) },
             onDismiss = { onAction(MainAction.DismissRules) },
         )
@@ -140,7 +142,15 @@ private fun FrostModalScope.AddSheetContent(
             onValueChange = onTextChange,
             label = stringResource(R.string.home_add_input_label),
             isError = kind == ImportKind.Invalid || shownFailure != null,
-            maxLines = 4,
+            maxLines = 2,
+            action = FrostFieldAction(
+                label = stringResource(if (shownFailure != null) R.string.home_import_retry else R.string.home_add),
+                iconRes = if (shownFailure != null) R.drawable.ic_refresh_24dp else R.drawable.ic_add_24dp,
+                enabled = kind != null && kind != ImportKind.Invalid,
+                isPrimary = true,
+                iconOnly = !LocalHomeAddLabelled.current,
+                onClick = { onAction(MainAction.ApplyImport(text)) },
+            ),
         )
         if (shownFailure != null) {
             Text(
@@ -152,21 +162,21 @@ private fun FrostModalScope.AddSheetContent(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
-        } else kind?.let {
-            val invalid = it == ImportKind.Invalid
+        } else {
+            val invalid = kind == ImportKind.Invalid
             Text(
-                stringResource(importKindLabel(it)),
+                stringResource(kind?.let(::importKindLabel) ?: R.string.home_add_input_hint),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-            FrostPrimaryButton(
-                label = stringResource(if (shownFailure != null) R.string.home_import_retry else R.string.home_add),
-                onClick = { onAction(MainAction.ApplyImport(text)) },
-                enabled = kind != null && kind != ImportKind.Invalid,
-            )
+            if (kind is ImportKind.Subscription) {
+                Text(
+                    stringResource(R.string.home_add_rules_note),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
     ImportGroups(onAction)
@@ -208,34 +218,5 @@ private fun FrostModalScope.AddWaysContent(
             onClick = { onNavigate(MainDestination.BackupRestore) },
             iconRes = MainDestination.BackupRestore.iconRes,
         )
-    }
-}
-
-/** "Menu": subscriptions, connection and service screens; importing lives in "Add". */
-@Composable
-private fun FrostModalScope.MoreSheetContent(
-    onAction: (MainAction) -> Unit,
-    onNavigate: (MainDestination) -> Unit,
-    onAdd: () -> Unit,
-) {
-    menuModalGroups().forEach { group ->
-        FrostModalGroup(stringResource(group.titleRes)) {
-            group.items.forEach { item ->
-                val destination = item.destination
-                when {
-                    destination != null -> FrostModalItem(
-                        stringResource(destination.labelRes),
-                        onClick = { onNavigate(destination) },
-                        iconRes = destination.iconRes,
-                    )
-                    item == HomeMenuItem.UpdateAll -> FrostModalItem(
-                        stringResource(R.string.home_update_all),
-                        onClick = { onAction(MainAction.UpdateGroupSubscription(ALL_SUBSCRIPTIONS_ID)) },
-                        iconRes = R.drawable.ic_refresh_24dp,
-                    )
-                    else -> FrostModalItem(stringResource(R.string.home_menu_add), onClick = onAdd, iconRes = R.drawable.ic_add_24dp)
-                }
-            }
-        }
     }
 }

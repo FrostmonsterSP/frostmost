@@ -11,13 +11,20 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.toSize
+import pro.depworks.frostmost.ui.main.scene.rememberSceneBackdrop
+import pro.depworks.frostmost.ui.compose.ThemeManager
+import pro.depworks.frostmost.ui.compose.LocalFrostBackdrop
 import pro.depworks.frostmost.handler.SubscriptionInfoParser
 import pro.depworks.frostmost.ui.compose.FrostConfirmModal
 import pro.depworks.frostmost.ui.compose.FrostModal
@@ -57,15 +64,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.CompositionLocalProvider
 import pro.depworks.frostmost.ui.compose.FrostWindowClass
+import pro.depworks.frostmost.ui.compose.FrostWindowColors
 import pro.depworks.frostmost.ui.compose.LocalFrostWindowClass
 import pro.depworks.frostmost.ui.compose.frostWindowClass
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,7 +82,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalConfiguration
@@ -92,18 +97,18 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostSurface
 import pro.depworks.frostmost.ui.compose.FrostSurfaceColors
 import pro.depworks.frostmost.ui.compose.FrostSpacing
-import pro.depworks.frostmost.ui.compose.FrostPrimaryButton
 import pro.depworks.frostmost.ui.compose.HomeMotionEmphasisColorSpec
 import pro.depworks.frostmost.ui.compose.LocalDarkTheme
+import pro.depworks.frostmost.ui.compose.LocalFrostWindowColors
 import pro.depworks.frostmost.ui.compose.LocalStatusColors
 import pro.depworks.frostmost.ui.compose.frostActionColors
+import pro.depworks.frostmost.ui.compose.frostNeutralWindowColors
 import pro.depworks.frostmost.ui.compose.frostPageColors
 import pro.depworks.frostmost.ui.compose.frostRaisedColors
 
@@ -126,21 +131,36 @@ internal fun HomeScreen(
     onAction: (MainAction) -> Unit,
     onNavigate: (MainDestination) -> Unit,
     onEditSubscription: (String) -> Unit,
+    /** The rules and the apps belong to a group, so their screens open for one. */
+    onOpenForGroup: (MainDestination, groupId: String) -> Unit,
+    onAddRoutingRule: (groupId: String) -> Unit,
 ) {
-    val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+    val latest = mainViewModel.uiState.collectAsStateWithLifecycle()
+    // This page shows no progress of a server check, which changes many times a second.
+    val uiState by remember {
+        derivedStateOf {
+            latest.value.let { if (it.status is MainStatus.TestProgress) it.copy(status = MainStatus.Testing) else it }
+        }
+    }
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
     val cards = remember(uiState.groups, uiState.subscriptionUrls) {
         buildHomeCards(uiState.groups, uiState.subscriptionUrls, System.currentTimeMillis())
     }
     val shownId = displayedCardId(cards, uiState.selectedGroupId)
     val card = cards.firstOrNull { it.id == shownId }
-    val selectedRows by remember(uiState.selectedGroupId) {
+    val servers = remember(uiState.selectedGroupId) {
         mainViewModel.serverGroupState(uiState.selectedGroupId)
     }.collectAsStateWithLifecycle()
-    val serverName = selectedRows.rows.firstOrNull { it.guid == uiState.selectedGuid }?.remarks
+    // Name and ping of the chosen server alone: the other rows change during a check too.
+    val chosenServer by remember(servers, uiState.selectedGuid) {
+        derivedStateOf {
+            servers.value.rows.firstOrNull { it.guid == uiState.selectedGuid }?.let { it.remarks to it.testDelayMillis }
+        }
+    }
+    val serverName = chosenServer?.first
     // The ping of the chosen server as last measured, so the card shows a value without waiting for
     // a test run from this screen. A fresh test of the current server replaces it.
-    val storedDelay = selectedRows.rows.firstOrNull { it.guid == uiState.selectedGuid }?.testDelayMillis
+    val storedDelay = chosenServer?.second
     val delay = (uiState.status as? MainStatus.ConnectionTest)?.result?.delayMillis
         ?: storedDelay?.takeIf { it > 0L }
     val connection = HomeConnection(
@@ -157,6 +177,7 @@ internal fun HomeScreen(
     )
 
     val dark = LocalDarkTheme.current
+    val storedScene by ThemeManager.homeScene.collectAsStateWithLifecycle()
     val accent = card?.let { Color(accentColor(it.accent, dark)) } ?: MaterialTheme.colorScheme.primary
     val neutralPage = frostPageColors()
     val lit = card != null && connection.status.isLit
@@ -172,9 +193,14 @@ internal fun HomeScreen(
     val flooded by remember { derivedStateOf { flood.value >= FLOOD_TURN } }
     val onAccent = flooded && supportsHomeAccentColors(filled)
     val page = if (flooded) FrostSurfaceColors(filled, readableHomeText(ACCENT_ON_PAGE, filled)) else neutralPage
-    val rail by animateColorAsState(page.container, HomeMotionEmphasisColorSpec, label = "homeRailColor")
+    // A screen is filled with the colour of the subscription it is about, any other with the one of the app.
+    val brand = brandAccent()
+    val screenAccent = cards.firstOrNull { it.id == navigator.group }?.let { Color(accentColor(it.accent, dark)) } ?: brand
+    val atHome = navigator.isHome
+    val shownPage = if (atHome) page else FrostSurfaceColors(screenAccent, ACCENT_ON_PAGE)
+    val rail = animateColorAsState(shownPage.container, HomeMotionEmphasisColorSpec, label = "homeRailColor")
     val powerCentre = remember { mutableStateOf(Offset.Unspecified) }
-    SystemBarIcons(darkIcons = page.content.luminance() < 0.5f)
+    SystemBarIcons(darkIcons = shownPage.content.luminance() < 0.5f)
 
     val snackbar = LocalAppSnackbar.current
     DisposableEffect(snackbar, navigator.selected) {
@@ -190,102 +216,123 @@ internal fun HomeScreen(
     val windowClass = with(LocalDensity.current) { frostWindowClass(windowSize.width.toDp()) }
     val wide = windowSize.width > windowSize.height
     val atBottom = with(LocalDensity.current) { homeBlocksAtBottom(windowSize.width.toDp(), windowSize.height.toDp()) }
-    var sheet by rememberSaveable { mutableStateOf<HomeSheet?>(null) }
-    // A clipboard, QR or file result arrives after the Add sheet closed: reopen it with the text and its type.
-    LaunchedEffect(uiState.importDraft) { if (uiState.importDraft != null) sheet = HomeSheet.Add }
-    HomeSheetHost(
-        sheet = sheet,
-        onSheetChange = {
-            sheet = it
-            if (it != HomeSheet.Add) onAction(MainAction.ClearImportDraft)
-        },
-        pendingRules = uiState.pendingRules,
-        importDraft = uiState.importDraft,
-        importDraftFailure = uiState.importDraftFailure,
-        onAction = onAction,
-        onNavigate = onNavigate,
-    )
-
-    var choosingSubscription by rememberSaveable { mutableStateOf(false) }
-    if (choosingSubscription && cards.size > 1 && shownId != null) {
-        SubscriptionsWindow(
-            cards, shownId,
-            onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, shownId)) },
-            onDismiss = { choosingSubscription = false },
-        )
+    // A window takes the colours of the page under it. Without a card its accent is the one of the app.
+    val scheme = MaterialTheme.colorScheme
+    val danger = LocalStatusColors.current.danger
+    val windowAccent = if (card != null) accent else brand
+    val pageAccent = if (!atHome) screenAccent else filled.takeIf { onAccent }
+    val windowColors = remember(pageAccent, windowAccent, scheme, danger, dark) {
+        if (pageAccent != null) FrostWindowColors(homeWindowScheme(scheme, pageAccent, danger), pageAccent, onAccent = true)
+        else frostNeutralWindowColors(scheme, windowAccent, dark)
     }
+    val addLabelled = with(LocalDensity.current) { homeAddIsLabelled(windowSize.width.toDp(), fontScale) }
+    CompositionLocalProvider(
+        LocalFrostWindowClass provides windowClass,
+        LocalFrostWindowColors provides windowColors,
+        LocalFrostBackdrop provides rememberSceneBackdrop(),
+        LocalHomeAddLabelled provides addLabelled,
+    ) {
+        var sheet by rememberSaveable { mutableStateOf<HomeSheet?>(null) }
+        // A clipboard, QR or file result arrives after the Add sheet closed: reopen it with the text and its type.
+        LaunchedEffect(uiState.importDraft) { if (uiState.importDraft != null) sheet = HomeSheet.Add }
+        HomeSheetHost(
+            sheet = sheet,
+            onSheetChange = {
+                sheet = it
+                if (it != HomeSheet.Add) onAction(MainAction.ClearImportDraft)
+            },
+            pendingRules = uiState.pendingRules,
+            importDraft = uiState.importDraft,
+            importDraftFailure = uiState.importDraftFailure,
+            onAction = onAction,
+            onNavigate = onNavigate,
+        )
 
-    val dialogs = rememberHomeDialogs(onAction)
-    dialogs.Show(qrBitmap = uiState.shareQRCodeBitmap)
-
-    // Hosted here, not in the rows: the window and its search text outlive the page that opened them.
-    val displayedGroup = shownId ?: uiState.selectedGroupId
-    var serversWindowGroup by rememberSaveable { mutableStateOf<String?>(null) }
-    serversWindowGroup?.let { groupId ->
-        if (groupId == displayedGroup) {
-            ServersWindow(
-                groupId, mainViewModel, uiState.selectedGuid, uiState.isTesting, uiState.isRunning, dialogs, onAction,
-                staleSince = uiState.updateIssue?.takeIf { it.groupId == groupId },
-                onDismiss = { serversWindowGroup = null },
+        var choosingSubscription by rememberSaveable { mutableStateOf(false) }
+        if (choosingSubscription && shownId != null) {
+            SubscriptionsWindow(
+                cards, shownId,
+                onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, shownId)) },
+                onManage = { onNavigate(MainDestination.Subscriptions) },
+                onDismiss = { choosingSubscription = false },
             )
-        } else if (uiState.groups.isNotEmpty()) {
-            LaunchedEffect(groupId, displayedGroup) { serversWindowGroup = null }
         }
-    }
-    (uiState.importState as? HomeImportState.Confirm)?.let { HomeLinkConfirm(it, onAction) }
 
-    // By subscription id: a card swiped away must not leave its window over another one.
-    var messageWindow by rememberSaveable { mutableStateOf<String?>(null) }
-    if (messageWindow == card?.id.orEmpty()) {
-        FrostModal(title = stringResource(R.string.home_announce_title), onDismiss = { messageWindow = null }) {
-            val text = card?.announce ?: stringResource(R.string.home_announce_empty)
-            SelectionContainer { Text(text, style = MaterialTheme.typography.bodyLarge) }
+        val dialogs = rememberHomeDialogs(onAction)
+        dialogs.Show(qrBitmap = uiState.shareQRCodeBitmap)
+
+        // Hosted here, not in the rows: the window and its search text outlive the page that opened them.
+        val displayedGroup = shownId ?: uiState.selectedGroupId
+        var serversWindowGroup by rememberSaveable { mutableStateOf<String?>(null) }
+        serversWindowGroup?.let { groupId ->
+            if (groupId == displayedGroup) {
+                ServersWindow(
+                    groupId, mainViewModel, uiState.selectedGuid, uiState.isTesting, uiState.isRunning, dialogs, onAction,
+                    staleSince = uiState.updateIssue?.takeIf { it.groupId == groupId },
+                    onDismiss = { serversWindowGroup = null },
+                )
+            } else if (uiState.groups.isNotEmpty()) {
+                LaunchedEffect(groupId, displayedGroup) { serversWindowGroup = null }
+            }
         }
-    }
+        (uiState.importState as? HomeImportState.Confirm)?.let { HomeLinkConfirm(it, onAction) }
 
-    var showReason by rememberSaveable { mutableStateOf(false) }
-    uiState.connectionIssue?.takeIf { showReason }?.let { issue ->
-        IssueWindow(
-            issue = issue,
-            canUpdate = card != null && !card.isManual,
-            onUpdateAndRetry = { onAction(MainAction.UpdateAndRetry) },
-            onRetry = { onAction(MainAction.ToggleService) },
-            onOtherServer = { serversWindowGroup = displayedGroup },
-            onCopyReport = { onAction(MainAction.CopyIssueReport(issue)) },
-            onDismiss = { showReason = false },
-        )
-    }
-    if (uiState.vpnExplanation) {
-        FrostConfirmModal(
-            title = stringResource(R.string.home_permission_title),
-            message = stringResource(R.string.home_permission_text),
-            confirmLabel = stringResource(R.string.home_permission_continue),
-            onConfirm = { onAction(MainAction.RequestVpnPermission) },
-            onDismiss = { onAction(MainAction.DismissVpnExplanation) },
-        )
-    }
+        // By subscription id: a card swiped away must not leave its window over another one.
+        var messageWindow by rememberSaveable { mutableStateOf<String?>(null) }
+        // The window hangs under the top bar, over the page: the picture and the card must not move for a message.
+        var topBar by remember { mutableStateOf<Rect?>(null) }
+        val bar = topBar
+        if (bar != null && messageWindow == card?.id.orEmpty()) {
+            FrostModal(
+                title = stringResource(R.string.home_announce_title),
+                onDismiss = { messageWindow = null },
+                anchor = bar,
+            ) {
+                val text = card?.announce ?: stringResource(R.string.home_announce_empty)
+                SelectionContainer { Text(text, style = MaterialTheme.typography.bodyLarge) }
+            }
+        }
 
-    // Nobody asked for this window, so it waits for the home screen and for the windows the user opened.
-    uiState.appUpdate?.let { offer ->
-        val free = navigator.selected == null && sheet == null && serversWindowGroup == null && !dialogs.isOpen && !showReason &&
-            !choosingSubscription && messageWindow == null && !uiState.vpnExplanation &&
-            uiState.shareQRCodeBitmap == null && uiState.pendingRules == null &&
-            uiState.importState is HomeImportState.Idle
-        if (free) AppUpdateWindow(offer, onAction)
-    }
+        var showReason by rememberSaveable { mutableStateOf(false) }
+        uiState.connectionIssue?.takeIf { showReason }?.let { issue ->
+            IssueWindow(
+                issue = issue,
+                canUpdate = card != null && !card.isManual,
+                onUpdateAndRetry = { onAction(MainAction.UpdateAndRetry) },
+                onRetry = { onAction(MainAction.ToggleService) },
+                onOtherServer = { serversWindowGroup = displayedGroup },
+                onCopyReport = { onAction(MainAction.CopyIssueReport(issue)) },
+                onDismiss = { showReason = false },
+            )
+        }
+        if (uiState.vpnExplanation) {
+            FrostConfirmModal(
+                title = stringResource(R.string.home_permission_title),
+                message = stringResource(R.string.home_permission_text),
+                confirmLabel = stringResource(R.string.home_permission_continue),
+                onConfirm = { onAction(MainAction.RequestVpnPermission) },
+                onDismiss = { onAction(MainAction.DismissVpnExplanation) },
+            )
+        }
 
-    CompositionLocalProvider(LocalFrostWindowClass provides windowClass) {
+        // Nobody asked for this window, so it waits for the home screen and for the windows the user opened.
+        uiState.appUpdate?.let { offer ->
+            val free = navigator.selected == null && sheet == null && serversWindowGroup == null && !dialogs.isOpen && !showReason &&
+                !choosingSubscription && messageWindow == null && !uiState.vpnExplanation &&
+                uiState.shareQRCodeBitmap == null && uiState.pendingRules == null &&
+                uiState.importState is HomeImportState.Idle
+            if (free) AppUpdateWindow(offer, onAction)
+        }
+
         FrostRailHost(
             wide = windowClass != FrostWindowClass.Compact,
             selected = navigator.selected,
-            connection = connection,
-            page = page.copy(container = rail),
-            accent = accent,
-            undoMillis = uiState.undoMillis,
-            onAction = onAction,
+            page = shownPage,
+            ground = { rail.value },
+            onAccent = pageAccent != null,
             onNavigate = { if (it == null) navigator.home() else onNavigate(it) },
         ) {
-            navigator.Content(uiState.selectedGuid.takeIf { uiState.isRunning }) {
+            navigator.Content(uiState.selectedGuid.takeIf { uiState.isRunning }, screenAccent) {
                 // Downloading replaces the page (never an empty home); first run shows only its form.
                 if (uiState.importState is HomeImportState.Downloading) {
                     HomeDownloading()
@@ -324,8 +371,8 @@ internal fun HomeScreen(
                     atBottom = atBottom,
                     wide = wide,
                     picture = { beside ->
-                        val kind = resolveScene(uiState.homeScene)
-                        if (kind != null && card != null) {
+                        val kind = resolveScene(storedScene)
+                        if (card != null) {
                             HomeScene(
                                 kind = kind,
                                 status = connection.status,
@@ -349,6 +396,7 @@ internal fun HomeScreen(
                     },
                     header = {
                         HomeTopBar(
+                            modifier = Modifier.onGloballyPositioned { topBar = Rect(it.positionOnScreen(), it.size.toSize()) },
                             page = page,
                             onAccent = onAccent,
                             onAdd = { sheet = HomeSheet.Add },
@@ -366,16 +414,15 @@ internal fun HomeScreen(
                             // The card on screen, so the list always matches it; with no card at all the
                             // stored selection is the only group there is to show.
                             groupId = displayedGroup,
-                            onOpenApps = { onNavigate(MainDestination.PerAppProxy) },
+                            onOpenApps = { onOpenForGroup(MainDestination.PerAppProxy, displayedGroup) },
+                            onOpenRouting = { onOpenForGroup(MainDestination.Routing, displayedGroup) },
                             // Routing needs a card: with no subscription there is no preset to change.
                             routingAvailable = card != null,
-                            preset = uiState.routingPreset,
-                            presetLoaded = uiState.routingPresetLoaded,
                             onAction = onAction,
                             mainViewModel = mainViewModel,
                             uiState = uiState,
                             dialogs = dialogs,
-                            onAddOwnRules = { sheet = HomeSheet.Add },
+                            onAddOwnRules = { onAddRoutingRule(displayedGroup) },
                             // The same flag every other block reads, passed rather than derived again:
                             // with the scheme's opaque surface the rows read as holes in the accent.
                             onAccent = onAccent,
@@ -418,37 +465,9 @@ internal fun HomeScreen(
 }
 
 /**
- * Keep the system icons readable against the current frame of the page. Both bars: the accent fills
- * the page behind the navigation buttons as well as behind the clock.
- */
-@Composable
-private fun SystemBarIcons(darkIcons: Boolean) {
-    val view = LocalView.current
-    val latestDark by rememberUpdatedState(LocalDarkTheme.current)
-    // SideEffect, not an effect keyed once: AppTheme resets the icons in its own SideEffect, and a
-    // child's SideEffect runs after the parent's in the same frame, so this one wins.
-    SideEffect {
-        val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
-        WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = darkIcons
-            isAppearanceLightNavigationBars = darkIcons
-        }
-    }
-    DisposableEffect(view) {
-        onDispose {
-            val window = (view.context as? android.app.Activity)?.window ?: return@onDispose
-            WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !latestDark
-                isAppearanceLightNavigationBars = !latestDark
-            }
-        }
-    }
-}
-
-/**
  * The name of the app, the menu, the bell of the provider's message and "Add". The state of the connection is the
- * card's to tell. The label of
- * "Add" gives way first; the name is only made smaller, and leaves when it does not fit even then.
+ * card's to tell. "Add" has its label only where [homeAddIsLabelled] allows it and the name fits beside it; the name is
+ * only made smaller, and leaves when it does not fit even then.
  */
 @Composable
 private fun HomeTopBar(
@@ -458,19 +477,20 @@ private fun HomeTopBar(
     onMore: () -> Unit,
     unread: Boolean,
     onMessage: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val name = stringResource(R.string.app_name)
     val full = MaterialTheme.typography.titleLarge
     val fit = rememberHomeTextFit()
     val addLabel = fit.width(stringResource(R.string.home_add), MaterialTheme.typography.labelMedium)
     val branded = LocalFrostWindowClass.current == FrostWindowClass.Compact
-    BoxWithConstraints {
+    BoxWithConstraints(modifier) {
         val room = maxWidth - FrostSpacing.screenH * 2 - FrostSpacing.touchTarget - FrostSpacing.m -
             (if (branded) FrostSpacing.touchTarget + FrostSpacing.m else 0.dp) -
             // The bell.
             (FrostSpacing.touchTarget + FrostSpacing.m)
         val addGrowth = ADD_GLYPH + FrostSpacing.xs + addLabel + FrostSpacing.m * 2 - FrostSpacing.touchTarget
-        val labelled = fit.width(name, full) + addGrowth <= room
+        val labelled = LocalHomeAddLabelled.current && fit.width(name, full) + addGrowth <= room
         val style = fit.shrunk(listOf(name), full, room)
         Row(
             Modifier
@@ -491,6 +511,18 @@ private fun HomeTopBar(
         }
     }
 }
+
+/** The narrowest window that writes "Add" out, at the normal text size. */
+private val ADD_LABEL_MIN_WIDTH = 720.dp
+
+/**
+ * Whether the buttons "Add" of the home screen and its windows are written out. A phone held upright, a small window on
+ * its side and large text get the icon alone, everywhere at once: large text makes a window as narrow as a smaller one.
+ */
+internal fun homeAddIsLabelled(windowWidth: Dp, fontScale: Float): Boolean = windowWidth / fontScale >= ADD_LABEL_MIN_WIDTH
+
+/** The answer of [homeAddIsLabelled] for the window of the app. */
+internal val LocalHomeAddLabelled = staticCompositionLocalOf { false }
 
 /** The glyph beside the "Add" label. */
 private val ADD_GLYPH = 18.dp
@@ -546,11 +578,7 @@ private fun HomeEmpty(onAdd: () -> Unit) {
     ) {
         Text(stringResource(R.string.home_empty), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.home_empty_hint), style = MaterialTheme.typography.bodyMedium)
-        FrostPrimaryButton(
-            label = stringResource(R.string.home_add),
-            icon = painterResource(R.drawable.ic_add_24dp),
-            onClick = onAdd,
-        )
+        AddButton(onAccent = false, labelled = LocalHomeAddLabelled.current, onClick = onAdd)
     }
 }
 

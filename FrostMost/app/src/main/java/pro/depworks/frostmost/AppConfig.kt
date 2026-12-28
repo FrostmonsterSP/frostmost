@@ -36,6 +36,9 @@ object AppConfig {
     const val PREF_VPN_MTU = "pref_vpn_mtu"
     const val PREF_ROUTING_DOMAIN_STRATEGY = "pref_routing_domain_strategy"
     const val PREF_ROUTING_RULESET = "pref_routing_ruleset"
+    /** One record per group, see GroupSettings. The common keys above are only read by a group that has none. */
+    const val PREF_GROUP_RULES_PREFIX = "pref_group_rules_"
+    const val PREF_GROUP_APPS_PREFIX = "pref_group_apps_"
     const val PREF_MUX_ENABLED = "pref_mux_enabled"
     const val PREF_MUX_CONCURRENCY = "pref_mux_concurrency"
     const val PREF_MUX_XUDP_CONCURRENCY = "pref_mux_xudp_concurrency"
@@ -82,6 +85,7 @@ object AppConfig {
     /** The dynamic port of the local proxy, chosen at a start of the core and read by every process. */
     const val PREF_RUNTIME_SOCKS_PORT = "runtime_socks_port"
     const val PREF_CHECK_UPDATE_PRE_RELEASE = "pref_check_update_pre_release"
+    const val PREF_APP_UPDATE_AUTO = "pref_app_update_auto"
     const val PREF_APP_UPDATE_OFFER = "pref_app_update_offer"
     const val PREF_APP_UPDATE_NOTIFIED = "pref_app_update_notified"
     const val PREF_APP_UPDATE_DISMISSED = "pref_app_update_dismissed"

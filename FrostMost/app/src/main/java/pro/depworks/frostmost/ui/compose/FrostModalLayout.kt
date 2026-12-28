@@ -10,7 +10,13 @@ import androidx.compose.ui.unit.dp
  * The threshold is the width of the app's window, not of the screen: a phone in a split screen or a
  * desktop window narrower than 600 dp gets the bottom form, a tablet the centred one.
  */
-enum class FrostModalPlacement { Bottom, Center }
+enum class FrostModalPlacement {
+    Bottom,
+    Center,
+
+    /** Under the part of the page the window belongs to, over everything below it. */
+    Top,
+}
 
 /** From this window width the modal opens in the centre and its items flow in two columns. */
 internal val FROST_MODAL_CENTER_MIN_WIDTH: Dp = 600.dp
@@ -24,6 +30,14 @@ internal const val FROST_MODAL_MAX_HEIGHT_FRACTION = 0.9f
 internal fun frostModalPlacement(windowWidth: Dp, alwaysCenter: Boolean): FrostModalPlacement =
     if (alwaysCenter || windowWidth >= FROST_MODAL_CENTER_MIN_WIDTH) FrostModalPlacement.Center
     else FrostModalPlacement.Bottom
+
+/**
+ * Whether the window is Material's bottom sheet, which a swipe down closes. A window with a text field never is, whether or
+ * not the field is empty: a drag must not throw the text away, and one form for the whole life of the window keeps the
+ * keyboard open at the first letter.
+ */
+internal fun frostModalIsSheet(placement: FrostModalPlacement, hasTextField: Boolean): Boolean =
+    placement == FrostModalPlacement.Bottom && !hasTextField
 
 internal fun frostModalColumns(windowWidth: Dp): Int =
     if (windowWidth >= FROST_MODAL_CENTER_MIN_WIDTH) 2 else 1
@@ -39,6 +53,9 @@ internal enum class FrostModalKind(val alwaysCenter: Boolean, val dismissOnScrim
     Confirm(alwaysCenter = true, dismissOnScrimTap = true),
     Input(alwaysCenter = false, dismissOnScrimTap = false),
     Qr(alwaysCenter = false, dismissOnScrimTap = true),
+
+    /** A text to read, opened by a control of the top bar. */
+    Message(alwaysCenter = false, dismissOnScrimTap = true),
 }
 
 /** A window holding text the user typed keeps the scrim from closing it; any other window closes on it. */

@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.lifecycleScope
+import pro.depworks.frostmost.ui.base.EXTRA_SUBSCRIPTION_ID
 import pro.depworks.frostmost.FrostMostApplication
 import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.BuildConfig
@@ -31,7 +32,9 @@ import pro.depworks.frostmost.ui.backup.BackupActivity
 import pro.depworks.frostmost.ui.base.HelperBaseComponentActivity
 import pro.depworks.frostmost.ui.checkupdate.CheckUpdateActivity
 import pro.depworks.frostmost.ui.logcat.LogcatActivity
+import pro.depworks.frostmost.ui.base.EXTRA_GROUP_ID
 import pro.depworks.frostmost.ui.perappproxy.PerAppProxyActivity
+import pro.depworks.frostmost.ui.routing.RoutingEditActivity
 import pro.depworks.frostmost.ui.routing.RoutingSettingActivity
 import pro.depworks.frostmost.ui.server.ProfileEditorResult
 import pro.depworks.frostmost.ui.server.ServerCustomConfigActivity
@@ -48,7 +51,6 @@ import pro.depworks.frostmost.ui.server.ServerWireguardActivity
 import pro.depworks.frostmost.ui.settings.SettingsActivity
 import pro.depworks.frostmost.ui.subscription.SubEditActivity
 import pro.depworks.frostmost.ui.subscription.SubSettingActivity
-import pro.depworks.frostmost.ui.userasset.UserAssetActivity
 import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
 import kotlinx.coroutines.Dispatchers
@@ -95,6 +97,10 @@ class MainActivity : HelperBaseComponentActivity() {
         val restart = SettingsChangeManager.consumeRestartService()
         val refresh = SettingsChangeManager.consumeSetupGroupTab()
         mainViewModel.refreshUiSettings()
+        // Only "Manual" has servers to edit, so a saved one is seen there.
+        if (action == ProfileEditorResult.ACTION_SAVED) {
+            mainViewModel.onAction(MainAction.SelectGroup(AppConfig.DEFAULT_SUBSCRIPTION_ID))
+        }
         if (refresh || action != null) mainViewModel.onAction(MainAction.RefreshGroups)
         if (restart || savedSelection || data?.getBooleanExtra(ProfileEditorResult.EXTRA_RESTART_SERVICE, false) == true) {
             LauncherManager.restartService(this)
@@ -183,12 +189,20 @@ class MainActivity : HelperBaseComponentActivity() {
             },
             onNavigate = { route -> navigateTo(route) },
             onEditSubscription = { id -> editSubscription(id) },
+            onOpenForGroup = { route, groupId -> navigateTo(route, groupId) },
+            onAddRoutingRule = { groupId -> addRoutingRule(groupId) },
         )
     }
 
     /** "Configure" uses the existing subscription editor in this first version. */
     private fun editSubscription(subId: String) {
-        navigator?.open(Intent(this, SubEditActivity::class.java).putExtra("subId", subId), MainDestination.Subscriptions)
+        navigator?.open(Intent(this, SubEditActivity::class.java).putExtra(EXTRA_SUBSCRIPTION_ID, subId), MainDestination.Subscriptions)
+    }
+
+    /** The rule editor over the list of rules, so the saved rule is seen among the others. */
+    private fun addRoutingRule(groupId: String) {
+        navigateTo(MainDestination.Routing, groupId)
+        navigator?.open(Intent(this, RoutingEditActivity::class.java).putExtra(EXTRA_GROUP_ID, groupId))
     }
 
     private fun shareToClipboard(guid: String): Boolean =
@@ -210,18 +224,20 @@ class MainActivity : HelperBaseComponentActivity() {
         Utils.openUri(this, safeUrl)
     }
 
-    private fun navigateTo(destination: MainDestination) {
+    private fun navigateTo(destination: MainDestination, groupId: String? = null) {
         val intent = when (destination) {
             MainDestination.Subscriptions -> Intent(this, SubSettingActivity::class.java)
             MainDestination.PerAppProxy -> Intent(this, PerAppProxyActivity::class.java)
             MainDestination.Routing -> Intent(this, RoutingSettingActivity::class.java)
-            MainDestination.UserAssets -> Intent(this, UserAssetActivity::class.java)
             MainDestination.Settings -> Intent(this, SettingsActivity::class.java)
+            MainDestination.Appearance ->
+                Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_APPEARANCE_ONLY, true)
             MainDestination.Logcat -> Intent(this, LogcatActivity::class.java)
             MainDestination.CheckUpdate -> Intent(this, CheckUpdateActivity::class.java)
             MainDestination.BackupRestore -> Intent(this, BackupActivity::class.java)
             MainDestination.About -> Intent(this, AboutActivity::class.java)
         }
+        if (groupId != null) intent.putExtra(EXTRA_GROUP_ID, groupId)
         navigator?.open(intent, destination)
     }
 
@@ -303,7 +319,9 @@ class MainActivity : HelperBaseComponentActivity() {
                 putExtra("createConfigType", createConfigType)
             }
         }.apply {
-            putExtra("subscriptionId", mainViewModel.uiState.value.selectedGroupId)
+            // What the user adds never goes into a subscription, whichever card is open.
+            putExtra("subscriptionId", AppConfig.DEFAULT_SUBSCRIPTION_ID)
+            putExtra(ServerGroupActivity.EXTRA_MEMBERS_OF, mainViewModel.uiState.value.selectedGroupId)
         }
         navigator?.open(intent, MainDestination.Subscriptions)
     }
@@ -358,7 +376,6 @@ class MainActivity : HelperBaseComponentActivity() {
             putExtra("guid", guid)
             putExtra("isRunning", mainViewModel.uiState.value.isRunning)
             putExtra("createConfigType", profile.configType.value)
-            putExtra("subscriptionId", mainViewModel.uiState.value.selectedGroupId)
         }
         navigator?.open(intent, MainDestination.Subscriptions)
     }

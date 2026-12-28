@@ -20,6 +20,8 @@ import pro.depworks.frostmost.util.Utils
  * Most protocol builders mirror the previous *Fmt.toOutbound behavior.
  */
 object CoreOutboundBuilder {
+    private const val DEFAULT_MUX_CONCURRENCY = 8
+
 
     /** Dispatches a profile to protocol-specific outbound builder. */
     fun convert(profileItem: ProfileItem): OutboundBean? {
@@ -59,17 +61,21 @@ object CoreOutboundBuilder {
                 muxEnabled = false
             }
 
-            if (muxEnabled) {
-                outbound.mux?.enabled = true
-                outbound.mux?.concurrency = MmkvManager.decodeSettingsString(AppConfig.PREF_MUX_CONCURRENCY, "8").orEmpty().toInt()
-                outbound.mux?.xudpConcurrency = MmkvManager.decodeSettingsString(AppConfig.PREF_MUX_XUDP_CONCURRENCY, AppConfig.DEFAULT_MUX_XUDP_CONCURRENCY).orEmpty().toInt()
-                outbound.mux?.xudpProxyUDP443 = MmkvManager.decodeSettingsString(AppConfig.PREF_MUX_XUDP_QUIC, "reject")
-                if (protocol.equals(EConfigType.VLESS.name, true) && outbound.settings?.flow?.isNotEmpty() == true) {
-                    outbound.mux?.concurrency = -1
-                }
+            outbound.settings?.multiplex = if (muxEnabled) {
+                // XTLS Vision owns the TCP stream, so with a flow only UDP can be multiplexed.
+                val hasFlow = protocol.equals(EConfigType.VLESS.name, true) && !outbound.settings?.flow.isNullOrEmpty()
+                val concurrency = MmkvManager.decodeSettingsString(AppConfig.PREF_MUX_CONCURRENCY, "8").orEmpty().toInt()
+                val xudpConcurrency = MmkvManager.decodeSettingsString(
+                    AppConfig.PREF_MUX_XUDP_CONCURRENCY,
+                    AppConfig.DEFAULT_MUX_XUDP_CONCURRENCY,
+                ).orEmpty().toInt()
+                buildMultiplex(
+                    concurrency = if (hasFlow) -1 else concurrency,
+                    xudpConcurrency = xudpConcurrency,
+                    xudpProxyUDP443 = MmkvManager.decodeSettingsString(AppConfig.PREF_MUX_XUDP_QUIC, "reject"),
+                )
             } else {
-                outbound.mux?.enabled = false
-                outbound.mux?.concurrency = -1
+                null
             }
 
         } catch (e: Exception) {
@@ -77,6 +83,21 @@ object CoreOutboundBuilder {
             return false
         }
         return true
+    }
+
+    /**
+     * The core's `multiplex` for the stored pool sizes, or null when both pools are off. A negative size turns a pool
+     * off; a TCP size of 0 has always meant [DEFAULT_MUX_CONCURRENCY].
+     */
+    internal fun buildMultiplex(
+        concurrency: Int,
+        xudpConcurrency: Int,
+        xudpProxyUDP443: String?,
+    ): OutboundBean.OutSettingsBean.MultiplexBean? {
+        val tcp = if (concurrency == 0) DEFAULT_MUX_CONCURRENCY else concurrency.coerceAtLeast(0)
+        val udp = xudpConcurrency.coerceAtLeast(0)
+        if (tcp == 0 && udp == 0) return null
+        return OutboundBean.OutSettingsBean.MultiplexBean(tcp, udp, xudpProxyUDP443)
     }
 
     /** Creates an initial outbound template for a protocol type. */
