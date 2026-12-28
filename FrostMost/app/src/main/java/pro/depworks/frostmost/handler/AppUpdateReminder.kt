@@ -13,6 +13,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkerParameters
 import androidx.work.multiprocess.RemoteWorkManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.BuildConfig
 import pro.depworks.frostmost.R
@@ -20,16 +22,18 @@ import pro.depworks.frostmost.dto.AppUpdateOffer
 import pro.depworks.frostmost.dto.CheckUpdateResult
 import pro.depworks.frostmost.dto.ReleaseManifest
 import pro.depworks.frostmost.enums.NotificationChannelType
+import pro.depworks.frostmost.helper.MessageHelper
 import pro.depworks.frostmost.helper.NotificationHelper
 import pro.depworks.frostmost.receiver.AppUpdateDismissReceiver
 import pro.depworks.frostmost.ui.checkupdate.CheckUpdateActivity
 import pro.depworks.frostmost.util.JsonUtil
 import pro.depworks.frostmost.util.LogUtil
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
 
 /**
- * Tells the user about a new release: a check together with the subscription in use, or a daily one, one
- * notification per version and the window on the home screen. [UpdateCheckerManager] finds and downloads
+ * Tells the user about a new release: a check together with the subscription in use, or a daily one, then the window
+ * when the app is on the screen, or one notification per version when it is not. [UpdateCheckerManager] finds and downloads
  * releases; this object owns only what was found last and what the user answered, so a refusal in either place
  * counts in both.
  */
@@ -37,6 +41,8 @@ object AppUpdateReminder {
     private const val WORK_NAME = "app_update_check"
     private const val INTERVAL_HOURS = 24L
     private const val MAX_ATTEMPTS = 3
+    /** Android holds back the broadcasts of an app in the background; such an app shows no window anyway. */
+    private const val SCREEN_ANSWERS_MS = 3_000L
     private val REFUSAL_LASTS_MS = TimeUnit.DAYS.toMillis(7)
 
     /**
@@ -143,6 +149,32 @@ object AppUpdateReminder {
     }
 
     /**
+     * The check for a user who has just pressed "Update": a former answer about the release is void, so [pendingOffer]
+     * has it again. It stays void until the next answer, or the window would vanish when the screen is turned.
+     */
+    suspend fun checkAsked(context: Context) {
+        checkNow(context)
+        forgetAnswer()
+    }
+
+    internal fun forgetAnswer() {
+        MmkvManager.encodeSettings(AppConfig.PREF_APP_UPDATE_DISMISSED, "")
+        acceptedVersion = null
+    }
+
+    /** [checkAsked] for a screen that is not the home one: the window is told to look for the offer. */
+    suspend fun checkAskedAndShow(context: Context) {
+        try {
+            checkAsked(context)
+            MessageHelper.sendMsg2UI(context, AppConfig.MSG_APP_UPDATE_FOUND, "")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "App update check with the subscriptions failed", e)
+        }
+    }
+
+    /**
      * Part of the automatic update of the subscription [subId]: the one in use brings the check of the app with it.
      * A failure is left to the next update, because a retry would download the subscription again.
      */
@@ -176,12 +208,23 @@ object AppUpdateReminder {
     internal fun shouldNotify(offer: AppUpdateOffer?, notifiedVersion: String?): Boolean =
         offer != null && offer.version != notifiedVersion
 
-    private fun notifyOnce(context: Context) {
+    /** Whether the app is on the screen and shows the window there. This check may run in another process. */
+    private suspend fun isShownInApp(context: Context): Boolean = withTimeoutOrNull(SCREEN_ANSWERS_MS) {
+        suspendCancellableCoroutine { answer ->
+            MessageHelper.sendMsg2UIForResult(context, AppConfig.MSG_APP_UPDATE_FOUND, "") {
+                if (answer.isActive) answer.resume(it)
+            }
+        }
+    } == true
+
+    private suspend fun notifyOnce(context: Context) {
         val offer = pendingOffer(context)
         if (offer == null) {
             cancelNotification(context)
             return
         }
+        // Not recorded as notified: an app closed without an answer still gets its notification.
+        if (isShownInApp(context)) return
         val notified = MmkvManager.decodeSettingsString(AppConfig.PREF_APP_UPDATE_NOTIFIED)
         if (!shouldNotify(offer, notified)) return
         // Not recorded as shown, so the notification still comes once the user allows it.

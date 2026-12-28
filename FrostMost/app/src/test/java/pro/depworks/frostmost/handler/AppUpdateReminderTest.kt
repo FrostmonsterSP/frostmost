@@ -73,6 +73,14 @@ class AppUpdateReminderTest : MmkvStorageTestCase() {
         )
     }
 
+    /** "Update" is a question of the user, so "Not now" said before does not answer it. */
+    @Test
+    fun askingForAnUpdateVoidsTheRefusal() {
+        AppUpdateReminder.storeRefusal(offer.version, NOW)
+        AppUpdateReminder.forgetAnswer()
+        assertEquals(offer, visible(offer, dismissed = MmkvManager.decodeSettingsString(AppConfig.PREF_APP_UPDATE_DISMISSED)))
+    }
+
     @Test
     fun anAcceptedBuildIsNotOfferedOverItsOwnDownload() {
         assertNull(visible(offer, accepted = offer.version))

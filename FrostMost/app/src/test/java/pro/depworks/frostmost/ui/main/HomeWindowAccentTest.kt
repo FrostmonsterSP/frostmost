@@ -2,6 +2,7 @@ package pro.depworks.frostmost.ui.main
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -17,6 +18,8 @@ import pro.depworks.frostmost.R
 @Config(qualifiers = "ru-w411dp-h843dp-port-xhdpi")
 class HomeWindowAccentTest : HomeScreenTestCase() {
     private val accent = Color(accentColor(0, dark = false)).toArgb()
+
+    private val neutral = lightColorScheme().background.toArgb()
 
     /** The left edge of the open window, halfway between its rows and its side, near the bottom of the screen. */
     private fun edgeOfTheWindow(): Int = pictureOfTheWindow().run { getPixel(width / 40, height * 9 / 10) }
@@ -39,17 +42,17 @@ class HomeWindowAccentTest : HomeScreenTestCase() {
         compose.mainClock.advanceTimeBy(3000)
     }
 
-    /** The menu is a page of the app: the accent fills it whatever the page is, and the picture stands at its foot. */
+    /** The menu looks like the page under it, and the picture stands at its foot. */
     @Test
-    fun theMenuIsFilledWithTheAccentInEveryState() {
+    fun theMenuHasTheGroundOfThePageInEveryState() {
         showHome()
-        for (step in listOf({}, ::connect)) {
+        for ((ground, step) in listOf(neutral to {}, accent to ::connect)) {
             step()
             openMenu()
             val picture = pictureOfTheWindow()
             fun at(share: Float) = picture.getPixel(picture.width / 40, (picture.height * share).toInt())
-            assertEquals(accent, at(0.5f))
-            assertNotEquals("the picture", accent, at(0.97f))
+            assertEquals(ground, at(0.5f))
+            assertNotEquals("the picture", ground, at(0.97f))
             compose.onNodeWithContentDescription(text(R.string.action_close)).performClick()
             compose.mainClock.advanceTimeBy(1000)
         }
@@ -67,16 +70,23 @@ class HomeWindowAccentTest : HomeScreenTestCase() {
     fun aWindowOfADisconnectedPageStaysNeutral() {
         showHome()
         press(R.string.home_rules)
-        assertNotEquals(accent, edgeOfTheWindow())
+        assertEquals(neutral, edgeOfTheWindow())
     }
 
-    /** Its head is the accent all the same: that is what ties the window to the card. */
+    /** Its head was once the accent whatever the page was. */
     @Test
-    fun theHeadOfAWindowIsTheAccentWithoutAConnectionToo() {
+    fun theHeadOfAWindowIsTheAccentOnlyWhileConnected() {
         showHome()
-        press(R.string.home_rules)
-        val picture = pictureOfTheWindow()
-        assertEquals(true, (0 until picture.height).any { picture.getPixel(picture.width / 4, it) == accent })
+        fun headIsAccent(): Boolean {
+            press(R.string.home_rules)
+            val picture = pictureOfTheWindow()
+            return (0 until picture.height).any { picture.getPixel(picture.width / 40, it) == accent }
+        }
+        assertEquals(false, headIsAccent())
+        compose.onNodeWithContentDescription(text(R.string.action_close)).performClick()
+        compose.mainClock.advanceTimeBy(1000)
+        connect()
+        assertEquals(true, headIsAccent())
     }
 
     @Test

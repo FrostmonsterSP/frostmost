@@ -166,6 +166,7 @@ class MainViewModel(
     private fun handleServiceEvent(event: MainServiceEvent) {
         when (event) {
             MainServiceEvent.ProviderMessageChanged -> refreshSubscriptionInfo()
+            MainServiceEvent.AppUpdateFound -> refreshAppUpdate()
 
             MainServiceEvent.StateRunning -> {
                 switchModel.onRunning(true)
@@ -368,6 +369,7 @@ class MainViewModel(
             is MainAction.UpdateList -> updateList(action)
             is MainAction.ProtectList -> protectList(action)
             MainAction.RefreshAppUpdate -> refreshAppUpdate()
+            is MainAction.Visible -> dataSource.setVisible(action.visible)
             is MainAction.DismissAppUpdate -> dismissAppUpdate(action.version)
             MainAction.StartAppUpdate -> _uiState.update { it.copy(appUpdate = null) }
             is MainAction.RemoveServer -> removeServerAndRefresh(action.guid)

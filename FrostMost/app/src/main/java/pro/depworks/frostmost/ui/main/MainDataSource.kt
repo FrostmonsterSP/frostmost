@@ -114,7 +114,13 @@ interface MainDataSource : Closeable {
 
     /** Schedules the daily check for a new release of the app. */
     fun scheduleAppUpdateCheck()
-    /** Looks for a new release now, unless the user turned the automatic check off; [pendingAppUpdate] has the result. */
+    /** Whether the user sees the app: a release found meanwhile is offered in a window and not in a notification. */
+    fun setVisible(visible: Boolean)
+
+    /**
+     * Looks for a new release because the user asked for an update, unless the automatic check is off. [pendingAppUpdate]
+     * has the result, a refused release too.
+     */
     suspend fun checkAppUpdate()
     /** The release to offer on the home screen, or null when there is none or the user refused it. */
     fun pendingAppUpdate(): AppUpdateOffer?

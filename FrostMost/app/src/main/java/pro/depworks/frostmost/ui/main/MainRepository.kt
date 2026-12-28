@@ -1,5 +1,6 @@
 package pro.depworks.frostmost.ui.main
 
+import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -61,6 +62,9 @@ class MainRepository(
 
     override val mainServiceEvent: Flow<MainServiceEvent> = mainServiceEventChannel.receiveAsFlow()
 
+    @Volatile
+    private var isVisible = false
+
     private val serviceReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val safeIntent = intent ?: return
@@ -76,6 +80,11 @@ class MainRepository(
 
                 AppConfig.MSG_STATE_RELOADING -> MainServiceEvent.StateReloading
                 AppConfig.MSG_PROVIDER_MESSAGE_CHANGED -> MainServiceEvent.ProviderMessageChanged
+                AppConfig.MSG_APP_UPDATE_FOUND -> {
+                    // Whoever found it posts a notification only when no screen answers.
+                    if (isVisible && isOrderedBroadcast) resultCode = Activity.RESULT_OK
+                    MainServiceEvent.AppUpdateFound
+                }
                 AppConfig.MSG_STATE_RELOADED -> MainServiceEvent.StateReloaded
                 AppConfig.MSG_STATE_LOST -> MainServiceEvent.StateLost(
                     LostReason.fromCode(safeIntent.getStringExtra("content"))
@@ -346,7 +355,11 @@ class MainRepository(
 
     override fun scheduleAppUpdateCheck() = AppUpdateReminder.schedule(app)
 
-    override suspend fun checkAppUpdate() = AppUpdateReminder.checkNow(app)
+    override suspend fun checkAppUpdate() = AppUpdateReminder.checkAsked(app)
+
+    override fun setVisible(visible: Boolean) {
+        isVisible = visible
+    }
 
     override fun pendingAppUpdate(): AppUpdateOffer? = AppUpdateReminder.pendingOffer(app)
 

@@ -10,6 +10,7 @@ import pro.depworks.frostmost.dto.entities.SubscriptionCache
 import pro.depworks.frostmost.dto.entities.SubscriptionItem
 import pro.depworks.frostmost.extension.moveItem
 import pro.depworks.frostmost.handler.ProfileConfigManager
+import pro.depworks.frostmost.handler.AppUpdateReminder
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsChangeManager
 import pro.depworks.frostmost.handler.SettingsManager
@@ -97,6 +98,9 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
             autoTestAfterUpdateSubscription -> updateSubscriptionsMore()
             // If only update is enabled, perform local update with UI loading state
             updateSubscription -> updateSubscriptionsOnly()
+        }
+        if (updateSubscription || autoTestAfterUpdateSubscription) {
+            viewModelScope.launch(Dispatchers.IO) { AppUpdateReminder.checkAskedAndShow(app) }
         }
     }
 

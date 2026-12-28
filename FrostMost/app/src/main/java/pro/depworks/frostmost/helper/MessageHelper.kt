@@ -39,6 +39,22 @@ object MessageHelper {
         what: Int,
         content: Serializable,
         onResult: (handled: Boolean) -> Unit,
+    ) = sendForResult(ctx, AppConfig.BROADCAST_ACTION_SERVICE, what, content, onResult)
+
+    /** Asks the UI, which may be another process, and reports whether a visible screen took the message over. */
+    internal fun sendMsg2UIForResult(
+        ctx: Context,
+        what: Int,
+        content: Serializable,
+        onResult: (handled: Boolean) -> Unit,
+    ) = sendForResult(ctx, AppConfig.BROADCAST_ACTION_ACTIVITY, what, content, onResult)
+
+    private fun sendForResult(
+        ctx: Context,
+        action: String,
+        what: Int,
+        content: Serializable,
+        onResult: (handled: Boolean) -> Unit,
     ) {
         val resultReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
@@ -47,7 +63,7 @@ object MessageHelper {
         }
         try {
             ctx.sendOrderedBroadcast(
-                messageIntent(AppConfig.BROADCAST_ACTION_SERVICE, what, content),
+                messageIntent(action, what, content),
                 null,
                 resultReceiver,
                 null,
@@ -56,7 +72,7 @@ object MessageHelper {
                 null,
             )
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to send ordered message to service", e)
+            LogUtil.e(AppConfig.TAG, "Failed to send ordered message with action: $action", e)
             onResult(false)
         }
     }

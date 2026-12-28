@@ -170,6 +170,8 @@ sealed interface MainAction {
 
     /** The app came to the foreground: reads the offer again, as the notification may have been answered. */
     data object RefreshAppUpdate : MainAction
+    /** The app came to the foreground or left it. */
+    data class Visible(val visible: Boolean) : MainAction
     data class DismissAppUpdate(val version: String) : MainAction
     /** Opens the update screen, which starts the download at once. */
     data object StartAppUpdate : MainAction

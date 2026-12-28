@@ -118,8 +118,14 @@ class MainActivity : HelperBaseComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        mainViewModel.onAction(MainAction.Visible(true))
         mainViewModel.onAction(MainAction.RefreshAppUpdate)
         mainViewModel.onAction(MainAction.RecheckServer)
+    }
+
+    override fun onStop() {
+        mainViewModel.onAction(MainAction.Visible(false))
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -182,7 +188,8 @@ class MainActivity : HelperBaseComponentActivity() {
                     is MainAction.CopyIssueReport -> copyIssueReport(action.issue)
                     MainAction.StartAppUpdate -> {
                         mainViewModel.onAction(action)
-                        navigator?.open(CheckUpdateActivity.installIntent(this), MainDestination.CheckUpdate)
+                        // Over an open screen, not instead of it: a form there may hold unsaved text.
+                        navigator?.let { it.open(CheckUpdateActivity.installIntent(this), MainDestination.CheckUpdate.takeIf { _ -> it.isHome }) }
                     }
                     else -> mainViewModel.onAction(action)
                 }

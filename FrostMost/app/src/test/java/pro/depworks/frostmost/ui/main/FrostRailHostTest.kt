@@ -61,20 +61,29 @@ class FrostRailHostTest : ComposeTestCase() {
         compose.onNodeWithContentDescription(text(R.string.rail_home)).assertIsDisplayed().assertIsSelected()
     }
 
-    /** The closed rail does not scroll, so on the lowest phone all of its buttons share the height. */
+    /** Every button of the closed rail can be reached and is high enough for a finger. */
     @Test
-    fun theLastButtonsStandAtTheBottomOfTheClosedRail() {
+    fun theClosedRailShowsEveryScreen() {
         show(selected = null)
-        val height = compose.onRoot().fetchSemanticsNode().size.height
-        val nodes = listOf(R.string.settings_section_view, R.string.title_logcat, R.string.title_about)
-            .map { compose.onNodeWithContentDescription(text(it)).assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
-        assertEquals("in one column, in order", nodes.sortedBy { it.top }, nodes)
-        assertEquals("the last one is at the edge", true, height - nodes.last().bottom < 20 * compose.activity.resources.displayMetrics.density)
-        val settings = compose.onNodeWithContentDescription(text(R.string.title_settings)).fetchSemanticsNode().boundsInRoot
-        assertEquals("clear of the first ones", true, settings.bottom < nodes.first().top)
-
-        compose.onNodeWithContentDescription(text(R.string.title_logcat)).performClick()
+        val density = compose.activity.resources.displayMetrics.density
+        val nodes = railScreens.map { compose.onNodeWithContentDescription(label(it)).performScrollTo().assertIsDisplayed().fetchSemanticsNode() }
+        assertEquals(true, nodes.all { it.size.height >= 40 * density - 1 })
+        compose.onNodeWithContentDescription(text(R.string.title_logcat)).performScrollTo().performClick()
         assertEquals(listOf<MainDestination?>(MainDestination.Logcat), opened)
+    }
+
+    /** The menu of a phone has them as tiles. */
+    @Test
+    fun theOpenMenuHasTheCommandsToo() {
+        show(selected = null)
+        for ((command, name) in listOf(R.string.home_update_all to "update", R.string.home_menu_add to "add")) {
+            compose.onNodeWithContentDescription(text(command)).assertDoesNotExist()
+            openMenu()
+            compose.onNodeWithContentDescription(text(command)).performScrollTo().performClick()
+            compose.waitForIdle()
+            assertEquals(name, commands.last())
+            compose.onNodeWithContentDescription(text(command)).assertDoesNotExist()
+        }
     }
 
     /** The items jumped up when a section added a button under them, and again when the menu opened. */
@@ -100,17 +109,18 @@ class FrostRailHostTest : ComposeTestCase() {
     }
 
     @Test
-    fun theOpenMenuOverANeutralPageHasTheAccentInItsHeadOnly() {
+    fun theOpenMenuOverANeutralPageIsNeutral() {
         show(selected = null, page = FrostSurfaceColors(Color.White, Color.Black), onAccent = false)
         openMenu()
         val pixels = compose.onRoot().captureToImage().toPixelMap()
-        assertEquals(accent, pixels[4, 4])
-        assertNotEquals(accent, pixels[4, pixels.height / 2])
+        assertNotEquals(accent, pixels[4, 4])
+        assertEquals(Color.White, pixels[4, pixels.height - 4])
     }
 
-    private fun places() = (railPrimary + railBottom).map { destination ->
-        val label = text(destination?.labelRes ?: R.string.rail_home)
-        compose.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot.top
+    private fun label(destination: MainDestination?) = text(destination?.menuLabelRes ?: R.string.rail_home)
+
+    private fun places() = railScreens.map { destination ->
+        compose.onNodeWithContentDescription(label(destination)).fetchSemanticsNode().boundsInRoot.top
     }
 
     private fun openMenu() {
@@ -119,6 +129,7 @@ class FrostRailHostTest : ComposeTestCase() {
     }
 
     private val opened = mutableListOf<MainDestination?>()
+    private val commands = mutableListOf<String>()
 
     private fun show(
         selected: MainDestination?,
@@ -143,6 +154,8 @@ class FrostRailHostTest : ComposeTestCase() {
                             page = page,
                             onAccent = onAccent,
                             onNavigate = { opened += it },
+                            onUpdateAll = { commands += "update" },
+                            onAdd = { commands += "add" },
                         ) {}
                     }
                 }

@@ -208,6 +208,8 @@ object AppConfig {
     const val MSG_MEASURE_CONFIG_FINISH = 74
 
     const val MSG_PROVIDER_MESSAGE_CHANGED = 82
+    /** A check found a release to offer; the open home screen answers that it shows it. */
+    const val MSG_APP_UPDATE_FOUND = 83
     const val MSG_SUB_UPDATE_START = 8
     const val MSG_SUB_UPDATE_CANCEL = 81
 

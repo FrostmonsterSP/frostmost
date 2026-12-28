@@ -44,7 +44,7 @@ internal enum class HomeSheet(val keepsInput: Boolean) {
 }
 
 /** Group id the repository uses for "update all subscriptions". */
-private const val ALL_SUBSCRIPTIONS_ID = ""
+internal const val ALL_SUBSCRIPTIONS_ID = ""
 
 /** The five presets in the order the sheet lists them. */
 internal val RULE_PRESETS = listOf(

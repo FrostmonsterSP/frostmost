@@ -12,14 +12,17 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import pro.depworks.frostmost.handler.AppLocaleManager
 import pro.depworks.frostmost.ui.compose.AppTheme
 import pro.depworks.frostmost.ui.compose.FrostSpacing
-import pro.depworks.frostmost.ui.main.AccentPage
-import pro.depworks.frostmost.ui.main.SystemBarIcons
+import pro.depworks.frostmost.ui.compose.LocalDarkTheme
+import pro.depworks.frostmost.ui.compose.frostNeutralWindowColors
+import pro.depworks.frostmost.ui.main.SectionPage
 import pro.depworks.frostmost.ui.main.brandAccent
 
 abstract class BaseComponentActivity : AppCompatActivity() {
@@ -40,8 +43,11 @@ abstract class BaseComponentActivity : AppCompatActivity() {
                 if (drawsToSideEdges) {
                     ScreenContent()
                 } else {
-                    AccentPage(brandAccent()) {
-                        SystemBarIcons(darkIcons = false)
+                    // Opened from outside of the app, where nothing knows about the connection: the page of the theme.
+                    val scheme = MaterialTheme.colorScheme
+                    val accent = brandAccent()
+                    val dark = LocalDarkTheme.current
+                    SectionPage(remember(scheme, accent, dark) { frostNeutralWindowColors(scheme, accent, dark) }) {
                         Box(
                             Modifier
                                 .fillMaxSize()

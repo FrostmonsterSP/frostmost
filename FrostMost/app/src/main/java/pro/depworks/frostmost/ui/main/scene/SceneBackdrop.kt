@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.LayoutDirection
@@ -55,9 +56,22 @@ internal class QuietInk(private val accent: Color, mark: SceneMark, private val 
     override fun ray(share: Int, stop: Int, lit: Float): Color = plate.copy(alpha = stop / 2f)
 }
 
+/** The most of the accent a picture behind text adds to a neutral page: a title is unreadable on the whole of it. */
+private const val NEUTRAL_SHARE = 0.6f
+
+/** The tones of the picture of a disconnected home screen, quieter: a neutral [ground] a little closer to the [accent]. */
+internal class NeutralQuietInk(ground: Color, accent: Color, mark: SceneMark) :
+    SceneInk(mixColor(ground, accent, NEUTRAL_SHARE), ground, dark = ground.luminance() < 0.5f, mark) {
+    override val plate: Color = tone(0.3f, 0f, 0f)
+
+    override fun tone(quiet: Float, light: Float, lit: Float): Color = super.tone(quiet, light, lit = 0f)
+
+    override fun ray(share: Int, stop: Int, lit: Float): Color = plate.copy(alpha = stop / 2f)
+}
+
 /** [kind] as the drawing behind the heads of pages and windows. */
 internal class SceneBackdrop(private val kind: HomeSceneKind, private val mark: SceneMark) : FrostBackdrop {
-    override fun CacheDrawScope.prepare(accent: Color, place: FrostBackdropPlace): DrawScope.() -> Unit {
+    override fun CacheDrawScope.prepare(ground: Color, accent: Color, place: FrostBackdropPlace): DrawScope.() -> Unit {
         val head = place == FrostBackdropPlace.Head
         val pixels = density
         val width = size.width / pixels
@@ -68,11 +82,15 @@ internal class SceneBackdrop(private val kind: HomeSceneKind, private val mark: 
         val room = if (head) width * 2 * HEAD_MIDDLE else width
         val drawing = sceneDrawing(kind, room, height, BACKDROP_SEED)
         val left = if (rtl) width - room else 0f
-        val ink = if (head) QuietInk(accent, mark, BACKDROP_HEAD_LIGHT, HEAD_SHADE) else QuietInk(accent, mark, BACKDROP_FOOT_LIGHT, FOOT_SHADE)
+        val ink = when {
+            ground != accent -> NeutralQuietInk(ground, accent, mark)
+            head -> QuietInk(accent, mark, BACKDROP_HEAD_LIGHT, HEAD_SHADE)
+            else -> QuietInk(accent, mark, BACKDROP_FOOT_LIGHT, FOOT_SHADE)
+        }
         // The link is closed and the page is not lit: a light of its own would be brighter than the ink allows.
         val frame = SceneFrame().apply { snapTo(SceneTarget(link = 1f)) }
         // Under a head the page goes on, so its ground must not end in a line.
-        val melt = Brush.verticalGradient(listOf(accent.copy(alpha = 0f), accent), size.height * HEAD_MELTS_FROM, size.height)
+        val melt = Brush.verticalGradient(listOf(ground.copy(alpha = 0f), ground), size.height * HEAD_MELTS_FROM, size.height)
         return {
             clipRect {
                 withTransform({

@@ -90,7 +90,7 @@ class SettingsActivity : SectionActivity() {
     override fun ScreenContent() = StandaloneSection(::SettingsSection)
 
     companion object {
-        /** Opens only the section "Appearance", which has a button of its own in the menu and the rail. */
+        /** Opens "Appearance", which has a line of its own in the menu and the rail and is no section of the settings. */
         internal const val EXTRA_APPEARANCE_ONLY = "appearanceOnly"
     }
 }
@@ -254,6 +254,42 @@ fun SettingsScreen(
         }
     }
 
+    // It has a line of its own in the menu and the rail, so the settings only find its rows by the search.
+    val appearance = settingsSection(R.string.settings_section_view) {
+        list(
+            title = R.string.title_pref_ui_mode_night,
+            entries = R.array.ui_mode_night,
+            values = R.array.ui_mode_night_value,
+            selectedValue = uiModeNight,
+            onSelected = {
+                uiModeNight = it
+                ThemeManager.setThemeMode(it)
+            },
+        )
+        switch(
+            title = R.string.title_pref_dynamic_color,
+            summary = R.string.summary_pref_dynamic_color,
+            checked = dynamicColor,
+            enabled = dynamicColorSupported,
+            onCheckedChange = {
+                dynamicColor = it
+                ThemeManager.setDynamicColorEnabled(it)
+            },
+        )
+        row(R.string.settings_scene) {
+            SceneItem(selected = homeScene, onSelected = viewModel::chooseHomeScene)
+        }
+        list(
+            title = R.string.title_language,
+            entries = R.array.language_select,
+            values = R.array.language_select_value,
+            selectedValue = language,
+            onSelected = {
+                language = it
+                AppLocaleManager.setApplicationLanguage(it)
+            },
+        )
+    }
     val sections = listOf(
         settingsSection(R.string.settings_section_connection) {
             switch(
@@ -288,41 +324,6 @@ fun SettingsScreen(
                 summary = R.string.summary_pref_subscription_expiry_notification,
                 checked = expiryAlerts,
                 onCheckedChange = { expiryAlerts = it },
-            )
-        },
-        settingsSection(R.string.settings_section_view) {
-            list(
-                title = R.string.title_pref_ui_mode_night,
-                entries = R.array.ui_mode_night,
-                values = R.array.ui_mode_night_value,
-                selectedValue = uiModeNight,
-                onSelected = {
-                    uiModeNight = it
-                    ThemeManager.setThemeMode(it)
-                },
-            )
-            switch(
-                title = R.string.title_pref_dynamic_color,
-                summary = R.string.summary_pref_dynamic_color,
-                checked = dynamicColor,
-                enabled = dynamicColorSupported,
-                onCheckedChange = {
-                    dynamicColor = it
-                    ThemeManager.setDynamicColorEnabled(it)
-                },
-            )
-            row(R.string.settings_scene) {
-                SceneItem(selected = homeScene, onSelected = viewModel::chooseHomeScene)
-            }
-            list(
-                title = R.string.title_language,
-                entries = R.array.language_select,
-                values = R.array.language_select_value,
-                selectedValue = language,
-                onSelected = {
-                    language = it
-                    AppLocaleManager.setApplicationLanguage(it)
-                },
             )
         },
         settingsSection(R.string.settings_section_other) {
@@ -731,7 +732,7 @@ fun SettingsScreen(
 
     val query = search.trim()
     val resources = LocalResources.current
-    val found = if (query.isEmpty()) null else (sections + expertSections).mapNotNull { section ->
+    val found = if (query.isEmpty()) null else (sections + appearance + expertSections).mapNotNull { section ->
         section.matching(query) { resources.getString(it) }
     }
 
@@ -759,7 +760,7 @@ fun SettingsScreen(
             if (appearanceOnly) {
                 // The bar already says what these rows are.
                 FrostListGroup {
-                    sections.first { it.title == R.string.settings_section_view }.rows.forEach { row -> key(row.title) { row.content() } }
+                    appearance.rows.forEach { row -> key(row.title) { row.content() } }
                 }
                 return@Column
             }
