@@ -769,6 +769,7 @@
     <string name="home_first_manual">Настроить вручную</string>
     <string name="home_import_downloading">Скачиваю подписку…</string>
     <string name="home_import_retry">Повторить</string>
+    <string name="home_split_confirm">Приложения из ссылки (%1$d) пойдут в обход VPN. Прежний список будет заменён. Продолжить?</string>
     <string name="home_split_applied">Список обхода применён: %1$d приложений, %2$d пропущено</string>
     <string name="home_split_failed">Не удалось применить список обхода</string>
     <string name="home_link_confirm">Добавить подписку «%1$s»?</string>

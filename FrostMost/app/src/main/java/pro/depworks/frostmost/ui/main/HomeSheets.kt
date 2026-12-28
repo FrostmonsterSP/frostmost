@@ -55,7 +55,7 @@ internal val RULE_PRESETS = listOf(
     RoutingType.BLACK,
 )
 
-/** The modals of the home screen and the rules-replacement confirmation. */
+/** The modals of the home screen and the confirmation of new rules or apps. */
 @Composable
 internal fun HomeSheetHost(
     sheet: HomeSheet?,
@@ -105,10 +105,11 @@ internal fun HomeSheetHost(
     }
     if (pendingRules != null) {
         FrostConfirmModal(
-            message = stringResource(
-                if (pendingRules is PendingRules.AddRouting) R.string.routing_settings_import_rulesets_add_tip
-                else R.string.routing_settings_import_rulesets_tip
-            ),
+            message = when (pendingRules) {
+                is PendingRules.BypassApps -> stringResource(R.string.home_split_confirm, pendingRules.packages.size)
+                is PendingRules.AddRouting -> stringResource(R.string.routing_settings_import_rulesets_add_tip)
+                else -> stringResource(R.string.routing_settings_import_rulesets_tip)
+            },
             onConfirm = { onAction(MainAction.ConfirmRules) },
             onDismiss = { onAction(MainAction.DismissRules) },
         )

@@ -743,7 +743,7 @@ class MainViewModel(
 
     /**
      * Entry for a `split` deep link: downloads the app-bypass list over HTTPS, parses package names,
-     * applies them as the bypass list of the shown group (enabling bypass mode), and restarts a VPN connected to it.
+     * then asks for confirmation: a link of someone else must not take apps out of the VPN by itself.
      * A failed download or an empty/invalid list only shows an error and never changes stored settings.
      */
     private fun openSplitLink(url: String) {
@@ -758,26 +758,12 @@ class MainViewModel(
                     toastError(R.string.home_split_failed)
                     return@launch
                 }
-                val groupId = uiState.value.selectedGroupId
-                if (!dataSource.applyBypassApps(groupId, entries.entries.toSet())) {
-                    toastError(R.string.home_split_failed)
-                    return@launch
-                }
-                val appliedCount = entries.entries.size
-                val skippedCount = entries.skipped
-                toast(
-                    dataSource.getString(
-                        R.string.home_split_applied,
-                        appliedCount,
-                        skippedCount,
-                    )
-                )
-                refreshGroupSettings()
-                restartIfConnected(groupId)
+                val pending = PendingRules.BypassApps(uiState.value.selectedGroupId, entries.entries, entries.skipped)
+                _uiState.update { it.copy(pendingRules = pending) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to apply split bypass list", e)
+                LogUtil.e(AppConfig.TAG, "Failed to load a bypass list from a link", e)
                 toastError(R.string.home_split_failed)
             }
         }
@@ -851,9 +837,10 @@ class MainViewModel(
         }
     }
 
-    /** Applies the confirmed rules replacement, then shows them and restarts a VPN connected to their group. */
+    /** Applies the confirmed rules or list of apps, then shows them and restarts a VPN connected to their group. */
     private fun confirmRules() {
         val pending = uiState.value.pendingRules ?: return
+        val apps = pending as? PendingRules.BypassApps
         _uiState.update { it.copy(pendingRules = null) }
         launchLoading {
             withContext(ioDispatcher) {
@@ -865,12 +852,14 @@ class MainViewModel(
                         }
                         is PendingRules.Import -> dataSource.resetRoutingRulesets(pending.groupId, pending.json)
                         is PendingRules.AddRouting -> dataSource.addRoutingRulesets(pending.groupId, pending.json)
+                        is PendingRules.BypassApps -> dataSource.applyBypassApps(pending.groupId, pending.packages.toSet())
                     }
                     if (!applied) {
-                        toastError(R.string.home_import_rules_failed)
+                        toastError(if (apps != null) R.string.home_split_failed else R.string.home_import_rules_failed)
                         return@withContext
                     }
-                    toastSuccess(R.string.toast_success)
+                    if (apps != null) toast(dataSource.getString(R.string.home_split_applied, apps.packages.size, apps.skipped))
+                    else toastSuccess(R.string.toast_success)
                     refreshGroupSettings()
                     restartIfConnected(pending.groupId)
                 } catch (cancelled: CancellationException) {

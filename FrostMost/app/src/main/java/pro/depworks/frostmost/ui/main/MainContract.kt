@@ -72,6 +72,8 @@ sealed interface PendingRules {
     data class Import(override val groupId: String, val json: String) : PendingRules
     /** Rules downloaded from a `routing` deep link: added (not replacing) and enabled on confirm. */
     data class AddRouting(override val groupId: String, val json: String) : PendingRules
+    /** Apps from a `split` deep link: they replace the list of the group and go around the VPN on confirm. */
+    data class BypassApps(override val groupId: String, val packages: List<String>, val skipped: Int) : PendingRules
 }
 
 /**

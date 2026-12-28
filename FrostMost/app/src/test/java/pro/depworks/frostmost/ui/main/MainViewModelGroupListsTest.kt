@@ -108,7 +108,24 @@ class MainViewModelGroupListsTest : MainViewModelTestCase() {
         whenever(data.applyBypassApps(any(), any())).thenReturn(true)
         viewModel.onAction(MainAction.OpenSplitLink("https://lists.test/a"))
         testScheduler.advanceUntilIdle()
+        assertEquals(PendingRules.BypassApps("provider", listOf("org.example.bank"), 0), viewModel.uiState.value.pendingRules)
+        verify(data, never()).applyBypassApps(any(), any())
+
+        viewModel.onAction(MainAction.ConfirmRules)
+        testScheduler.advanceUntilIdle()
         verify(data).applyBypassApps("provider", setOf("org.example.bank"))
         verify(data).restartService(any())
+    }
+
+    @Test
+    fun aRefusedLinkWithAppsChangesNothing() = connected { viewModel ->
+        whenever(data.downloadTextContent("https://lists.test/a")).thenReturn("org.example.bank")
+        viewModel.onAction(MainAction.OpenSplitLink("https://lists.test/a"))
+        testScheduler.advanceUntilIdle()
+        viewModel.onAction(MainAction.DismissRules)
+        viewModel.onAction(MainAction.ConfirmRules)
+        testScheduler.advanceUntilIdle()
+        verify(data, never()).applyBypassApps(any(), any())
+        verify(data, never()).restartService(any())
     }
 }
