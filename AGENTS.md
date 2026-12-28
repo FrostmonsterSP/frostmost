@@ -279,20 +279,23 @@ them, and do not write a new clickable-plus-background combination by hand.
   field (`hasTextField`), a confirmation and every window from 600 dp are a `Dialog`. The experimental `ModalBottomSheet`
   stays inside the private `FrostSheet`. `hasTextField` must not change while the window is open: the window would be
   replaced and the keyboard would close. Commands in a window are `FrostModalItem` rows. The one exception is the menu of a
-  narrow window (`HomeMenu.kt`, `branded`): the accent and the chosen picture at its foot fill it, and it has large type with
-  no cards, lines or handle. Do not bring a list back into it.
-- `FrostWindowColors.kt` / `FrostWindowHead.kt` — the colours and the head of every window and of the open rail. The head is the
-  accent of the shown subscription with the chosen picture; the page under it is tinted with it
-  (`frostNeutralWindowColors`), or is the accent itself over a page filled with it (`homeWindowScheme`). The home screen provides
-  them in `LocalFrostWindowColors`, and `AccentPage` those of a screen behind it. A window asks for theme roles only.
-- `ui/main/AccentPage.kt` — every screen behind the home one: the accent fills it, whatever the VPN does. A screen about one
-  subscription (`FrostNavigator.group`) takes its accent, any other the one of the app. A screen asks for theme roles only: a
-  colour made for a grey page is unreadable here, and no red is readable at all.
+  narrow window (`HomeMenu.kt`, `branded`): the colour of the page and the chosen picture at its foot fill it, and it has large
+  type with no cards, lines or handle. Do not bring a list back into it. `LocalFrostOpenWindows` counts the open windows; only
+  a window nobody asked for reads it.
+- `FrostWindowColors.kt` / `FrostWindowHead.kt` — the colours and the head of every window and of the open rail. Everything that
+  opens looks like the home page behind it: the light or dark page of the theme, where only the marks are of the accent
+  (`frostNeutralWindowColors`), or the accent itself while that page is filled with it (`homeWindowScheme`). The home screen
+  provides them in `LocalFrostWindowColors`, and `SectionPage` those of a screen behind it. A window asks for theme roles only.
+- `ui/main/SectionPage.kt` — every screen behind the home one, by the same rule and following the connection while it is open. In
+  the accent, a screen about one subscription (`FrostNavigator.group`) takes its own, any other the one of the app. An activity
+  opened from outside the app does not know the connection and keeps the page of the theme. A screen asks for theme roles only:
+  a colour made for a grey page is unreadable on the accent, and no red is readable there at all.
 - `FrostHead.kt` and `AppTopBar` — the large title that folds into the bar. The page listens to the scroll, so a screen does
   nothing for it. Only the shown one of its two texts may be a semantic node.
 - `FrostBackdrop.kt` / `main/scene/SceneBackdrop.kt` — the picture chosen in "Appearance" as a quiet drawing behind heads and at the
-  foot of the menu; nothing for "no picture". Do not draw another decoration there. No part may be lighter than
-  `BACKDROP_HEAD_LIGHT` and `BACKDROP_FOOT_LIGHT`, or the text over it fails the contrast.
+  foot of the menu; nothing for "no picture". Do not draw another decoration there. On the accent no part may be lighter
+  than `BACKDROP_HEAD_LIGHT` and `BACKDROP_FOOT_LIGHT`, on a neutral page none may take more of the accent than `NEUTRAL_SHARE`,
+  or the text over it fails the contrast (`SectionPageTest`).
 - Nothing separates the rows of a list, and no bar has a line or a plate of its own: the owner wants no stripes.
 - `material3` is pinned apart from the Compose BOM in `libs.versions.toml`, because the BOM's version has no
   `SegmentedListItem`. The comment there names when to drop the pin.
@@ -318,9 +321,10 @@ them, and do not write a new clickable-plus-background combination by hand.
   background (measured 1.08–1.29:1 otherwise, at every hue).
 - The menu button carries only the menu glyph, in the top bar and in the rail; the brand mark lives in the picture and in the
   head of the open menu.
-  It opens the compact menu or expands the wide rail. The rail keeps "Appearance", "Logs" and "About" at its bottom, closed
-  too (`railBottom`). It has no VPN control, and no item may change its place in a section or when the rail opens
-  (`FrostRailHostTest`). Neither repeats what the page has a button for: the name in the
+  It opens the compact menu or expands the wide rail. Both have the same items (`railScreens` is made of the destinations of
+  the menu): the closed rail shows every screen, the open one adds the two commands of the menu after them. The rail has no VPN
+  control, and no item may change its place in a section or when the rail opens (`FrostRailHostTest`). The settings page does not
+  list what the menu has: "Appearance" is a screen of its own, and only the search of the settings still finds its rows. Neither repeats what the page has a button for: the name in the
   card leads to the subscriptions, "Rules" to an own rule and the routing settings (the asset files are a row there),
   "Apps" to the list of apps. Rules and Apps open windows. There is no Servers row: the
   second line of the card's panel opens the servers window or does what it says (cancel, choose another server,
@@ -336,8 +340,9 @@ them, and do not write a new clickable-plus-background combination by hand.
 - The accent fills the home page only in `CONNECTED`.
 - Every window has the same page: the top bar over the full width, the picture, and
   one column up to 720 dp with the rows, the card and its actions. `homeBlocksAtBottom` picks only the place of that
-  column. When it does not fit a wide window together with 112 dp for the picture (`homeBesideCard`), the card keeps
-  the left half and everything else, the top bar included, moves to the right. The measured height decides, not the
+  column. When it does not fit a wide window together with `HOME_PICTURE_ROOM` for the picture (`homeBesideCard`), the card with
+  its actions takes the right half and the picture with the rows the left one, under the same top bar; both end on one line. A
+  television keeps the column, a phone on its side has the halves (`HomePageLayoutTest`). The measured height decides, not the
   device and not whether a picture is chosen: do not add an arrangement for one kind of device.
 - "Rules" and "Apps" are two compact buttons in one row in every window, each with its value under the name.
 - No label of this page is cut. A block measures its text with `HomeTextFit` and drops or moves its least important
@@ -353,7 +358,7 @@ them, and do not write a new clickable-plus-background combination by hand.
   centres them together with the picture. The page never scrolls, in any window. What gives way, in order: the
   picture, the gaps, the blocks move beside the card (`homeBesideCard`), then the steps of
   `HomeFit` (the second line of the values of "Rules" and "Apps", the label of "Configure", the large figure, the labels
-  of the actions), and last the
+  of three actions; one or two keep theirs, which take no height), and last the
   whole page is drawn smaller (`homeShrink`). A new block must fit through these steps; do not add a scroll.
 - "Add" on this page, in its window and on the first run shows its name only where `homeAddIsLabelled` allows it (the width
   divided by the font scale is 720 dp or more), otherwise an icon with a spoken name. Read `LocalHomeAddLabelled`; do not
@@ -460,7 +465,11 @@ the file's timestamp before installing it.
   `BuildConfig.VERSION_CODE` here: it carries the ABI offset. A failed request is an error, never "no update".
 - The app looks for its update together with the automatic update of the subscription in use (`checkWithSubscription`); the
   daily task does it only when that subscription has none. `PREF_APP_UPDATE_AUTO` turns off both and the check of "Update".
-- "Not now" on an update offer lasts seven days (`AppUpdateReminder.storeRefusal`), then one more notification comes.
+- An app on the screen shows a found release in a window instead of the notification (`AppUpdateHost`): the check may run in
+  another process, so it asks with the ordered `MSG_APP_UPDATE_FOUND` and notifies when no visible activity answers. The window
+  comes under the top bar of any screen, after the open window and the keyboard are gone.
+- "Not now" on an update offer lasts seven days (`AppUpdateReminder.storeRefusal`), then one more notification comes. It
+  silences only automatic checks: "Update" on the card, in the menu and on the subscriptions screen forgets it (`checkAsked`).
   Do not make it permanent: a swiped notification would leave the user on the old version until the next release.
 - A copy installed by Google Play or an F-Droid client (`InstallSourceResolver`) must not read GitHub; its store
   updates it.
@@ -535,6 +544,9 @@ plus the old wordmark) inside the FrostMost package until they were replaced fro
   listed in section 12 of the design map.
 - The home screen of 2026-12-25 (`2026-12-25-home-honest-states-design.md`) is implemented except provider branding
   (stage 7) and was checked on the JVM only. Its device checks are listed at the end of the current-build document.
+
+- The interface changes of 1.2.1 (update window, halves, rail, colours by the connection) were checked on the JVM only. Their
+  device checks are listed at the end of the current-build document.
 
 The tasks in `docs/superpowers/plans/2026-11-08-post-rebuild-tasks.md` are implemented.
 
