@@ -277,12 +277,21 @@ them, and do not write a new clickable-plus-background combination by hand.
   field (`hasTextField`), a confirmation and every window from 600 dp are a `Dialog`. The experimental `ModalBottomSheet`
   stays inside the private `FrostSheet`. `hasTextField` must not change while the window is open: the window would be
   replaced and the keyboard would close. Commands in a window are `FrostModalItem` rows. The one exception is the menu of a
-  narrow window (`HomeMenu.kt`, `branded`): the accent and the mountains (`frostRange`) fill it, and it has large type with no
-  cards, lines or handle. Do not bring a list back into it.
+  narrow window (`HomeMenu.kt`, `branded`): the accent and the chosen picture at its foot fill it, and it has large type with
+  no cards, lines or handle. Do not bring a list back into it.
 - `FrostWindowColors.kt` / `FrostWindowHead.kt` — the colours and the head of every window and of the open rail. The head is the
-  accent of the shown subscription with the mountains (`frostRidge`); the page under it is tinted with it
+  accent of the shown subscription with the chosen picture; the page under it is tinted with it
   (`frostNeutralWindowColors`), or is the accent itself over a page filled with it (`homeWindowScheme`). The home screen provides
-  them in `LocalFrostWindowColors`; elsewhere a window takes the accent of the app. A window asks for theme roles only.
+  them in `LocalFrostWindowColors`, and `AccentPage` those of a screen behind it. A window asks for theme roles only.
+- `ui/main/AccentPage.kt` — every screen behind the home one: the accent fills it, whatever the VPN does. A screen about one
+  subscription (`FrostNavigator.group`) takes its accent, any other the one of the app. A screen asks for theme roles only: a
+  colour made for a grey page is unreadable here, and no red is readable at all.
+- `FrostHead.kt` and `AppTopBar` — the large title that folds into the bar. The page listens to the scroll, so a screen does
+  nothing for it. Only the shown one of its two texts may be a semantic node.
+- `FrostBackdrop.kt` / `main/scene/SceneBackdrop.kt` — the picture chosen in "Appearance" as a quiet drawing behind heads and at the
+  foot of the menu; the logo alone for "no picture". Do not draw another decoration there. No part may be lighter than
+  `BACKDROP_HEAD_LIGHT` and `BACKDROP_FOOT_LIGHT`, or the text over it fails the contrast.
+- Nothing separates the rows of a list, and no bar has a line or a plate of its own: the owner wants no stripes.
 - `material3` is pinned apart from the Compose BOM in `libs.versions.toml`, because the BOM's version has no
   `SegmentedListItem`. The comment there names when to drop the pin.
 - `FrostTextField` in `FormFields.kt` is the one labelled text field. Do not go back to a filled
@@ -322,7 +331,7 @@ them, and do not write a new clickable-plus-background combination by hand.
 - An error is shown inside the thing it is about (the panel, a caption, "Update"), never as a strip, a bar or a
   new row. The card has one height in every state: each text it can show is measured and the tallest one holds the
   place. A new state or text must join that measurement.
-- The accent fills the page only in `CONNECTED`.
+- The accent fills the home page only in `CONNECTED`.
 - Every window has the same page: the top bar over the full width, the picture, and
   one column up to 720 dp with the rows, the card and its actions. `homeBlocksAtBottom` picks only the place of that
   column. When it does not fit a wide window together with 112 dp for the picture (`homeBesideCard`), the card keeps
