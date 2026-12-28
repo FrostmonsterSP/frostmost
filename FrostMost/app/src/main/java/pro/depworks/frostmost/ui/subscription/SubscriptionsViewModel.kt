@@ -14,6 +14,7 @@ import pro.depworks.frostmost.handler.AppUpdateReminder
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsChangeManager
 import pro.depworks.frostmost.handler.SettingsManager
+import pro.depworks.frostmost.handler.SubscriptionStore
 import pro.depworks.frostmost.helper.MessageHelper
 import pro.depworks.frostmost.ui.base.BaseViewModel
 import pro.depworks.frostmost.ui.base.updateNotice
@@ -33,7 +34,7 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
     private val _qrCode = MutableStateFlow<Bitmap?>(null)
     internal val qrCode = _qrCode.asStateFlow()
     private val subscriptions: MutableList<SubscriptionCache> =
-        MmkvManager.decodeSubscriptions().toMutableList()
+        SubscriptionStore.decodeSubscriptions().toMutableList()
 
     private val _subsFlow = MutableStateFlow(subscriptions.toList())
     val subsFlow: StateFlow<List<SubscriptionCache>> = _subsFlow.asStateFlow()
@@ -42,7 +43,7 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
 
     fun reload() {
         subscriptions.clear()
-        subscriptions.addAll(MmkvManager.decodeSubscriptions())
+        subscriptions.addAll(SubscriptionStore.decodeSubscriptions())
         _subsFlow.value = subscriptions.toList()
     }
 
@@ -60,7 +61,7 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
         val idx = subscriptions.indexOfFirst { it.guid == subId }
         if (idx >= 0) {
             subscriptions[idx] = SubscriptionCache(subId, item)
-            MmkvManager.encodeSubscription(subId, item)
+            SubscriptionStore.encodeSubscription(subId, item)
         }
         _subsFlow.value = subscriptions.toList()
     }
@@ -84,7 +85,7 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
         // "Manual" stays last: it neither moves nor gives its place.
         if (listOf(fromPosition, toPosition).any { subscriptions.getOrNull(it)?.guid == AppConfig.DEFAULT_SUBSCRIPTION_ID }) return
         if (subscriptions.moveItem(fromPosition, toPosition)) {
-            MmkvManager.encodeSubsList(subscriptions.mapTo(mutableListOf()) { it.guid })
+            SubscriptionStore.encodeSubsList(subscriptions.mapTo(mutableListOf()) { it.guid })
             SettingsChangeManager.makeSetupGroupTab()
             _subsFlow.value = subscriptions.toList()
         }
@@ -131,7 +132,7 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
 
     fun updateSubscriptionsMore() {
         SettingsChangeManager.makeSetupGroupTab()
-        val subIds = MmkvManager.decodeSubscriptions()
+        val subIds = SubscriptionStore.decodeSubscriptions()
             .filter { it.subscription.enabled && it.subscription.url.isNotEmpty() }
             .map { it.guid }
 

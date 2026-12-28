@@ -20,7 +20,7 @@ import pro.depworks.frostmost.AppConfig.DEFAULT_SUBSCRIPTION_ID
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.entities.SubscriptionItem
 import pro.depworks.frostmost.handler.InMemoryStorage
-import pro.depworks.frostmost.handler.MmkvManager
+import pro.depworks.frostmost.handler.SubscriptionStore
 import pro.depworks.frostmost.ui.ComposeTestCase
 
 /** A subscription needs its address; "Manual" has none, and nothing about it can be removed. */
@@ -72,8 +72,8 @@ class SubscriptionScreensTest : ComposeTestCase() {
 
     @Test
     fun theRowOfManualOnlyOpensItsEditor() {
-        MmkvManager.encodeSubscription("provider", SubscriptionItem(remarks = "Provider", url = "https://panel.example/sub"))
-        MmkvManager.encodeSubscription(DEFAULT_SUBSCRIPTION_ID, SubscriptionItem(remarks = "Mine"))
+        SubscriptionStore.encodeSubscription("provider", SubscriptionItem(remarks = "Provider", url = "https://panel.example/sub"))
+        SubscriptionStore.encodeSubscription(DEFAULT_SUBSCRIPTION_ID, SubscriptionItem(remarks = "Mine"))
         val viewModel = SubscriptionsViewModel(mock<Application>())
         val edited = mutableListOf<String>()
         compose.setContent {
@@ -86,12 +86,12 @@ class SubscriptionScreensTest : ComposeTestCase() {
         compose.onNodeWithText("Mine").performClick()
         assertEquals(listOf(DEFAULT_SUBSCRIPTION_ID), edited)
 
-        MmkvManager.encodeSubscription("second", SubscriptionItem(remarks = "Second", url = "https://panel.example/2"))
+        SubscriptionStore.encodeSubscription("second", SubscriptionItem(remarks = "Second", url = "https://panel.example/2"))
         viewModel.reload()
         viewModel.move(0, 2)
         viewModel.move(2, 0)
         assertEquals(listOf("provider", "second", DEFAULT_SUBSCRIPTION_ID), viewModel.getAll().map { it.guid })
         viewModel.move(0, 1)
-        assertEquals(listOf("second", "provider", DEFAULT_SUBSCRIPTION_ID), MmkvManager.decodeSubsList())
+        assertEquals(listOf("second", "provider", DEFAULT_SUBSCRIPTION_ID), SubscriptionStore.decodeSubsList())
     }
 }

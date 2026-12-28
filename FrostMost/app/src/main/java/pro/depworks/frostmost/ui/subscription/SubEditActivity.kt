@@ -33,11 +33,11 @@ import pro.depworks.frostmost.dto.entities.SubscriptionItem
 import pro.depworks.frostmost.enums.EConfigType
 import pro.depworks.frostmost.extension.toLongEx
 import pro.depworks.frostmost.extension.toastSuccess
-import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsChangeManager
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.handler.subscriptionDisplayName
 import pro.depworks.frostmost.handler.subscriptionStoredName
+import pro.depworks.frostmost.handler.SubscriptionStore
 import pro.depworks.frostmost.handler.SubscriptionUpdater
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FormTextField
@@ -71,7 +71,7 @@ internal class SubEditSection(environment: SectionEnvironment) : SectionControll
                 EConfigType.PROXYCHAIN,
             )
         )
-        subItem = MmkvManager.decodeSubscription(editSubId) ?: SubscriptionItem()
+        subItem = SubscriptionStore.decodeSubscription(editSubId) ?: SubscriptionItem()
         subItem.remarks = subscriptionDisplayName(
             editSubId,
             subItem.remarks,
@@ -111,7 +111,7 @@ internal class SubEditSection(environment: SectionEnvironment) : SectionControll
         val savedId = if (editSubId.isEmpty()) {
             SettingsManager.createSubscription(subItem)
         } else {
-            MmkvManager.encodeSubscription(editSubId, subItem)
+            SubscriptionStore.encodeSubscription(editSubId, subItem)
         }
         if (!isManual) SubscriptionUpdater.syncOne(subId = savedId)
         SettingsChangeManager.makeSetupGroupTab()
@@ -167,7 +167,7 @@ fun SubEditScreen(
     val scrollState = rememberScrollState()
 
     fun buildSubItem(): SubscriptionItem {
-        val subItem = MmkvManager.decodeSubscription(editSubId) ?: SubscriptionItem()
+        val subItem = SubscriptionStore.decodeSubscription(editSubId) ?: SubscriptionItem()
         subItem.remarks = remarks
         subItem.url = url
         subItem.userAgent = userAgent

@@ -92,7 +92,7 @@ class StorageIndexLockTest : MmkvStorageTestCase() {
         mainValues[SUBSCRIPTIONS] = """["a"]"""
         otherProcessAdds(SUBSCRIPTIONS, "added")
 
-        MmkvManager.encodeSubscription("b", SubscriptionItem(remarks = "B"))
+        SubscriptionStore.encodeSubscription("b", SubscriptionItem(remarks = "B"))
 
         assertEquals(setOf("a", "b", "added"), ids(SUBSCRIPTIONS).toSet())
     }
@@ -102,7 +102,7 @@ class StorageIndexLockTest : MmkvStorageTestCase() {
         mainValues[SUBSCRIPTIONS] = """["a","b"]"""
         otherProcessAdds(SUBSCRIPTIONS, "added")
 
-        MmkvManager.removeSubscription("a")
+        SubscriptionStore.removeSubscription("a")
 
         assertEquals(setOf("b", "added"), ids(SUBSCRIPTIONS).toSet())
     }
@@ -113,8 +113,8 @@ class StorageIndexLockTest : MmkvStorageTestCase() {
         MmkvManager.removeServer("a")
         MmkvManager.removeServer("missing")
         MmkvManager.removeServers(listOf("b"), "group")
-        MmkvManager.encodeSubscription("s", SubscriptionItem())
-        MmkvManager.removeSubscription("s")
+        SubscriptionStore.encodeSubscription("s", SubscriptionItem())
+        SubscriptionStore.removeSubscription("s")
 
         assertEquals(0, holds)
     }

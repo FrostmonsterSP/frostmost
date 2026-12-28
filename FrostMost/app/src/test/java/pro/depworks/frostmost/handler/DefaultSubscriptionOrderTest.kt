@@ -25,14 +25,14 @@ class DefaultSubscriptionOrderTest : MmkvStorageTestCase() {
      */
     @Test
     fun aGroupAddedAfterTheDefaultOneTakesTheFirstPosition() {
-        MmkvManager.encodeSubscription(DEFAULT_SUBSCRIPTION_ID, SubscriptionItem(remarks = "Default"))
+        SubscriptionStore.encodeSubscription(DEFAULT_SUBSCRIPTION_ID, SubscriptionItem(remarks = "Default"))
 
-        MmkvManager.encodeSubscription("imported", SubscriptionItem(remarks = "Mine"))
+        SubscriptionStore.encodeSubscription("imported", SubscriptionItem(remarks = "Mine"))
 
-        assertEquals(listOf("imported", DEFAULT_SUBSCRIPTION_ID), MmkvManager.decodeSubsList())
+        assertEquals(listOf("imported", DEFAULT_SUBSCRIPTION_ID), SubscriptionStore.decodeSubsList())
         assertEquals(
             listOf("Mine"),
-            MmkvManager.decodeSubscriptions()
+            SubscriptionStore.decodeSubscriptions()
                 .filter { it.guid != DEFAULT_SUBSCRIPTION_ID }
                 .map { it.subscription.remarks },
         )
@@ -40,40 +40,40 @@ class DefaultSubscriptionOrderTest : MmkvStorageTestCase() {
 
     @Test
     fun laterGroupsKeepTheirArrivalOrderAheadOfTheDefaultGroup() {
-        MmkvManager.encodeSubscription(DEFAULT_SUBSCRIPTION_ID, SubscriptionItem(remarks = "Default"))
-        MmkvManager.encodeSubscription("first", SubscriptionItem(remarks = "First"))
-        MmkvManager.encodeSubscription("second", SubscriptionItem(remarks = "Second"))
+        SubscriptionStore.encodeSubscription(DEFAULT_SUBSCRIPTION_ID, SubscriptionItem(remarks = "Default"))
+        SubscriptionStore.encodeSubscription("first", SubscriptionItem(remarks = "First"))
+        SubscriptionStore.encodeSubscription("second", SubscriptionItem(remarks = "Second"))
 
-        assertEquals(listOf("first", "second", DEFAULT_SUBSCRIPTION_ID), MmkvManager.decodeSubsList())
+        assertEquals(listOf("first", "second", DEFAULT_SUBSCRIPTION_ID), SubscriptionStore.decodeSubsList())
     }
 
     @Test
     fun creatingTheDefaultGroupFirstStillLeavesItAlone() {
-        MmkvManager.encodeSubscription(DEFAULT_SUBSCRIPTION_ID, SubscriptionItem(remarks = "Default"))
+        SubscriptionStore.encodeSubscription(DEFAULT_SUBSCRIPTION_ID, SubscriptionItem(remarks = "Default"))
 
-        assertEquals(listOf(DEFAULT_SUBSCRIPTION_ID), MmkvManager.decodeSubsList())
+        assertEquals(listOf(DEFAULT_SUBSCRIPTION_ID), SubscriptionStore.decodeSubsList())
     }
 
     @Test
     fun reSavingAnExistingGroupDoesNotMoveAnything() {
-        MmkvManager.encodeSubscription(DEFAULT_SUBSCRIPTION_ID, SubscriptionItem(remarks = "Default"))
-        MmkvManager.encodeSubscription("a", SubscriptionItem(remarks = "A"))
-        MmkvManager.encodeSubscription("b", SubscriptionItem(remarks = "B"))
+        SubscriptionStore.encodeSubscription(DEFAULT_SUBSCRIPTION_ID, SubscriptionItem(remarks = "Default"))
+        SubscriptionStore.encodeSubscription("a", SubscriptionItem(remarks = "A"))
+        SubscriptionStore.encodeSubscription("b", SubscriptionItem(remarks = "B"))
         val before = mainValues["SUB_IDS"]
 
         // Selecting a server in a group rewrites that group's item; the index must not move.
-        MmkvManager.encodeSubscription("b", SubscriptionItem(remarks = "B renamed"))
+        SubscriptionStore.encodeSubscription("b", SubscriptionItem(remarks = "B renamed"))
 
         assertEquals(before, mainValues["SUB_IDS"])
-        assertEquals(listOf("a", "b", DEFAULT_SUBSCRIPTION_ID), MmkvManager.decodeSubsList())
+        assertEquals(listOf("a", "b", DEFAULT_SUBSCRIPTION_ID), SubscriptionStore.decodeSubsList())
     }
 
     @Test
     fun aListWithoutTheDefaultGroupIsLeftInArrivalOrder() {
-        MmkvManager.encodeSubscription("a", SubscriptionItem(remarks = "A"))
-        MmkvManager.encodeSubscription("b", SubscriptionItem(remarks = "B"))
+        SubscriptionStore.encodeSubscription("a", SubscriptionItem(remarks = "A"))
+        SubscriptionStore.encodeSubscription("b", SubscriptionItem(remarks = "B"))
 
-        assertEquals(listOf("a", "b"), MmkvManager.decodeSubsList())
+        assertEquals(listOf("a", "b"), SubscriptionStore.decodeSubsList())
     }
 
     @Test
@@ -82,7 +82,7 @@ class DefaultSubscriptionOrderTest : MmkvStorageTestCase() {
 
         moveDefaultSubscriptionToEnd()
 
-        assertEquals(listOf("a", "b", DEFAULT_SUBSCRIPTION_ID), MmkvManager.decodeSubsList())
+        assertEquals(listOf("a", "b", DEFAULT_SUBSCRIPTION_ID), SubscriptionStore.decodeSubsList())
     }
 
     @Test
@@ -91,7 +91,7 @@ class DefaultSubscriptionOrderTest : MmkvStorageTestCase() {
 
         moveDefaultSubscriptionToEnd()
 
-        assertEquals(listOf("a", "b", DEFAULT_SUBSCRIPTION_ID), MmkvManager.decodeSubsList())
+        assertEquals(listOf("a", "b", DEFAULT_SUBSCRIPTION_ID), SubscriptionStore.decodeSubsList())
     }
 
     @Test

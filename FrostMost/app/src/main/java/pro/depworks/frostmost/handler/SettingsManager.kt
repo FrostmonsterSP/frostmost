@@ -23,10 +23,10 @@ import pro.depworks.frostmost.enums.RoutingType
 import pro.depworks.frostmost.enums.VpnInterfaceAddressConfig
 import pro.depworks.frostmost.handler.MmkvManager.decodeAllServerList
 import pro.depworks.frostmost.handler.MmkvManager.decodeServerConfig
-import pro.depworks.frostmost.handler.MmkvManager.decodeSubsList
-import pro.depworks.frostmost.handler.MmkvManager.decodeSubscription
-import pro.depworks.frostmost.handler.MmkvManager.encodeSubscription
-import pro.depworks.frostmost.handler.MmkvManager.removeSubscription
+import pro.depworks.frostmost.handler.SubscriptionStore.decodeSubsList
+import pro.depworks.frostmost.handler.SubscriptionStore.decodeSubscription
+import pro.depworks.frostmost.handler.SubscriptionStore.encodeSubscription
+import pro.depworks.frostmost.handler.SubscriptionStore.removeSubscription
 import pro.depworks.frostmost.util.JsonUtil
 import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
@@ -783,7 +783,7 @@ object SettingsManager {
     private fun migrateUserServers() {
         val migrationKey = "user_servers_moved_to_manual"
         if (MmkvManager.decodeSettingsBool(migrationKey, false)) return
-        if (MmkvManager.moveUserServersToManual()) MmkvManager.encodeSettings(migrationKey, true)
+        if (ManualServersMigration.moveUserServersToManual()) MmkvManager.encodeSettings(migrationKey, true)
     }
 
     /**

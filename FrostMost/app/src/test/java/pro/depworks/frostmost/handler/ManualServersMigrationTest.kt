@@ -21,7 +21,7 @@ import pro.depworks.frostmost.util.JsonUtil
 class ManualServersMigrationTest : MmkvStorageTestCase() {
     private fun group(id: String, item: SubscriptionItem, vararg servers: ProfileItem) {
         // A fixed time, so that two runs can be compared.
-        MmkvManager.encodeSubscription(id, item.copy(addedTime = 1))
+        SubscriptionStore.encodeSubscription(id, item.copy(addedTime = 1))
         servers.forEach { it.subscriptionId = id }
         mainValues["SUB_SERVERS_$id"] = JsonUtil.toJson(servers.map { it.remarks })
         servers.forEach { profileValues[it.remarks] = JsonUtil.toJson(it) }
@@ -36,7 +36,7 @@ class ManualServersMigrationTest : MmkvStorageTestCase() {
     private fun manual(vararg servers: ProfileItem, item: SubscriptionItem = SubscriptionItem(remarks = "Default")) =
         group(DEFAULT_SUBSCRIPTION_ID, item, *servers)
 
-    private fun migrate(): Boolean = mockStatic(Log::class.java).use { MmkvManager.moveUserServersToManual() }
+    private fun migrate(): Boolean = mockStatic(Log::class.java).use { ManualServersMigration.moveUserServersToManual() }
 
     private fun manualServers() = MmkvManager.decodeServerList(DEFAULT_SUBSCRIPTION_ID)
 
@@ -49,10 +49,10 @@ class ManualServersMigrationTest : MmkvStorageTestCase() {
 
         assertTrue(migrate())
 
-        assertEquals(listOf(DEFAULT_SUBSCRIPTION_ID), MmkvManager.decodeSubsList())
+        assertEquals(listOf(DEFAULT_SUBSCRIPTION_ID), SubscriptionStore.decodeSubsList())
         assertEquals(listOf("own", "a", "b"), manualServers())
         assertTrue(isManualGroup(MmkvManager.decodeServerConfig("a")?.subscriptionId))
-        assertNull(MmkvManager.decodeSubscription("friends"))
+        assertNull(SubscriptionStore.decodeSubscription("friends"))
         assertFalse("SUB_SERVERS_friends" in mainValues)
         assertEquals("b", MmkvManager.getSelectServer())
         assertEquals(DEFAULT_SUBSCRIPTION_ID, settingsValues[AppConfig.CACHE_SUBSCRIPTION_ID])
@@ -74,7 +74,7 @@ class ManualServersMigrationTest : MmkvStorageTestCase() {
         assertEquals(listOf("theirs"), MmkvManager.decodeServerList("provider"))
         assertEquals("provider", MmkvManager.decodeServerConfig("theirs")?.subscriptionId)
         assertEquals(listOf("added", "fastest", "chain"), manualServers())
-        assertEquals(listOf("provider", DEFAULT_SUBSCRIPTION_ID), MmkvManager.decodeSubsList())
+        assertEquals(listOf("provider", DEFAULT_SUBSCRIPTION_ID), SubscriptionStore.decodeSubsList())
     }
 
     @Test
@@ -105,7 +105,7 @@ class ManualServersMigrationTest : MmkvStorageTestCase() {
 
         assertTrue(migrate())
 
-        val item = checkNotNull(MmkvManager.decodeSubscription(DEFAULT_SUBSCRIPTION_ID))
+        val item = checkNotNull(SubscriptionStore.decodeSubscription(DEFAULT_SUBSCRIPTION_ID))
         assertEquals("entry" to "exit", item.prevProfile to item.nextProfile)
         assertEquals(DEFAULT_SUBSCRIPTION_ID, MmkvManager.decodeServerConfig("a")?.subscriptionId)
     }
@@ -117,8 +117,8 @@ class ManualServersMigrationTest : MmkvStorageTestCase() {
 
         assertTrue(migrate())
 
-        assertEquals("entry", MmkvManager.decodeSubscription(DEFAULT_SUBSCRIPTION_ID)?.prevProfile)
-        assertNull(MmkvManager.decodeSubscription(DEFAULT_SUBSCRIPTION_ID)?.nextProfile)
+        assertEquals("entry", SubscriptionStore.decodeSubscription(DEFAULT_SUBSCRIPTION_ID)?.prevProfile)
+        assertNull(SubscriptionStore.decodeSubscription(DEFAULT_SUBSCRIPTION_ID)?.nextProfile)
         // A server without a group goes out without a chain, as it did before.
         assertEquals("", MmkvManager.decodeServerConfig("a")?.subscriptionId)
     }
@@ -129,7 +129,7 @@ class ManualServersMigrationTest : MmkvStorageTestCase() {
 
         assertTrue(migrate())
 
-        val (own, manual) = MmkvManager.decodeSubscriptions()
+        val (own, manual) = SubscriptionStore.decodeSubscriptions()
         assertEquals("https://panel.example.invalid/sub", own.subscription.url)
         assertEquals(listOf("theirs"), MmkvManager.decodeServerList(own.guid))
         assertEquals(own.guid, MmkvManager.decodeServerConfig("theirs")?.subscriptionId)
@@ -142,14 +142,14 @@ class ManualServersMigrationTest : MmkvStorageTestCase() {
     fun manualIsCreatedTurnedOnAndLast() {
         group("provider", subscription(), server("a"))
         assertTrue(migrate())
-        assertEquals(listOf("provider", DEFAULT_SUBSCRIPTION_ID), MmkvManager.decodeSubsList())
+        assertEquals(listOf("provider", DEFAULT_SUBSCRIPTION_ID), SubscriptionStore.decodeSubsList())
 
-        MmkvManager.encodeSubscription(DEFAULT_SUBSCRIPTION_ID, SubscriptionItem(remarks = "Mine", enabled = false))
+        SubscriptionStore.encodeSubscription(DEFAULT_SUBSCRIPTION_ID, SubscriptionItem(remarks = "Mine", enabled = false))
         mainValues["SUB_IDS"] = JsonUtil.toJson(listOf(DEFAULT_SUBSCRIPTION_ID, "provider"))
         assertTrue(migrate())
 
-        assertEquals(listOf("provider", DEFAULT_SUBSCRIPTION_ID), MmkvManager.decodeSubsList())
-        assertEquals("Mine" to true, MmkvManager.decodeSubscription(DEFAULT_SUBSCRIPTION_ID)?.let { it.remarks to it.enabled })
+        assertEquals(listOf("provider", DEFAULT_SUBSCRIPTION_ID), SubscriptionStore.decodeSubsList())
+        assertEquals("Mine" to true, SubscriptionStore.decodeSubscription(DEFAULT_SUBSCRIPTION_ID)?.let { it.remarks to it.enabled })
     }
 
     /** The process may die between any two writes; every server stays listed, and the next start finishes the work. */

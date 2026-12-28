@@ -30,7 +30,7 @@ class StoredDataTest : MmkvStorageTestCase() {
     fun groupsServersAndTheSelectionKeepTheirOrder() {
         val groups = strings(main["SUB_IDS"])
 
-        assertEquals(groups, MmkvManager.decodeSubscriptions().map { it.guid })
+        assertEquals(groups, SubscriptionStore.decodeSubscriptions().map { it.guid })
         assertEquals(AppConfig.DEFAULT_SUBSCRIPTION_ID, groups.last())
         groups.forEach { assertEquals(strings(main["SUB_SERVERS_$it"]), MmkvManager.decodeServerList(it)) }
         assertEquals(groups.flatMap { strings(main["SUB_SERVERS_$it"]) }, MmkvManager.decodeAllServerList())
@@ -43,7 +43,7 @@ class StoredDataTest : MmkvStorageTestCase() {
             assertEquals(stored, json(MmkvManager.decodeServerConfig(guid)), guid)
         }
         StoredData.store("SUB").forEach { (id, stored) ->
-            assertEquals(stored, json(MmkvManager.decodeSubscription(id)), id)
+            assertEquals(stored, json(SubscriptionStore.decodeSubscription(id)), id)
         }
         StoredData.store("SERVER_AFF").forEach { (guid, stored) ->
             assertEquals(stored, json(MmkvManager.decodeServerAffiliationInfo(guid)), guid)

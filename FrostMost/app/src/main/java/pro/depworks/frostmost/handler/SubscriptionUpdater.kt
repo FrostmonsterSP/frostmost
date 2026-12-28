@@ -45,7 +45,7 @@ object SubscriptionUpdater {
                 ExistingPeriodicWorkPolicy.KEEP
             }
 
-        MmkvManager.decodeSubscriptions()
+        SubscriptionStore.decodeSubscriptions()
             .filter { it.subscription.autoUpdate && it.subscription.url.isNotEmpty() }
             .forEach { sub ->
                 scheduleOne(
@@ -125,7 +125,7 @@ object SubscriptionUpdater {
         subId: String,
         existingWorkPolicy: ExistingPeriodicWorkPolicy
     ) {
-        val subItem = MmkvManager.decodeSubscription(subId) ?: return
+        val subItem = SubscriptionStore.decodeSubscription(subId) ?: return
         if (!subItem.autoUpdate || subItem.url.isBlank()) {
             cancelOne(context, subId)
             LogUtil.d(AppConfig.TAG, "SubscriptionUpdater: cancelled task for group $subId")
@@ -213,7 +213,7 @@ object SubscriptionUpdater {
 
             // WorkManager owns the next period. Replacing this job here cancels
             // the running worker. ProfileConfigManager records successful updates.
-            val subscription = MmkvManager.decodeSubscription(subId) ?: return Result.success()
+            val subscription = SubscriptionStore.decodeSubscription(subId) ?: return Result.success()
             if (!subscription.enabled || !subscription.autoUpdate || subscription.url.isBlank()) {
                 return Result.success()
             }

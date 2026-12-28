@@ -96,7 +96,7 @@ class SubscriptionSchedulingTest : MmkvStorageTestCase() {
         runSubscriptionWorker()
         verify(context).startService(any())
         verifyNoInteractions(scheduler)
-        assertEquals(123L, MmkvManager.decodeSubscription("group")?.lastUpdated)
+        assertEquals(123L, SubscriptionStore.decodeSubscription("group")?.lastUpdated)
     }
 
     @Test

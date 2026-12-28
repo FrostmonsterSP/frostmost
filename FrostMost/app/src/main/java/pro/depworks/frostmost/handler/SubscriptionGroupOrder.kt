@@ -10,7 +10,7 @@ import pro.depworks.frostmost.AppConfig.DEFAULT_SUBSCRIPTION_ID
  * a fresh install therefore used to open on an empty "Default" while the imported subscription sat
  * behind it.
  *
- * The rule is applied where a group is **added** ([MmkvManager.encodeSubscription]), not where the
+ * The rule is applied where a group is **added** ([SubscriptionStore.encodeSubscription]), not where the
  * default one is created: on a fresh install the default group is created first and the remaining
  * groups arrive after it, so enforcing the order at creation alone never sees the case that breaks.
  */
@@ -36,9 +36,9 @@ internal fun withDefaultSubscriptionLast(subsList: MutableList<String>, defaultI
  * removal path — so a person who reordered groups by hand keeps that order everywhere else.
  */
 internal fun moveDefaultSubscriptionToEnd() {
-    val subsList = MmkvManager.decodeSubsList()
+    val subsList = SubscriptionStore.decodeSubsList()
     val ordered = withDefaultSubscriptionLast(subsList, DEFAULT_SUBSCRIPTION_ID)
     if (ordered != subsList) {
-        MmkvManager.encodeSubsList(ordered)
+        SubscriptionStore.encodeSubsList(ordered)
     }
 }

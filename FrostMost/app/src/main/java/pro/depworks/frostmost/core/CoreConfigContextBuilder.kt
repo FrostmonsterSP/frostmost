@@ -13,6 +13,7 @@ import pro.depworks.frostmost.extension.isNotNullEmpty
 import pro.depworks.frostmost.handler.GroupSettings
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
+import pro.depworks.frostmost.handler.SubscriptionStore
 import pro.depworks.frostmost.handler.isManualGroup
 import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
@@ -218,7 +219,7 @@ object CoreConfigContextBuilder {
         }
 
         try {
-            val subItem = MmkvManager.decodeSubscription(config.subscriptionId) ?: return listOf(config)
+            val subItem = SubscriptionStore.decodeSubscription(config.subscriptionId) ?: return listOf(config)
             val resolved = mutableListOf<ProfileItem>()
             SettingsManager.getServerViaRemarks(subItem.nextProfile)?.let { resolved.add(it) }
             resolved.add(config)

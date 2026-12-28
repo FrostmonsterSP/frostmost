@@ -207,7 +207,7 @@ object AppUpdateReminder {
 
     /** The subscription in use updates by itself, so [checkWithSubscription] replaces the daily check. */
     internal fun subscriptionBringsCheck(): Boolean =
-        MmkvManager.decodeSubscription(GroupSettings.activeGroupId())
+        SubscriptionStore.decodeSubscription(GroupSettings.activeGroupId())
             ?.let { it.enabled && it.autoUpdate && it.url.isNotBlank() } == true
 
     /** Stores the outcome of a check. A release that is no longer published is not offered either. */

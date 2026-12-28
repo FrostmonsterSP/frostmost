@@ -25,8 +25,6 @@ import pro.depworks.frostmost.dto.entities.ProfileItem
 import pro.depworks.frostmost.extension.isGroupType
 import pro.depworks.frostmost.dto.entities.RulesetItem
 import pro.depworks.frostmost.dto.entities.ServerAffiliationInfo
-import pro.depworks.frostmost.dto.entities.SubscriptionCache
-import pro.depworks.frostmost.dto.entities.SubscriptionItem
 import pro.depworks.frostmost.dto.entities.WebDavConfig
 import pro.depworks.frostmost.util.JsonUtil
 import pro.depworks.frostmost.util.LogUtil
@@ -53,7 +51,7 @@ object MmkvManager {
     private const val KEY_SELECTED_SERVER = "SELECTED_SERVER"
     private const val KEY_ANG_CONFIGS = "ANG_CONFIGS"
     private const val KEY_SUB_SERVER_PREFIX = "SUB_SERVERS_"
-    private const val KEY_SUB_IDS = "SUB_IDS"
+    internal const val KEY_SUB_IDS = "SUB_IDS"
     private const val KEY_WEBDAV_CONFIG = "WEBDAV_CONFIG"
 
     private val recoveryHandler = object : MMKVHandler {
@@ -74,15 +72,15 @@ object MmkvManager {
         ) = Unit
     }
 
-    private val mainStorage by lazy { MMKV.mmkvWithID(ID_MAIN, MMKV.MULTI_PROCESS_MODE) }
-    private val profileFullStorage by lazy { MMKV.mmkvWithID(ID_PROFILE_FULL_CONFIG, MMKV.MULTI_PROCESS_MODE) }
+    internal val mainStorage by lazy { MMKV.mmkvWithID(ID_MAIN, MMKV.MULTI_PROCESS_MODE) }
+    internal val profileFullStorage by lazy { MMKV.mmkvWithID(ID_PROFILE_FULL_CONFIG, MMKV.MULTI_PROCESS_MODE) }
     private val serverRawStorage by lazy { MMKV.mmkvWithID(ID_SERVER_RAW, MMKV.MULTI_PROCESS_MODE) }
     private val serverAffStorage by lazy { MMKV.mmkvWithID(ID_SERVER_AFF, MMKV.MULTI_PROCESS_MODE) }
-    private val subStorage by lazy { MMKV.mmkvWithID(ID_SUB, MMKV.MULTI_PROCESS_MODE) }
+    internal val subStorage by lazy { MMKV.mmkvWithID(ID_SUB, MMKV.MULTI_PROCESS_MODE) }
     private val assetStorage by lazy { MMKV.mmkvWithID(ID_ASSET, MMKV.MULTI_PROCESS_MODE) }
     private val settingsStorage by lazy { MMKV.mmkvWithID(ID_SETTING, MMKV.MULTI_PROCESS_MODE) }
 
-    private inline fun <T> withProfileIndexLock(block: () -> T): T {
+    internal inline fun <T> withProfileIndexLock(block: () -> T): T {
         return synchronized(mainStorage) {
             mainStorage.lock()
             try {
@@ -101,15 +99,19 @@ object MmkvManager {
         serverRawStorage.removeValuesForKeys(keys)
     }
 
-    private fun requireStorageWrite(success: Boolean, message: String) {
+    internal fun requireStorageWrite(success: Boolean, message: String) {
         if (!success) throw ProfileStorageException(message)
     }
 
-    private fun persistServerList(serverList: List<String>, subscriptionId: String): Boolean {
+    private fun getSubscriptionId(subscriptionId: String?): String {
+        return subscriptionId?.ifEmpty { DEFAULT_SUBSCRIPTION_ID } ?: DEFAULT_SUBSCRIPTION_ID
+    }
+
+    internal fun persistServerList(serverList: List<String>, subscriptionId: String): Boolean {
         return mainStorage.encode(serverListKey(subscriptionId), JsonUtil.toJson(serverList))
     }
 
-    private fun serverListKey(subscriptionId: String): String {
+    internal fun serverListKey(subscriptionId: String): String {
         return "$KEY_SUB_SERVER_PREFIX${getSubscriptionId(subscriptionId)}"
     }
 
@@ -250,7 +252,7 @@ object MmkvManager {
      */
     fun decodeAllServerList(): MutableList<String> {
         val allServers = mutableListOf<String>()
-        val subsList = decodeSubsList()
+        val subsList = SubscriptionStore.decodeSubsList()
 
         // If DEFAULT_SUBSCRIPTION_ID is not in the subscriptions list, add its servers
         if (!subsList.contains(DEFAULT_SUBSCRIPTION_ID)) {
@@ -417,7 +419,7 @@ object MmkvManager {
         replacedServers: List<String>,
         serverList: List<String>,
     ) {
-        val item = decodeSubscription(subscriptionId) ?: return
+        val item = SubscriptionStore.decodeSubscription(subscriptionId) ?: return
         val remembered = item.selectedGuid ?: return
         if (remembered !in replacedServers || remembered in serverList) return
 
@@ -427,7 +429,7 @@ object MmkvManager {
             selectedProfile = decodeServerConfig(remembered),
             firstDisplayedGuid = serverList.first(),
         ) ?: return
-        storeSubscriptionItem(subscriptionId, item.copy(selectedGuid = replacement))
+        SubscriptionStore.storeSubscriptionItem(subscriptionId, item.copy(selectedGuid = replacement))
     }
 
     /**
@@ -634,226 +636,6 @@ object MmkvManager {
         } finally {
             mainStorage.unlock()
         }
-    }
-
-    //endregion
-
-    //region Subscriptions
-
-    private fun getSubscriptionId(subscriptionId: String?): String {
-        return subscriptionId?.ifEmpty { DEFAULT_SUBSCRIPTION_ID } ?: DEFAULT_SUBSCRIPTION_ID
-    }
-
-    /**
-     * Initializes the subscription list.
-     */
-    private fun initSubsList() {
-        val subsList = decodeSubsList()
-        if (subsList.isNotEmpty()) {
-            return
-        }
-        subStorage.allKeys()?.forEach { key ->
-            subsList.add(key)
-        }
-        encodeSubsList(subsList)
-    }
-
-    /**
-     * Decodes the subscriptions.
-     *
-     * @return The list of subscriptions.
-     */
-    fun decodeSubscriptions(): List<SubscriptionCache> {
-        initSubsList()
-
-        val subscriptions = mutableListOf<SubscriptionCache>()
-        decodeSubsList().forEach { key ->
-            val json = subStorage.decodeString(key)
-            if (!json.isNullOrBlank()) {
-                val item = JsonUtil.fromJsonSafe(json, SubscriptionItem::class.java) ?: SubscriptionItem()
-                subscriptions.add(SubscriptionCache(key, item))
-            }
-        }
-        return subscriptions
-    }
-
-    /**
-     * Removes the subscription.
-     *
-     * @param subid The subscription ID.
-     */
-    fun removeSubscription(subid: String) {
-        withProfileIndexLock {
-            subStorage.remove(subid)
-            val subsList = decodeSubsList()
-            subsList.remove(subid)
-            encodeSubsList(subsList)
-
-            removeServerViaSubid(subid)
-            GroupSettings.remove(subid)
-        }
-    }
-
-    /**
-     * Encodes the subscription.
-     *
-     * @param guid The subscription GUID.
-     * @param subItem The subscription item.
-     * @return The key the subscription is stored under (generated when [guid] is blank).
-     */
-    fun encodeSubscription(guid: String, subItem: SubscriptionItem): String {
-        val key = guid.ifBlank { Utils.getUuid() }
-        withProfileIndexLock {
-            subStorage.encode(key, JsonUtil.toJson(subItem))
-
-            val subsList = decodeSubsList()
-            if (!subsList.contains(key)) {
-                subsList.add(key)
-                encodeSubsList(withDefaultSubscriptionLast(subsList, DEFAULT_SUBSCRIPTION_ID))
-            }
-        }
-        return key
-    }
-
-    /**
-     * Decodes the subscription.
-     *
-     * @param subscriptionId The subscription ID.
-     * @return The subscription item.
-     */
-    fun decodeSubscription(subscriptionId: String): SubscriptionItem? {
-        val json = subStorage.decodeString(subscriptionId) ?: return null
-        return JsonUtil.fromJsonSafe(json, SubscriptionItem::class.java)
-    }
-
-    /**
-     * Changes a subscription as it is stored now, so that a change made meanwhile is not lost. A deleted one is not
-     * created again.
-     *
-     * @param change Gets the stored item and returns the new one, or null to leave the stored one.
-     * @return The item now stored, or null when there is none. A failed write does not throw: it is logged, and the
-     * item as it was stored is returned.
-     */
-    fun updateSubscription(id: String, change: (SubscriptionItem) -> SubscriptionItem?): SubscriptionItem? =
-        withProfileIndexLock {
-            val stored = decodeSubscription(id) ?: return@withProfileIndexLock null
-            val changed = change(stored) ?: return@withProfileIndexLock stored
-            if (!subStorage.encode(id, JsonUtil.toJson(changed))) {
-                LogUtil.e(AppConfig.TAG, "updateSubscription: failed to save the subscription $id")
-                return@withProfileIndexLock stored
-            }
-            changed
-        }
-
-    /**
-     * Encodes the subscription list.
-     *
-     * @param subsList The list of subscription IDs.
-     */
-    fun encodeSubsList(subsList: MutableList<String>) {
-        mainStorage.encode(KEY_SUB_IDS, JsonUtil.toJson(subsList))
-    }
-
-    /**
-     * Decodes the subscription list.
-     *
-     * @return The list of subscription IDs.
-     */
-    fun decodeSubsList(): MutableList<String> {
-        val json = mainStorage.decodeString(KEY_SUB_IDS)
-        return if (json.isNullOrBlank()) {
-            mutableListOf()
-        } else {
-            // Keep the first occurrence so a damaged index cannot produce duplicate Compose keys.
-            JsonUtil.fromJsonSafe(json, Array<String>::class.java)?.distinct()?.toMutableList() ?: mutableListOf()
-        }
-    }
-
-    private fun storeSubscriptionItem(id: String, item: SubscriptionItem) =
-        requireStorageWrite(subStorage.encode(id, JsonUtil.toJson(item)), "Failed to save a group")
-
-    private fun storeSubsList(ids: List<String>) =
-        requireStorageWrite(mainStorage.encode(KEY_SUB_IDS, JsonUtil.toJson(ids)), "Failed to save the list of groups")
-
-    private fun storeProfile(guid: String, profile: ProfileItem) =
-        requireStorageWrite(profileFullStorage.encode(guid, JsonUtil.toJson(profile)), "Failed to save a server")
-
-    private fun storeServerList(guids: List<String>, id: String) =
-        requireStorageWrite(persistServerList(guids, id), "Failed to save the servers of a group")
-
-    /**
-     * Moves the servers of the user out of the subscriptions into "Manual" and dissolves the groups without a link.
-     *
-     * A server is listed in its new group before it leaves the old one, and a group disappears last. So every server
-     * stays reachable whenever the work is cut short, and doing it again finishes it.
-     *
-     * @return False when a write failed; the caller must then repeat it later.
-     */
-    internal fun moveUserServersToManual(): Boolean = withProfileIndexLock {
-        try {
-            adoptManualSubscription()
-            val groups = decodeSubscriptions().filter { it.guid != DEFAULT_SUBSCRIPTION_ID }
-            val dissolved = groups.filter { it.subscription.url.isBlank() }
-            val manual = decodeSubscription(DEFAULT_SUBSCRIPTION_ID) ?: SubscriptionItem(remarks = DEFAULT_SUBSCRIPTION_REMARKS)
-            val manualServers = decodeServerList(DEFAULT_SUBSCRIPTION_ID)
-            if (dissolved.size == 1 && manualServers.isEmpty() && manual.chain() == NO_CHAIN) {
-                manual.prevProfile = dissolved.single().subscription.prevProfile
-                manual.nextProfile = dissolved.single().subscription.nextProfile
-            }
-            manual.enabled = true
-            storeSubscriptionItem(DEFAULT_SUBSCRIPTION_ID, manual)
-
-            groups.forEach { (id, item) ->
-                val servers = decodeServerList(id)
-                val moving = if (item.url.isBlank()) servers
-                else servers.filter { guid -> decodeServerConfig(guid)?.let { isUserServer(it, item) } == true }
-                if (moving.isEmpty()) return@forEach
-                // A server must not silently go out through a chain it did not have; one without a group has none.
-                val owner = if (manual.chain() == NO_CHAIN || manual.chain() == item.chain()) DEFAULT_SUBSCRIPTION_ID else ""
-                moving.forEach { guid ->
-                    decodeServerConfig(guid)?.let { storeProfile(guid, it.copy(subscriptionId = owner)) }
-                }
-                manualServers.addAll(moving.filter { it !in manualServers })
-                storeServerList(manualServers, DEFAULT_SUBSCRIPTION_ID)
-                if (item.url.isNotBlank()) storeServerList(servers - moving.toSet(), id)
-            }
-
-            val gone = dissolved.map { it.guid }.toSet()
-            if (gone.isNotEmpty()) {
-                decodeAllServerList().distinct().forEach { guid ->
-                    val profile = decodeServerConfig(guid) ?: return@forEach
-                    if (profile.policyGroupSubscriptionId in gone) {
-                        storeProfile(guid, profile.copy(policyGroupSubscriptionId = DEFAULT_SUBSCRIPTION_ID))
-                    }
-                }
-                if (decodeSettingsString(AppConfig.CACHE_SUBSCRIPTION_ID) in gone) {
-                    encodeSettings(AppConfig.CACHE_SUBSCRIPTION_ID, DEFAULT_SUBSCRIPTION_ID)
-                }
-            }
-            val ids = decodeSubsList().filter { it != DEFAULT_SUBSCRIPTION_ID && it !in gone } + DEFAULT_SUBSCRIPTION_ID
-            if (ids != decodeSubsList()) storeSubsList(ids)
-            gone.forEach { id ->
-                subStorage.remove(id)
-                mainStorage.remove(serverListKey(id))
-            }
-            true
-        } catch (e: ProfileStorageException) {
-            LogUtil.e(TAG, "Failed to move the servers of the user, the next start repeats it", e)
-            false
-        }
-    }
-
-    /** "Manual" could be given a link once, and then it was a subscription: it becomes one, and an empty "Manual" follows. */
-    private fun adoptManualSubscription() {
-        val item = decodeSubscription(DEFAULT_SUBSCRIPTION_ID)?.takeIf { it.url.isNotBlank() } ?: return
-        val id = adoptedSubscriptionId(item.url)
-        val servers = decodeServerList(DEFAULT_SUBSCRIPTION_ID)
-        servers.forEach { guid -> decodeServerConfig(guid)?.let { storeProfile(guid, it.copy(subscriptionId = id)) } }
-        storeSubscriptionItem(id, item.copy(remarks = adoptedSubscriptionName(item)))
-        storeServerList((decodeServerList(id) + servers).distinct(), id)
-        storeSubsList(decodeSubsList().filter { it != id && it != DEFAULT_SUBSCRIPTION_ID } + id + DEFAULT_SUBSCRIPTION_ID)
-        storeServerList(emptyList(), DEFAULT_SUBSCRIPTION_ID)
-        storeSubscriptionItem(DEFAULT_SUBSCRIPTION_ID, SubscriptionItem(remarks = DEFAULT_SUBSCRIPTION_REMARKS))
     }
 
     //endregion

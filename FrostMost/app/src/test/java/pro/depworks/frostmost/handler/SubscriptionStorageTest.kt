@@ -13,32 +13,32 @@ import org.junit.jupiter.api.Test
 class SubscriptionStorageTest : MmkvStorageTestCase() {
     @Test
     fun changesTheStoredItem() {
-        MmkvManager.encodeSubscription("a", SubscriptionItem(remarks = "old", url = "https://x.example/s"))
+        SubscriptionStore.encodeSubscription("a", SubscriptionItem(remarks = "old", url = "https://x.example/s"))
 
-        val result = MmkvManager.updateSubscription("a") { it.copy(remarks = "new") }
+        val result = SubscriptionStore.updateSubscription("a") { it.copy(remarks = "new") }
 
         assertEquals("new", result?.remarks)
-        assertEquals("new", MmkvManager.decodeSubscription("a")?.remarks)
-        assertEquals("https://x.example/s", MmkvManager.decodeSubscription("a")?.url)
+        assertEquals("new", SubscriptionStore.decodeSubscription("a")?.remarks)
+        assertEquals("https://x.example/s", SubscriptionStore.decodeSubscription("a")?.url)
     }
 
     @Test
     fun aMissingItemIsNotCreated() {
-        val result = MmkvManager.updateSubscription("gone") { it.copy(remarks = "new") }
+        val result = SubscriptionStore.updateSubscription("gone") { it.copy(remarks = "new") }
 
         assertNull(result)
         assertTrue(subValues.isEmpty())
-        assertTrue("gone" !in MmkvManager.decodeSubsList())
+        assertTrue("gone" !in SubscriptionStore.decodeSubsList())
     }
 
     @Test
     fun aNullChangeWritesNothing() {
-        MmkvManager.encodeSubscription("a", SubscriptionItem(remarks = "old"))
+        SubscriptionStore.encodeSubscription("a", SubscriptionItem(remarks = "old"))
         // A rewrite would drop the unknown field, so it shows whether anything was written.
         val stored = "{\"remarks\":\"old\",\"unknown\":1}"
         subValues["a"] = stored
 
-        val result = MmkvManager.updateSubscription("a") { null }
+        val result = SubscriptionStore.updateSubscription("a") { null }
 
         assertEquals("old", result?.remarks)
         assertEquals(stored, subValues["a"])
@@ -46,14 +46,14 @@ class SubscriptionStorageTest : MmkvStorageTestCase() {
 
     @Test
     fun aRefusedWriteKeepsTheStoredItem() {
-        MmkvManager.encodeSubscription("a", SubscriptionItem(remarks = "old"))
+        SubscriptionStore.encodeSubscription("a", SubscriptionItem(remarks = "old"))
         whenever(subs.encode(any<String>(), any<String>())).thenReturn(false)
 
         val result = mockStatic(Log::class.java).use {
-            MmkvManager.updateSubscription("a") { it.copy(remarks = "new") }
+            SubscriptionStore.updateSubscription("a") { it.copy(remarks = "new") }
         }
 
         assertEquals("old", result?.remarks)
-        assertEquals("old", MmkvManager.decodeSubscription("a")?.remarks)
+        assertEquals("old", SubscriptionStore.decodeSubscription("a")?.remarks)
     }
 }

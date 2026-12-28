@@ -43,7 +43,7 @@ class SubscriptionUpdateRaceTest {
             "HTTP/1.1 200 OK\r\nSubscription-Userinfo: upload=1; download=2; total=100\r\n" +
                 "Content-Length: ${body.length}\r\nConnection: close\r\n\r\n$body"
         }
-        MmkvManager.encodeSubscription(
+        SubscriptionStore.encodeSubscription(
             ID,
             SubscriptionItem(remarks = "Mine", url = provider.url("/sub"), allowInsecureUrl = true),
         )
@@ -53,7 +53,7 @@ class SubscriptionUpdateRaceTest {
     fun close() = provider.close()
 
     private fun update() =
-        ProfileConfigManager.updateConfigViaSub(SubscriptionCache(ID, checkNotNull(MmkvManager.decodeSubscription(ID))))
+        ProfileConfigManager.updateConfigViaSub(SubscriptionCache(ID, checkNotNull(SubscriptionStore.decodeSubscription(ID))))
 
     @Test
     fun anUpdateStoresTheServersAndWhatTheProviderSent() {
@@ -61,7 +61,7 @@ class SubscriptionUpdateRaceTest {
 
         assertEquals(1, result.successCount)
         assertEquals(1, MmkvManager.decodeServerList(ID).size)
-        val stored = checkNotNull(MmkvManager.decodeSubscription(ID))
+        val stored = checkNotNull(SubscriptionStore.decodeSubscription(ID))
         assertEquals(100L, stored.usageInfo?.total)
         assertTrue(stored.lastUpdated > 0)
     }
@@ -69,8 +69,8 @@ class SubscriptionUpdateRaceTest {
     @Test
     fun aChangeMadeDuringTheDownloadIsKept() {
         meanwhile = {
-            val item = checkNotNull(MmkvManager.decodeSubscription(ID))
-            MmkvManager.encodeSubscription(
+            val item = checkNotNull(SubscriptionStore.decodeSubscription(ID))
+            SubscriptionStore.encodeSubscription(
                 ID,
                 item.copy(
                     remarks = "Renamed", url = "https://new.test/sub", autoUpdate = false, updateInterval = 600,
@@ -81,7 +81,7 @@ class SubscriptionUpdateRaceTest {
 
         assertEquals(1, update().successCount)
 
-        val stored = checkNotNull(MmkvManager.decodeSubscription(ID))
+        val stored = checkNotNull(SubscriptionStore.decodeSubscription(ID))
         assertEquals("Renamed", stored.remarks)
         assertEquals("https://new.test/sub", stored.url)
         assertEquals(false, stored.autoUpdate)
@@ -97,13 +97,13 @@ class SubscriptionUpdateRaceTest {
 
     @Test
     fun aSubscriptionDeletedDuringTheDownloadStaysDeleted() {
-        meanwhile = { MmkvManager.removeSubscription(ID) }
+        meanwhile = { SubscriptionStore.removeSubscription(ID) }
 
         val result = update()
 
         assertEquals(0, result.successCount)
-        assertNull(MmkvManager.decodeSubscription(ID))
-        assertTrue(ID !in MmkvManager.decodeSubsList())
+        assertNull(SubscriptionStore.decodeSubscription(ID))
+        assertTrue(ID !in SubscriptionStore.decodeSubsList())
         assertEquals(emptyList<String>(), MmkvManager.decodeServerList(ID))
         assertEquals(emptyList<String>(), MmkvManager.decodeAllServerList())
     }
@@ -115,11 +115,11 @@ class SubscriptionUpdateRaceTest {
         servers = listOf("First", "Second", "Third")
         update()
         val picked = MmkvManager.decodeServerList(ID).single { MmkvManager.decodeServerConfig(it)?.remarks == "Second" }
-        MmkvManager.encodeSubscription(ID, checkNotNull(MmkvManager.decodeSubscription(ID)).copy(selectedGuid = picked))
+        SubscriptionStore.encodeSubscription(ID, checkNotNull(SubscriptionStore.decodeSubscription(ID)).copy(selectedGuid = picked))
 
         update()
 
-        val remembered = checkNotNull(MmkvManager.decodeSubscription(ID)?.selectedGuid)
+        val remembered = checkNotNull(SubscriptionStore.decodeSubscription(ID)?.selectedGuid)
         assertTrue(remembered != picked && remembered in MmkvManager.decodeServerList(ID))
         assertEquals("Second", MmkvManager.decodeServerConfig(remembered)?.remarks)
     }

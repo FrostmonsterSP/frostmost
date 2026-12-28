@@ -9,7 +9,7 @@ import java.util.UUID
 
 /**
  * "Manual" is the one group the user edits: whatever they add lives there, and a subscription holds only what its
- * provider sent. [MmkvManager.moveUserServersToManual] brings the data of older versions to this rule.
+ * provider sent. [ManualServersMigration.moveUserServersToManual] brings the data of older versions to this rule.
  */
 internal fun isManualGroup(subscriptionId: String?): Boolean =
     subscriptionId.isNullOrEmpty() || subscriptionId == DEFAULT_SUBSCRIPTION_ID

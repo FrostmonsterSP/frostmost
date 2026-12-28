@@ -37,7 +37,7 @@ class RememberedServerReplacementTest : MmkvStorageTestCase() {
     private fun update(vararg names: String = arrayOf("three", "two", "one")) =
         MmkvManager.saveServerProfiles(names.associate { "new-$it" to server(it) }, emptyMap(), SUB, append = false)
 
-    private fun remembered() = checkNotNull(MmkvManager.decodeSubscription(SUB)).selectedGuid
+    private fun remembered() = checkNotNull(SubscriptionStore.decodeSubscription(SUB)).selectedGuid
 
     @Test
     fun aSubscriptionThatIsNotInUseKeepsItsServer() {
@@ -68,7 +68,7 @@ class RememberedServerReplacementTest : MmkvStorageTestCase() {
 
         update()
 
-        val item = checkNotNull(MmkvManager.decodeSubscription(SUB))
+        val item = checkNotNull(SubscriptionStore.decodeSubscription(SUB))
         assertEquals("Mine" to "https://x.test", item.remarks to item.url)
     }
 

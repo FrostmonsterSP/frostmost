@@ -33,6 +33,7 @@ import pro.depworks.frostmost.handler.GroupLists
 import pro.depworks.frostmost.handler.GroupSettings
 import pro.depworks.frostmost.handler.ListUpdate
 import pro.depworks.frostmost.handler.MmkvManager
+import pro.depworks.frostmost.handler.SubscriptionStore
 import pro.depworks.frostmost.handler.isManualGroup
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.handler.AppUpdateReminder
@@ -152,7 +153,7 @@ class MainRepository(
 
     override fun rememberServer(groupId: String, guid: String) {
         if (groupId.isEmpty()) return // the pseudo group "All" has no stored item
-        MmkvManager.updateSubscription(groupId) { item ->
+        SubscriptionStore.updateSubscription(groupId) { item ->
             if (item.selectedGuid == guid) null else item.copy(selectedGuid = guid)
         }
     }
@@ -166,13 +167,13 @@ class MainRepository(
         localizedContext.getString(resId, *formatArgs)
 
     override fun getSubscriptions(): List<SubscriptionCache> =
-        MmkvManager.decodeSubscriptions()
+        SubscriptionStore.decodeSubscriptions()
 
     override fun getSubscriptionItem(id: String): SubscriptionItem? =
-        MmkvManager.decodeSubscription(id)
+        SubscriptionStore.decodeSubscription(id)
 
     override fun rememberReadAnnounce(groupId: String, hash: Int) {
-        MmkvManager.updateSubscription(groupId) { it.copy(readAnnounceHash = hash) }
+        SubscriptionStore.updateSubscription(groupId) { it.copy(readAnnounceHash = hash) }
     }
 
     override fun getServerGuidList(groupId: String): List<String> =
