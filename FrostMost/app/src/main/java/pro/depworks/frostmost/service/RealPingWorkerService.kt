@@ -1,5 +1,6 @@
 package pro.depworks.frostmost.service
 
+import android.app.ActivityManager
 import android.content.Context
 import pro.depworks.frostmost.core.CoreConfigManager
 import pro.depworks.frostmost.core.CoreNativeManager
@@ -55,6 +56,19 @@ internal class ProgressThrottle(private val intervalNanos: Long) {
 }
 
 /**
+ * How many [servers] of one batch are checked at once. A real-delay check runs a core of its own, so memory and
+ * processors limit it; a TCP check only waits for a socket.
+ */
+internal fun testConcurrency(servers: Int, processors: Int, isLowRam: Boolean, onlyTcp: Boolean): Int {
+    val most = when {
+        onlyTcp -> if (isLowRam) 16 else 32
+        isLowRam -> 4
+        else -> (processors * 2).coerceIn(4, 16)
+    }
+    return servers.coerceIn(1, most)
+}
+
+/**
  * Worker that runs a batch of real-ping tests independently.
  * Each batch owns its own CoroutineScope/dispatcher and can be cancelled separately.
  */
@@ -70,7 +84,7 @@ class RealPingWorkerService internal constructor(
         guids: List<String>,
         onlyTcp: Boolean = false,
         onEvent: (RealPingEvent) -> Unit = {},
-    ) : this(context, guids, onlyTcp, newExecutor(onlyTcp), onEvent)
+    ) : this(context, guids, onlyTcp, newExecutor(context, guids.size, onlyTcp), onEvent)
 
     private val job = SupervisorJob()
     private val dispatcher = executor.asCoroutineDispatcher()
@@ -184,11 +198,10 @@ class RealPingWorkerService internal constructor(
     private companion object {
         const val PROGRESS_INTERVAL_NANOS = 300_000_000L
 
-        /** How many real-delay tests run at once; a TCP connect is cheap, so those run twice as many. */
-        const val TEST_CONCURRENCY = 16
-
-        fun newExecutor(onlyTcp: Boolean): ExecutorService {
-            return Executors.newFixedThreadPool(if (onlyTcp) TEST_CONCURRENCY * 2 else TEST_CONCURRENCY)
+        fun newExecutor(context: Context, servers: Int, onlyTcp: Boolean): ExecutorService {
+            val isLowRam = context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true
+            val threads = testConcurrency(servers, Runtime.getRuntime().availableProcessors(), isLowRam, onlyTcp)
+            return Executors.newFixedThreadPool(threads)
         }
     }
 }
