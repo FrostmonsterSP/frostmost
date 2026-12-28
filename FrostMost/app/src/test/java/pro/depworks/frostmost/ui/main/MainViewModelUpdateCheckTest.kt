@@ -10,8 +10,6 @@ import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 import org.mockito.kotlin.wheneverBlocking
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
 import pro.depworks.frostmost.AppConfig.DEFAULT_SUBSCRIPTION_ID
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.AppUpdateOffer
@@ -20,7 +18,6 @@ import pro.depworks.frostmost.dto.SubscriptionUpdateResult
 import pro.depworks.frostmost.dto.entities.SubscriptionCache
 import pro.depworks.frostmost.dto.entities.SubscriptionItem
 import pro.depworks.frostmost.handler.AppUpdateCheck
-import pro.depworks.frostmost.ui.compose.AppSnackbarManager
 
 /** "Update" of the card and "Update all subscriptions" look for a new version of the app too. */
 class MainViewModelUpdateCheckTest : MainViewModelTestCase() {
@@ -32,19 +29,6 @@ class MainViewModelUpdateCheckTest : MainViewModelTestCase() {
     }
 
     private fun answers(check: AppUpdateCheck) = wheneverBlocking { data.checkAppUpdate() }.thenReturn(check)
-
-    /** The messages the screen shows after [actions]. */
-    private fun TestScope.messages(viewModel: MainViewModel, vararg actions: MainAction): List<String> {
-        val shown = mutableListOf<String>()
-        val screen = launch { AppSnackbarManager.messages.collect { shown += it.message.toString() } }
-        testScheduler.runCurrent()
-        actions.forEach {
-            viewModel.onAction(it)
-            testScheduler.advanceUntilIdle()
-        }
-        screen.cancel()
-        return shown
-    }
 
     @Test
     fun anUpdateOfASubscriptionOffersTheNewVersion() = run("provider") { viewModel ->

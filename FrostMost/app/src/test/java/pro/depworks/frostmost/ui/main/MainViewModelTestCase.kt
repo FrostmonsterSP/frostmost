@@ -30,6 +30,7 @@ import pro.depworks.frostmost.dto.entities.SubscriptionItem
 import pro.depworks.frostmost.enums.EConfigType
 import pro.depworks.frostmost.handler.AppUpdateCheck
 import pro.depworks.frostmost.handler.MmkvStorageTestCase
+import pro.depworks.frostmost.ui.compose.AppSnackbarManager
 
 /** The real view model over a mocked data source: one subscription and "Manual", two servers in each. */
 // ExperimentalCoroutinesApi is required until setMain/resetMain are stable in coroutines-test.
@@ -42,6 +43,19 @@ abstract class MainViewModelTestCase : MmkvStorageTestCase() {
     protected fun TestScope.serviceRuns() {
         launch { events.emit(MainServiceEvent.StateRunning) }
         testScheduler.advanceUntilIdle()
+    }
+
+    /** The messages the screen shows after [actions]. */
+    protected fun TestScope.messages(viewModel: MainViewModel, vararg actions: MainAction): List<String> {
+        val shown = mutableListOf<String>()
+        val screen = launch { AppSnackbarManager.messages.collect { shown += it.message.toString() } }
+        testScheduler.runCurrent()
+        actions.forEach {
+            viewModel.onAction(it)
+            testScheduler.advanceUntilIdle()
+        }
+        screen.cancel()
+        return shown
     }
 
     protected fun run(shown: String, check: TestScope.(MainViewModel) -> Unit) = runTest {
