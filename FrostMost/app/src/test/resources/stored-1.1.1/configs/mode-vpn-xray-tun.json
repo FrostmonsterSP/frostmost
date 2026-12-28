@@ -1,6 +1,7 @@
 {
   "remarks": "Provider A · Reality",
   "log": {
+    "access": "none",
     "loglevel": "warning"
   },
   "policy": {

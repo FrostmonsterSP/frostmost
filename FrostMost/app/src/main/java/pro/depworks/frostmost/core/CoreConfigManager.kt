@@ -144,7 +144,10 @@ object CoreConfigManager {
             }
         }
 
-        if (!configContext.isForSharing) protectCustomInbounds(json)
+        if (!configContext.isForSharing) {
+            protectCustomInbounds(json)
+            limitAccessLog(json)
+        }
 
         if (!needTun()) {
             return JsonUtil.toJsonPretty(json)?.let { ConfigResult(true, configContext.guid, it) } ?: result
@@ -242,6 +245,7 @@ object CoreConfigManager {
 
         val v2rayConfig = initV2rayConfig(configContext)
         v2rayConfig.log.loglevel = MmkvManager.decodeSettingsString(AppConfig.PREF_LOGLEVEL) ?: "warning"
+        v2rayConfig.log.access = accessLog(v2rayConfig.log.loglevel)
         v2rayConfig.remarks = primaryResolvedOutbound.profile.remarks
 
         configureInbounds(v2rayConfig, configContext.isForSharing)
@@ -521,6 +525,7 @@ object CoreConfigManager {
      */
     private fun postProcessForSpeedtest(v2rayConfig: V2rayConfig) {
         v2rayConfig.log.loglevel = MmkvManager.decodeSettingsString(AppConfig.PREF_LOGLEVEL) ?: "warning"
+        v2rayConfig.log.access = accessLog(v2rayConfig.log.loglevel)
         v2rayConfig.inbounds.clear()
         v2rayConfig.routing.rules.clear()
         v2rayConfig.dns = null
@@ -1257,4 +1262,20 @@ private fun isDialedOverUdp(outbound: V2rayConfig.OutboundBean): Boolean {
         NetworkType.XHTTP.type -> stream.security == AppConfig.TLS && stream.tlsSettings?.alpn == listOf("h3")
         else -> false
     }
+}
+
+/**
+ * Whether the core records each connection with its address: `null` leaves that to the core, which does it at any level.
+ * Only someone who asked for a detailed log gets it, because the log can be shared.
+ */
+internal fun accessLog(level: String?): String? =
+    if (level.equals("info", ignoreCase = true) || level.equals("debug", ignoreCase = true)) null else "none"
+
+/** The same for a configuration of the user, unless it names an access log of its own. Without a `log` the core writes none. */
+internal fun limitAccessLog(config: JsonObject) {
+    val log = config.get("log")?.takeIf { it.isJsonObject }?.asJsonObject ?: return
+    fun text(key: String) = log.get(key)?.takeIf { it.isJsonPrimitive }?.asString
+    // An empty name means the same as none at all.
+    if (!text("access").isNullOrEmpty()) return
+    accessLog(text("loglevel"))?.let { log.addProperty("access", it) }
 }
