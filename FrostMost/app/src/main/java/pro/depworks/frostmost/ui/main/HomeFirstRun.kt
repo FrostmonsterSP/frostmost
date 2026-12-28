@@ -144,6 +144,11 @@ internal fun HomeFirstRun(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                Text(
+                    stringResource(R.string.home_add_rules_note),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 FrostTextButton(
                     label = stringResource(R.string.home_add_other),
                     onClick = onOtherWays,
@@ -179,7 +184,7 @@ internal fun HomeDownloading() {
 @Composable
 internal fun HomeLinkConfirm(state: HomeImportState.Confirm, onAction: (MainAction) -> Unit) {
     FrostConfirmModal(
-        message = stringResource(R.string.home_link_confirm, state.title),
+        message = "${stringResource(R.string.home_link_confirm, state.title)}\n\n${stringResource(R.string.home_add_rules_note)}",
         confirmLabel = stringResource(R.string.home_add),
         onConfirm = { onAction(MainAction.ConfirmLink) },
         onDismiss = { onAction(MainAction.DismissLink) },

@@ -815,6 +815,7 @@
     <string name="acc_show_value">Показать значение</string>
     <string name="acc_hide_value">Скрыть значение</string>
     <string name="home_first_hint">Вставьте ссылку, которую дал ваш VPN-провайдер. Серверы появятся сами.</string>
+    <string name="home_add_rules_note">По умолчанию российские сайты открываются напрямую, без VPN. Это можно изменить в «Правилах».</string>
     <string name="home_subscription_position">Подписка %1$d из %2$d</string>
     <string name="server_title_policy_group">Политика группы</string>
     <string name="server_title_proxy_chain">Цепочка прокси</string>

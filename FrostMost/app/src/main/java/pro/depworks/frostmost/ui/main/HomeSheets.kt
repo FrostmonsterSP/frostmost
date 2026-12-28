@@ -170,6 +170,13 @@ private fun FrostModalScope.AddSheetContent(
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (kind is ImportKind.Subscription) {
+                Text(
+                    stringResource(R.string.home_add_rules_note),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
     ImportGroups(onAction)
