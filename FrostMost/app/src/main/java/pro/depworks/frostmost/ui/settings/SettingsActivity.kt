@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.ui.compose.FrostChoiceModal
 import pro.depworks.frostmost.ui.compose.FrostConfirmModal
+import pro.depworks.frostmost.ui.compose.FrostQrModal
 import pro.depworks.frostmost.ui.compose.FrostListGroup
 import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostSearchField
@@ -171,6 +172,8 @@ fun SettingsScreen(
     val lanAddress by viewModel.lanAddress.collectAsStateWithLifecycle()
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var confirmNewCredentials by rememberSaveable { mutableStateOf(false) }
+    var confirmProxyQr by rememberSaveable { mutableStateOf(false) }
+    val proxyQrCode by viewModel.proxyQrCode.collectAsStateWithLifecycle()
 
     var localDns by rememberMmkvBool(AppConfig.PREF_LOCAL_DNS_ENABLED, SettingsManager.localDnsDefault())
     var fakeDns by rememberMmkvBool(AppConfig.PREF_FAKE_DNS_ENABLED, false)
@@ -496,6 +499,18 @@ fun SettingsScreen(
                         onClick = { onCopyProxyAddress(address) },
                     )
                 }
+                // Nobody else can reach a proxy that is closed to the network.
+                if (proxySharing) {
+                    val note = if (lanAddress != null) R.string.settings_proxy_qr_summary else R.string.settings_proxy_qr_no_network
+                    row(R.string.settings_proxy_qr, note) {
+                        SettingsMenuItem(
+                            title = stringResource(R.string.settings_proxy_qr),
+                            subtitle = stringResource(note),
+                            enabled = lanAddress != null,
+                            onClick = { confirmProxyQr = true },
+                        )
+                    }
+                }
             }
             edit(
                 title = R.string.title_pref_socks_username,
@@ -795,6 +810,21 @@ fun SettingsScreen(
             onDismiss = { confirmNewCredentials = false },
         )
     }
+
+    if (confirmProxyQr) {
+        val appName = stringResource(R.string.app_name)
+        FrostConfirmModal(
+            title = stringResource(R.string.settings_proxy_qr),
+            message = stringResource(R.string.settings_proxy_qr_confirm),
+            confirmLabel = stringResource(R.string.settings_proxy_qr_action),
+            onConfirm = {
+                confirmProxyQr = false
+                lanAddress?.let { viewModel.showProxyQrCode(it, appName) }
+            },
+            onDismiss = { confirmProxyQr = false },
+        )
+    }
+    FrostQrModal(bitmap = proxyQrCode, onDismiss = viewModel::dismissProxyQrCode)
 
     if (confirmReset) {
         FrostConfirmModal(

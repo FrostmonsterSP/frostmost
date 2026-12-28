@@ -2,6 +2,7 @@ package pro.depworks.frostmost.ui.settings
 
 import android.app.Application
 import android.content.Intent
+import android.graphics.Bitmap
 import android.provider.Settings
 import pro.depworks.frostmost.ui.compose.ThemeManager
 import pro.depworks.frostmost.AppConfig
@@ -13,12 +14,16 @@ import pro.depworks.frostmost.handler.SettingsChangeManager
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.ui.main.scene.HOME_SCENE_NONE
 import pro.depworks.frostmost.ui.main.scene.HomeSceneKind
+import pro.depworks.frostmost.util.QRCodeDecoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 
-class SettingsViewModel(application: Application) : BaseViewModel(application) {
+class SettingsViewModel @JvmOverloads constructor(
+    application: Application,
+    private val readAddress: () -> String? = ::readLanAddress,
+) : BaseViewModel(application) {
 
     private val _systemVpnSettingsAvailable = MutableStateFlow(false)
     val systemVpnSettingsAvailable = _systemVpnSettingsAvailable.asStateFlow()
@@ -28,13 +33,39 @@ class SettingsViewModel(application: Application) : BaseViewModel(application) {
     /** The address of the phone in the local network, null outside of one. */
     val lanAddress = _lanAddress.asStateFlow()
 
+    private val _proxyQrCode = MutableStateFlow<Bitmap?>(null)
+
+    /** The QR code of the local proxy on the screen; it holds the password and is never stored. */
+    internal val proxyQrCode = _proxyQrCode.asStateFlow()
+
     private val _resets = MutableStateFlow(0)
 
     /** Grows with every reset: whatever the page read from the settings before is out of date. */
     val resets = _resets.asStateFlow()
 
     suspend fun refreshLanAddress() {
-        _lanAddress.value = withContext(Dispatchers.IO) { readLanAddress() }
+        _lanAddress.value = withContext(Dispatchers.IO) { readAddress() }
+    }
+
+    /** Shows the QR code another device in the local network scans to use the proxy at [address]; [name] is what it is called there. */
+    internal fun showProxyQrCode(address: String, name: String) {
+        launchLoading {
+            val credentials = withContext(Dispatchers.IO) { SettingsManager.getProxyCredentials() }
+            if (credentials == null) {
+                toastError(R.string.toast_proxy_credentials_required)
+                return@launchLoading
+            }
+            val bitmap = withContext(Dispatchers.Default) {
+                val link = localProxyLink(address, SettingsManager.getSocksPort(), credentials, name)
+                QRCodeDecoder.createQRCode(link)
+            }
+            if (bitmap == null) toastError(R.string.toast_failure)
+            _proxyQrCode.value = bitmap
+        }
+    }
+
+    internal fun dismissProxyQrCode() {
+        _proxyQrCode.value = null
     }
 
     /** Runs [onAllowed] once the proxy has a login and a password: without them the network stays closed. */

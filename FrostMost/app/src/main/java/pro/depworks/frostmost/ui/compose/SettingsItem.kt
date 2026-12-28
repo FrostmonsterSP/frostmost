@@ -278,13 +278,14 @@ fun SettingsMenuItem(
     title: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    subtitle: String? = null
+    subtitle: String? = null,
+    enabled: Boolean = true,
 ) {
     FrostListItem(
         icon = icon,
         title = title,
         note = subtitle,
-        enabled = true,
+        enabled = enabled,
         onClick = onClick,
         modifier = modifier
     )

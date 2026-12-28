@@ -294,6 +294,11 @@
     <string name="title_pref_socks_password">Пароль локального прокси</string>
     <string name="summary_pref_socks_password">Пароль</string>
     <string name="settings_proxy_address_copy">Скопировать адрес локального прокси</string>
+    <string name="settings_proxy_qr">Показать QR-код прокси</string>
+    <string name="settings_proxy_qr_summary">Адрес, порт, логин и пароль для другого устройства в этой сети</string>
+    <string name="settings_proxy_qr_no_network">Подключите телефон к Wi-Fi или включите точку доступа</string>
+    <string name="settings_proxy_qr_confirm">В коде записаны логин и пароль. Любой, кто его увидит, сможет пользоваться вашим прокси, находясь в той же сети.</string>
+    <string name="settings_proxy_qr_action">Показать</string>
     <string name="settings_proxy_credentials_renew">Создать новые логин и пароль</string>
     <string name="settings_proxy_credentials_renew_confirm">Локальный прокси получит новые случайные логин и пароль. Устройства и приложения, которые через него подключаются, придётся настроить заново.</string>
     <string name="settings_proxy_credentials_renew_action">Создать</string>

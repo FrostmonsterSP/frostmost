@@ -82,6 +82,16 @@ class ProxySettingsViewModelTest : MmkvStorageTestCase() {
         verify(localized).getString(R.string.toast_proxy_credentials_required)
     }
 
+    @Test
+    fun aProxyWithoutAPairGetsNoCode() = withViewModel { viewModel, localized ->
+        settingsValues[AppConfig.PREF_SOCKS_USERNAME] = "user"
+        viewModel.showProxyQrCode("192.168.1.5", "FrostMost")
+        settle(viewModel)
+
+        assertNull(viewModel.proxyQrCode.value)
+        verify(localized).getString(R.string.toast_proxy_credentials_required)
+    }
+
     /** The pair is stored on another thread; its result comes back to the main dispatcher on this one. */
     private fun settle(viewModel: SettingsViewModel) {
         val deadline = System.nanoTime() + WAIT_NANOS

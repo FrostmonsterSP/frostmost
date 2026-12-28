@@ -294,6 +294,11 @@
     <string name="title_pref_socks_password">Local proxy password</string>
     <string name="summary_pref_socks_password">Password</string>
     <string name="settings_proxy_address_copy">Copy the local proxy address</string>
+    <string name="settings_proxy_qr">Show the proxy QR code</string>
+    <string name="settings_proxy_qr_summary">Address, port, login and password for another device in this network</string>
+    <string name="settings_proxy_qr_no_network">Connect the phone to Wi-Fi or turn on its hotspot</string>
+    <string name="settings_proxy_qr_confirm">The code contains the login and password. Anyone who sees it can use your proxy while in the same network.</string>
+    <string name="settings_proxy_qr_action">Show</string>
     <string name="settings_proxy_credentials_renew">Create a new login and password</string>
     <string name="settings_proxy_credentials_renew_confirm">The local proxy gets a new random login and password. Devices and apps that connect through it will have to be set up again.</string>
     <string name="settings_proxy_credentials_renew_action">Create</string>
