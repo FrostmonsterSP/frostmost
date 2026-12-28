@@ -243,15 +243,18 @@ commits and delete it only when no device check needs it.
 
 - `docs/superpowers/specs/2026-11-07-friendly-fork-ui-design.md` — the agreed design.
 - `docs/superpowers/specs/2026-11-07-friendly-fork-ui-mockup.html` — source of truth for look and text.
-- `docs/superpowers/specs/2026-11-08-fork-ui-design-map.md` — what the screen actually is: colors,
-  blocks, dimensions, measured on a device. Update it with the same diff whenever a change moves a
-  size, a color, or a block.
+- `docs/superpowers/specs/2026-11-08-fork-ui-design-map.md` — what the screen actually is: colors, scales, blocks and states,
+  taken from the code. Update it with the same diff whenever a change moves a size, a color, or a block. It describes only the
+  present: replace what changed instead of adding a dated section, git keeps the history.
+- `docs/superpowers/specs/2026-12-22-frostmost-screen-map.md` — which screens and windows exist, what is on them and how they
+  lead to each other. Update it with the same diff whenever an item, a window or a transition changes.
 - `docs/superpowers/specs/2026-12-08-current-build.md` — implemented behavior and outstanding device
   checks. The standalone-client design and execution plan are proposals.
 
 Only Russian and English are supported locales (`localeFilters`). New or changed visible text needs
 `values/strings.xml` and `values-ru/strings.xml`. The other translation folders are inherited and not
-shipped; leave them alone, since removing them is a separate decision.
+shipped; leave them alone, since removing them is a separate decision. One exception: a `plurals` deleted from
+`values` must be deleted from those folders too, or lint fails on GitHub (`MissingDefaultResource`).
 
 ## The FrostMost design system (ui/compose/Frost*.kt)
 
@@ -545,7 +548,7 @@ plus the old wordmark) inside the FrostMost package until they were replaced fro
 - The common interface style of 2026-12-26 (`2026-12-26-common-interface-style-design.md`) was checked on the JVM only.
   Its device checks are listed at the end of the current-build document.
 - The changes of the 2026-12-15 design review were rendered on the JVM only. Their device checks are
-  listed in section 12 of the design map.
+  listed in section 7 of the design map.
 - The home screen of 2026-12-25 (`2026-12-25-home-honest-states-design.md`) is implemented except provider branding
   (stage 7) and was checked on the JVM only. Its device checks are listed at the end of the current-build document.
 
