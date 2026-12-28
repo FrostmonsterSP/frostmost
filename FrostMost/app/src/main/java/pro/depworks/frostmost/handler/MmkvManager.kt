@@ -727,6 +727,25 @@ object MmkvManager {
     }
 
     /**
+     * Changes a subscription as it is stored now, so that a change made meanwhile is not lost. A deleted one is not
+     * created again.
+     *
+     * @param change Gets the stored item and returns the new one, or null to leave the stored one.
+     * @return The item now stored, or null when there is none. A failed write does not throw: it is logged, and the
+     * item as it was stored is returned.
+     */
+    fun updateSubscription(id: String, change: (SubscriptionItem) -> SubscriptionItem?): SubscriptionItem? =
+        withProfileIndexLock {
+            val stored = decodeSubscription(id) ?: return@withProfileIndexLock null
+            val changed = change(stored) ?: return@withProfileIndexLock stored
+            if (!subStorage.encode(id, JsonUtil.toJson(changed))) {
+                LogUtil.e(AppConfig.TAG, "updateSubscription: failed to save the subscription $id")
+                return@withProfileIndexLock stored
+            }
+            changed
+        }
+
+    /**
      * Encodes the subscription list.
      *
      * @param subsList The list of subscription IDs.

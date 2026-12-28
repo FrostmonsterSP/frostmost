@@ -8,9 +8,9 @@ import pro.depworks.frostmost.util.JsonUtil
 /**
  * The rules and the apps of every group. Each is one record, so a reader in another process never sees half of a change.
  *
- * They are not a part of the subscription: an update holds that one during the download and writes it back whole, which
- * would undo what the user changed in those seconds. A group without a record reads the settings that were common to all
- * groups up to 1.1.1; those are never written again, and a return to 1.1.1 finds them as they were.
+ * They are not a part of the subscription: they change on their own and have their own writers, so a write of one never
+ * carries the other. A group without a record reads the settings that were common to all groups up to 1.1.1; those are
+ * never written again, and a return to 1.1.1 finds them as they were.
  */
 object GroupSettings {
 

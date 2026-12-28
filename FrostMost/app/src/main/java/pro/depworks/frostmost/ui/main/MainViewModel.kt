@@ -933,6 +933,8 @@ class MainViewModel(
             LogUtil.e(AppConfig.TAG, "Subscription update failed", e)
             SubscriptionUpdateResult(failureCount = 1)
         }
+        // One deleted during the download has no card, and its failure would replace the one of another card.
+        if (result.skipCount > 0 && withContext(ioDispatcher) { dataSource.getSubscriptionItem(groupId) } == null) return result
         val failure = result.failure ?: SubscriptionFailure.DOWNLOAD.takeIf { result.successCount == 0 }
         switchModel.onUpdateResult(groupId, failure, lastUpdatedOf(groupId))
         return result

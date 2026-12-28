@@ -152,9 +152,9 @@ class MainRepository(
 
     override fun rememberServer(groupId: String, guid: String) {
         if (groupId.isEmpty()) return // the pseudo group "All" has no stored item
-        val item = MmkvManager.decodeSubscription(groupId) ?: return
-        if (item.selectedGuid == guid) return
-        MmkvManager.encodeSubscription(groupId, item.copy(selectedGuid = guid))
+        MmkvManager.updateSubscription(groupId) { item ->
+            if (item.selectedGuid == guid) null else item.copy(selectedGuid = guid)
+        }
     }
 
     override fun getConfirmRemove(): Boolean =
@@ -172,8 +172,7 @@ class MainRepository(
         MmkvManager.decodeSubscription(id)
 
     override fun rememberReadAnnounce(groupId: String, hash: Int) {
-        val item = MmkvManager.decodeSubscription(groupId) ?: return
-        MmkvManager.encodeSubscription(groupId, item.copy(readAnnounceHash = hash))
+        MmkvManager.updateSubscription(groupId) { it.copy(readAnnounceHash = hash) }
     }
 
     override fun getServerGuidList(groupId: String): List<String> =

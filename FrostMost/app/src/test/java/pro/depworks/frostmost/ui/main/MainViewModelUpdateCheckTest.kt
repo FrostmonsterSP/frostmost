@@ -115,6 +115,18 @@ class MainViewModelUpdateCheckTest : MainViewModelTestCase() {
     }
 
     @Test
+    fun aSubscriptionDeletedDuringItsUpdateShowsNoFailure() = run("provider") { viewModel ->
+        prepare()
+        whenever(data.getSubscriptionItem("provider"))
+            .thenReturn(SubscriptionItem(remarks = "Provider", url = "https://x.y/z"), null)
+        whenever(data.updateConfigViaSub(any())).thenReturn(SubscriptionUpdateResult(skipCount = 1))
+        viewModel.onAction(MainAction.UpdateCard("provider"))
+        testScheduler.advanceUntilIdle()
+        verifyBlocking(data) { updateConfigViaSub(any()) }
+        assertNull(viewModel.uiState.value.updateIssue)
+    }
+
+    @Test
     fun anUpdateFromTheServersWindowIsTold() = run("provider") { viewModel ->
         prepare()
         whenever(data.updateConfigViaSub(any())).thenThrow(IllegalStateException("synthetic"))

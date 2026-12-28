@@ -126,7 +126,9 @@ class SubscriptionUpdateService : Service() {
         }
 
         if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false)) {
-            testSubscriptionServers(sub)
+            // The first update may have given it the name of the provider.
+            val updated = MmkvManager.decodeSubscription(subId) ?: return
+            testSubscriptionServers(SubscriptionCache(subId, updated))
         }
 
         LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: Finished ${subItem.remarks}")
