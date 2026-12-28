@@ -26,6 +26,7 @@ import java.net.ServerSocket
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class SubscriptionUpdateRaceTest {
     private var meanwhile: () -> Unit = {}
+    private var servers = listOf("New")
     private lateinit var provider: FakeServer
 
     @Before
@@ -38,7 +39,7 @@ class SubscriptionUpdateRaceTest {
         MmkvManager.encodeSettings(AppConfig.PREF_SOCKS_PORT, closedPort.toString())
         provider = FakeServer {
             meanwhile()
-            val body = "trojan://secret@10.0.0.1:443#New"
+            val body = servers.joinToString("\n") { "trojan://secret@$it.test:443#$it" }
             "HTTP/1.1 200 OK\r\nSubscription-Userinfo: upload=1; download=2; total=100\r\n" +
                 "Content-Length: ${body.length}\r\nConnection: close\r\n\r\n$body"
         }
@@ -105,6 +106,22 @@ class SubscriptionUpdateRaceTest {
         assertTrue(ID !in MmkvManager.decodeSubsList())
         assertEquals(emptyList<String>(), MmkvManager.decodeServerList(ID))
         assertEquals(emptyList<String>(), MmkvManager.decodeAllServerList())
+    }
+
+    /** The whole way of a download: the new servers and the record of the subscription are stored one after the other. */
+    @Test
+    fun theServerPickedInASubscriptionThatIsNotInUseIsFollowed() {
+        MmkvManager.setSelectServer("in another subscription")
+        servers = listOf("First", "Second", "Third")
+        update()
+        val picked = MmkvManager.decodeServerList(ID).single { MmkvManager.decodeServerConfig(it)?.remarks == "Second" }
+        MmkvManager.encodeSubscription(ID, checkNotNull(MmkvManager.decodeSubscription(ID)).copy(selectedGuid = picked))
+
+        update()
+
+        val remembered = checkNotNull(MmkvManager.decodeSubscription(ID)?.selectedGuid)
+        assertTrue(remembered != picked && remembered in MmkvManager.decodeServerList(ID))
+        assertEquals("Second", MmkvManager.decodeServerConfig(remembered)?.remarks)
     }
 
     private companion object {
