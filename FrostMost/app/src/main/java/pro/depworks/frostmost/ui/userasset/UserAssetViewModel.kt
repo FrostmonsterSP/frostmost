@@ -142,3 +142,6 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
         val failedAssets: List<String>
     )
 }
+
+/** The name a chosen file gets in the folder of the assets; the app that provides the file gives [displayName]. */
+internal fun assetFileName(displayName: String?): String? = displayName
