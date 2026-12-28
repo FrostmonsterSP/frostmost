@@ -1,5 +1,8 @@
 # Форк v2rayNG с человеколюбивым интерфейсом: план реализации
 
+> **Статус:** выполнено, документ остался как история. Нынешний интерфейс описан в [карте дизайна](../specs/2026-11-08-fork-ui-design-map.md) и
+> [карте экранов](../specs/2026-12-22-frostmost-screen-map.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Собрать форк, в котором человек со ссылкой проходит путь «нажал → увидел подписку → включил» без объяснений, а весь функционал v2rayNG сохранён.

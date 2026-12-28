@@ -35,8 +35,9 @@ per-app VPN bypass. A standalone client with direct library integration is still
 - **Application identity.** A different application id, so FrostMost installs **alongside** v2rayNG
   instead of replacing it. Deep links use its own scheme.
 - **Locales.** Only English and Russian are built in.
-- **Home screen.** Subscription cards with traffic and expiry rails, swiping between subscriptions,
-  and in-place server and routing configuration.
+- **Home screen.** Subscription cards with traffic and expiry rails, a picture of the connection state, and windows for
+  servers, rules and apps. “Connected” appears only after the server has answered. Pulling the page down updates every
+  subscription.
 - **Routing and subscriptions.** Russia is the default routing preset. New subscriptions enable
   automatic updates every 120 minutes unless configured otherwise.
 - **Own rules and apps.** Each subscription has its own routing rules and its own choice of apps, and so do the servers
@@ -47,7 +48,8 @@ per-app VPN bypass. A standalone client with direct library integration is still
 - **In-app updates.** The updater reads this repository's releases, downloads through the local proxy
   first and directly second, and shows the progress. A release installs only over an APK signed with
   the FrostMost release key; for any other build the app explains how to reinstall. An unstable build
-  is offered every later unstable build and the stable release that replaces it.
+  is offered every later unstable build and the stable release that replaces it. A new version found while the app is
+  open is offered in a window.
 - **Build version.** The latest release is `1.2`. Builds of `develop` are unstable: they use
   a name such as `1.2.1rc1+<short commit SHA>` as `versionName` and are published as one release with the tag `unstable`.
 
@@ -146,7 +148,7 @@ Every APK is published next to a detached signature (`<apk>.sig`) and the fork's
 
 ```sh
 gpg --import frostmost-public-key.asc
-gpg --verify frostmost_1.0.1_arm64-v8a.apk.sig frostmost_1.0.1_arm64-v8a.apk
+gpg --verify frostmost_1.2_arm64-v8a.apk.sig frostmost_1.2_arm64-v8a.apk
 ```
 
 A good result prints `Good signature` and the fingerprint above. If the fingerprint differs, stop:
@@ -167,12 +169,12 @@ build.
 ## Geoip and Geosite / Geoip и Geosite
 
 - geoip.dat and geosite.dat files are in `Android/data/pro.depworks.frostmost/files/assets` (the path may differ on some Android devices)
-- the in-app download fetches the enhanced version from [this repo](https://github.com/Loyalsoldier/v2ray-rules-dat) (needs a working proxy)
+- the in-app download takes them from [runetfreedom/russia-v2ray-rules-dat](https://github.com/runetfreedom/russia-v2ray-rules-dat) by default; “Asset files” lets you choose another source
 - the latest official [domain list](https://github.com/Loyalsoldier/v2ray-rules-dat) and [IP list](https://github.com/Loyalsoldier/geoip) can be imported manually
 - a third-party dat file can be placed in the same folder, for example [h2y](https://guide.v2fly.org/routing/sitedata.html#%E5%A4%96%E7%BD%AE%E7%9A%84%E5%9F%9F%E5%90%8D%E6%96%87%E4%BB%B6)
 
 - Файлы geoip.dat и geosite.dat лежат в `Android/data/pro.depworks.frostmost/files/assets` (на некоторых устройствах путь может отличаться)
-- Загрузка в приложении берёт расширенную версию из [этого репозитория](https://github.com/Loyalsoldier/v2ray-rules-dat) (нужен рабочий прокси)
+- Загрузка в приложении по умолчанию берёт их из [runetfreedom/russia-v2ray-rules-dat](https://github.com/runetfreedom/russia-v2ray-rules-dat); другой источник выбирают в «Файлах ресурсов»
 - Актуальные официальные [список доменов](https://github.com/Loyalsoldier/v2ray-rules-dat) и [список IP](https://github.com/Loyalsoldier/geoip) можно импортировать вручную
 - В ту же папку можно положить сторонний dat-файл, например [h2y](https://guide.v2fly.org/routing/sitedata.html#%E5%A4%96%E7%BD%AE%E7%9A%84%E5%9F%9F%E5%90%8D%E6%96%87%E4%BB%B6)
 

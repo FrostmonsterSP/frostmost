@@ -1,5 +1,8 @@
 # Честные состояния главного экрана: план реализации
 
+> **Статус:** этапы 1–6 реализованы, этап 7 (оформление провайдера) отложен. Нынешнее поведение и открытые проверки на устройстве — в
+> [описании сборки](../specs/2026-12-08-current-build.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** главный экран честно показывает связь, не сдвигается от ошибок и рисует состояние над карточкой.
