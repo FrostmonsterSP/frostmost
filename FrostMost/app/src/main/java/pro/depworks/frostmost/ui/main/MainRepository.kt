@@ -299,9 +299,6 @@ class MainRepository(
         // The only caller applies an app-bypass list: it must not arrive over plain HTTP.
         HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = 15000), httpsOnly = true)
 
-    override fun updateConfigViaSubAll(): SubscriptionUpdateResult =
-        ProfileConfigManager.updateConfigViaSubAll()
-
     override fun updateConfigViaSub(subscriptionCache: SubscriptionCache): SubscriptionUpdateResult =
         ProfileConfigManager.updateConfigViaSub(subscriptionCache)
 

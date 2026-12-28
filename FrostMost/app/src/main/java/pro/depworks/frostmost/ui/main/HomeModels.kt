@@ -46,8 +46,13 @@ sealed interface ConnectionIssue {
 /** Update of group [groupId] failed; it concerns only that group's card. [lastUpdated] is -1 when unknown. */
 data class UpdateFailed(val groupId: String, val lastUpdated: Long)
 
-/** The update the user asked for from the card of [groupId]; [done] stays for a moment after a success. */
-data class UpdateProgress(val groupId: String, val done: Boolean)
+/** Stands for all subscriptions where one of them could be named. */
+internal const val ALL_SUBSCRIPTIONS_ID = ""
+
+/** The update of [groupId] the user asked for, [ALL_SUBSCRIPTIONS_ID] for all; [done] stays for a moment after a success. */
+data class UpdateProgress(val groupId: String, val done: Boolean) {
+    val isAll: Boolean get() = groupId == ALL_SUBSCRIPTIONS_ID
+}
 
 /** Selection older versions stored for their "All" group; it never becomes a card. */
 private const val ALL_GROUP_ID = ""

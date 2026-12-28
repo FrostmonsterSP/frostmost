@@ -31,6 +31,9 @@ import pro.depworks.frostmost.util.LogUtil
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 
+/** What came of a check the user asked for. [OFF]: the user turned the checks off, or a store updates this copy. */
+enum class AppUpdateCheck { FOUND, LATEST, FAILED, OFF }
+
 /**
  * Tells the user about a new release: a check together with the subscription in use, or a daily one, then the window
  * when the app is on the screen, or one notification per version when it is not. [UpdateCheckerManager] finds and downloads
@@ -152,9 +155,28 @@ object AppUpdateReminder {
      * The check for a user who has just pressed "Update": a former answer about the release is void, so [pendingOffer]
      * has it again. It stays void until the next answer, or the window would vanish when the screen is turned.
      */
-    suspend fun checkAsked(context: Context) {
-        checkNow(context)
+    suspend fun checkAsked(context: Context): AppUpdateCheck {
+        if (!checksAutomatically() || InstallSourceResolver.resolve(context).kind.isStore) return AppUpdateCheck.OFF
+        return ask({ checkNow(context) }, { pendingOffer(context) })
+    }
+
+    /** A release found before is offered even when [check] fails now. */
+    internal suspend fun ask(check: suspend () -> Unit, offer: () -> AppUpdateOffer?): AppUpdateCheck {
+        val failed = try {
+            check()
+            false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "App update check asked by the user failed", e)
+            true
+        }
         forgetAnswer()
+        return when {
+            offer() != null -> AppUpdateCheck.FOUND
+            failed -> AppUpdateCheck.FAILED
+            else -> AppUpdateCheck.LATEST
+        }
     }
 
     internal fun forgetAnswer() {
@@ -163,15 +185,8 @@ object AppUpdateReminder {
     }
 
     /** [checkAsked] for a screen that is not the home one: the window is told to look for the offer. */
-    suspend fun checkAskedAndShow(context: Context) {
-        try {
-            checkAsked(context)
-            MessageHelper.sendMsg2UI(context, AppConfig.MSG_APP_UPDATE_FOUND, "")
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "App update check with the subscriptions failed", e)
-        }
+    suspend fun checkAskedAndShow(context: Context): AppUpdateCheck = checkAsked(context).also {
+        MessageHelper.sendMsg2UI(context, AppConfig.MSG_APP_UPDATE_FOUND, "")
     }
 
     /**

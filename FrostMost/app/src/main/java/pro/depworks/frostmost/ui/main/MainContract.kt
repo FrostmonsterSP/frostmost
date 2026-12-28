@@ -97,8 +97,9 @@ sealed interface MainAction {
     data object RemoveDuplicateServers : MainAction
     data object RemoveInvalidServers : MainAction
     data object SortByTestResults : MainAction
+    /** Updates the shown subscription from the servers window, which covers its card: a message tells the result. */
     data object UpdateSubscriptions : MainAction
-    data class UpdateGroupSubscription(val groupId: String) : MainAction
+    data object UpdateAllSubscriptions : MainAction
     /** The update button of a card: it shows the progress and the result itself. */
     data class UpdateCard(val groupId: String) : MainAction
     data object ExportAll : MainAction

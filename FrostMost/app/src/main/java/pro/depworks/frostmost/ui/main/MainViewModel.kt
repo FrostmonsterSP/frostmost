@@ -14,6 +14,7 @@ import pro.depworks.frostmost.dto.LocateTarget
 import pro.depworks.frostmost.dto.RealPingResult
 import pro.depworks.frostmost.dto.SubscriptionFailure
 import pro.depworks.frostmost.dto.SubscriptionImportResult
+import pro.depworks.frostmost.dto.SubscriptionUpdateResult
 import pro.depworks.frostmost.dto.TestServiceMessage
 import pro.depworks.frostmost.dto.entities.ProfileItem
 import pro.depworks.frostmost.dto.entities.ServersCache
@@ -28,6 +29,7 @@ import pro.depworks.frostmost.handler.isManualGroup
 import pro.depworks.frostmost.handler.subscriptionDisplayName
 import pro.depworks.frostmost.handler.SubscriptionInfoParser
 import pro.depworks.frostmost.ui.base.BaseViewModel
+import pro.depworks.frostmost.ui.base.updateNotice
 import pro.depworks.frostmost.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -79,10 +81,9 @@ class MainViewModel(
     application: Application,
     private val dataSource: MainDataSource,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val preloadDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1),
 ) : BaseViewModel(application) {
-
-    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
-    private val preloadDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
 
     // ---------- UI state ----------
     private val _uiState = MutableStateFlow(
@@ -343,8 +344,8 @@ class MainViewModel(
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
             MainAction.SortByTestResults -> sortByTestResultsAsync()
-            MainAction.UpdateSubscriptions -> importConfigViaSub(uiState.value.selectedGroupId)
-            is MainAction.UpdateGroupSubscription -> importConfigViaSub(action.groupId)
+            MainAction.UpdateSubscriptions -> updateSubscriptions(uiState.value.selectedGroupId, tells = true)
+            MainAction.UpdateAllSubscriptions -> updateSubscriptions(ALL_SUBSCRIPTIONS_ID, tells = true)
             is MainAction.UpdateCard -> updateCard(action.groupId)
             MainAction.ExportAll -> exportAllAsync()
             is MainAction.SelectGroup -> subscriptionIdChanged(action.groupId)
@@ -431,17 +432,12 @@ class MainViewModel(
         }
     }
 
-    /** "Update" is about the subscription, so a failed check of the app is not shown there. */
-    private fun checkAppUpdate() {
+    /** Offers a new release in a window; without one a short message says so, together with the result of [subscriptions]. */
+    private fun checkAppUpdate(subscriptions: SubscriptionUpdateResult?) {
         viewModelScope.launch {
-            try {
-                withContext(ioDispatcher) { dataSource.checkAppUpdate() }
-                refreshAppUpdate()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "App update check with a subscription failed", e)
-            }
+            val check = withContext(ioDispatcher) { dataSource.checkAppUpdate() }
+            refreshAppUpdate()
+            updateNotice(subscriptions, check) { id, args -> getString(id, *args) }?.let(::toast)
         }
     }
 
@@ -893,22 +889,21 @@ class MainViewModel(
     private var updateJob: Job? = null
 
     /** The button of the card shows the progress and the result itself, so nothing covers the card. */
-    private fun updateCard(groupId: String) {
+    private fun updateCard(groupId: String) = updateSubscriptions(groupId, tells = false)
+
+    /** The one way to update subscriptions by hand. [tells]: a message has the result, as no button may be there to show it. */
+    private fun updateSubscriptions(groupId: String, tells: Boolean) {
         if (updateJob?.isActive == true && uiState.value.updateProgress?.done != true) return
         updateJob?.cancel()
         updateJob = viewModelScope.launch {
             _uiState.update { it.copy(updateProgress = UpdateProgress(groupId, done = false)) }
-            val updated = try {
-                updateGroup(groupId)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Subscription update failed", e)
-                switchModel.onUpdateResult(groupId, SubscriptionFailure.DOWNLOAD, lastUpdatedOf(groupId))
-                false
+            val result = if (groupId == ALL_SUBSCRIPTIONS_ID) updateAll() else updateGroup(groupId)
+            if (result.configCount > 0) {
+                setupGroupTab(forceRefresh = true).join()
+                refreshSelectedGuid()
             }
-            checkAppUpdate()
-            if (updated) {
+            checkAppUpdate(result.takeIf { tells })
+            if (result.successCount > 0 && result.failureCount == 0) {
                 _uiState.update { it.copy(updateProgress = UpdateProgress(groupId, done = true)) }
                 delay(UPDATE_DONE_MS)
             }
@@ -916,18 +911,31 @@ class MainViewModel(
         }
     }
 
-    /** Updates one subscription; false when it failed, and the card then says so. */
-    private suspend fun updateGroup(groupId: String): Boolean {
-        val result = withContext(ioDispatcher) {
-            dataSource.getSubscriptionItem(groupId)?.let { dataSource.updateConfigViaSub(SubscriptionCache(groupId, it)) }
-        } ?: return false
+    /** The shown subscription is the last one: only one failure is kept, and its card is the one on the screen. */
+    private suspend fun updateAll(): SubscriptionUpdateResult {
+        val shown = uiState.value.selectedGroupId
+        val groups = withContext(ioDispatcher) { dataSource.getSubscriptions() }
+            .filter { it.subscription.enabled && it.subscription.url.isNotBlank() }
+            .map { it.guid }
+            .sortedBy { it == shown }
+        return groups.fold(SubscriptionUpdateResult()) { sum, groupId -> sum + updateGroup(groupId) }
+    }
+
+    /** Updates one subscription; its card says when that failed. */
+    private suspend fun updateGroup(groupId: String): SubscriptionUpdateResult {
+        val result = try {
+            withContext(ioDispatcher) {
+                dataSource.getSubscriptionItem(groupId)?.let { dataSource.updateConfigViaSub(SubscriptionCache(groupId, it)) }
+            } ?: return SubscriptionUpdateResult()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Subscription update failed", e)
+            SubscriptionUpdateResult(failureCount = 1)
+        }
         val failure = result.failure ?: SubscriptionFailure.DOWNLOAD.takeIf { result.successCount == 0 }
         switchModel.onUpdateResult(groupId, failure, lastUpdatedOf(groupId))
-        if (result.configCount > 0) {
-            setupGroupTab(forceRefresh = true).join()
-            refreshSelectedGuid()
-        }
-        return failure == null
+        return result
     }
 
     private suspend fun lastUpdatedOf(groupId: String): Long =
@@ -1019,53 +1027,6 @@ class MainViewModel(
             state.copy(groups = state.groups.map { if (it.id == groupId) it.copy(readAnnounceHash = hash) else it })
         }
         viewModelScope.launch(ioDispatcher) { dataSource.rememberReadAnnounce(groupId, hash) }
-    }
-
-    private fun importConfigViaSub(subId: String) {
-        launchLoading {
-            withContext(ioDispatcher) {
-                try {
-                    val result = if (subId.isEmpty()) {
-                        dataSource.updateConfigViaSubAll()
-                    } else {
-                        val item = dataSource.getSubscriptionItem(subId) ?: return@withContext
-                        dataSource.updateConfigViaSub(SubscriptionCache(subId, item))
-                    }
-                    when {
-                        result.successCount + result.failureCount + result.skipCount == 0 ->
-                            toast(R.string.title_update_subscription_no_subscription)
-
-                        result.successCount > 0 && result.failureCount + result.skipCount == 0 ->
-                            toast(
-                                getQuantityString(
-                                    R.plurals.title_update_config_count,
-                                    result.configCount,
-                                    result.configCount,
-                                )
-                            )
-
-                        else ->
-                            toast(dataSource.getString(R.string.title_update_subscription_result, result.configCount, result.successCount, result.failureCount, result.skipCount))
-                    }
-                    val lastUpdated = if (result.failure != null && subId.isNotEmpty()) {
-                        dataSource.getSubscriptionItem(subId)?.lastUpdated ?: -1L
-                    } else -1L
-                    // "Update all" reports only the first failure, without its group: attribute it to the selected group.
-                    val issueGroup = subId.ifEmpty { uiState.value.selectedGroupId }
-                    switchModel.onUpdateResult(issueGroup, result.failure, lastUpdated, allGroups = subId.isEmpty())
-                    if (result.configCount > 0) {
-                        setupGroupTab(forceRefresh = true)
-                        refreshSelectedGuid()
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (e: Exception) {
-                    LogUtil.e(AppConfig.TAG, "Subscription update failed", e)
-                    toastError(R.string.toast_failure)
-                }
-            }
-            checkAppUpdate()
-        }
     }
 
     private fun exportAllAsync() {

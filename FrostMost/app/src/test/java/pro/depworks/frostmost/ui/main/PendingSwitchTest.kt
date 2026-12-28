@@ -82,8 +82,5 @@ class HomeIssueDecisionsTest {
         // Another group's success leaves A's failure; a later failure of B replaces it.
         assertEquals(UpdateFailed("a", 5), subscriptionUpdateIssue("b", null, -1, UpdateFailed("a", 5)))
         assertEquals(UpdateFailed("b", 9), subscriptionUpdateIssue("b", f, 9, UpdateFailed("a", 5)))
-        // "Update all": a success clears any group's failure; a failure is attributed to the given group with no date.
-        assertNull(subscriptionUpdateIssue("b", null, -1, UpdateFailed("a", 5), allGroups = true))
-        assertEquals(UpdateFailed("b", -1), subscriptionUpdateIssue("b", f, -1, null, allGroups = true))
     }
 }

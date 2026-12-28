@@ -16,6 +16,7 @@ import pro.depworks.frostmost.handler.SettingsChangeManager
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.helper.MessageHelper
 import pro.depworks.frostmost.ui.base.BaseViewModel
+import pro.depworks.frostmost.ui.base.updateNotice
 import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.QRCodeDecoder
 import kotlinx.coroutines.CancellationException
@@ -95,12 +96,12 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
 
         when {
             // If auto test is enabled, trigger background service for long-running task
-            autoTestAfterUpdateSubscription -> updateSubscriptionsMore()
+            autoTestAfterUpdateSubscription -> {
+                updateSubscriptionsMore()
+                viewModelScope.launch(Dispatchers.IO) { AppUpdateReminder.checkAskedAndShow(app) }
+            }
             // If only update is enabled, perform local update with UI loading state
             updateSubscription -> updateSubscriptionsOnly()
-        }
-        if (updateSubscription || autoTestAfterUpdateSubscription) {
-            viewModelScope.launch(Dispatchers.IO) { AppUpdateReminder.checkAskedAndShow(app) }
         }
     }
 
@@ -111,26 +112,14 @@ class SubscriptionsViewModel(application: Application) : BaseViewModel(applicati
                     ProfileConfigManager.updateConfigViaSubAll()
                 }
 
-                when {
-                    result.successCount + result.failureCount + result.skipCount == 0 ->
-                        toast(R.string.title_update_subscription_no_subscription)
-
-                    result.successCount > 0 && result.failureCount + result.skipCount == 0 ->
-                        toast(
-                            getQuantityString(
-                                R.plurals.title_update_config_count,
-                                result.configCount,
-                                result.configCount,
-                            )
-                        )
-
-                    else ->
-                        toast(getString(R.string.title_update_subscription_result, result.configCount, result.successCount, result.failureCount, result.skipCount))
-                }
                 if (result.configCount > 0) {
                     SettingsChangeManager.makeSetupGroupTab()
                 }
                 reload()
+                viewModelScope.launch {
+                    val check = withContext(Dispatchers.IO) { AppUpdateReminder.checkAskedAndShow(app) }
+                    updateNotice(result, check) { id, args -> getString(id, *args) }?.let(::toast)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {

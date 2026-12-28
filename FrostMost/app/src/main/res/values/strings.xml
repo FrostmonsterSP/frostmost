@@ -390,15 +390,10 @@
     <string name="title_del_config_count">Delete %d configs</string>
     <string name="title_import_config_count">Import %d configs</string>
     <string name="title_export_config_count">Export %d configs</string>
-    <plurals name="title_update_config_count">
-        <item quantity="one">Updated %1$d config</item>
-        <item quantity="other">Updated %1$d configs</item>
-    </plurals>
     <plurals name="title_update_asset_count">
         <item quantity="one">Updated %1$d asset file</item>
         <item quantity="other">Updated %1$d asset files</item>
     </plurals>
-    <string name="title_update_subscription_result">Updated %1$d configs (%2$d success, %3$d failed, %4$d skipped)</string>
     <string name="title_update_subscription_no_subscription">No subscriptions</string>
     <string name="toast_server_not_found_in_group">Selected server not found in current group</string>
     <string name="title_locate_selected_config">Find selected configuration</string>
@@ -731,6 +726,13 @@
     <string name="home_empty">No groups yet</string>
     <string name="home_empty_hint">Servers are here, but no group holds them. Add a link to see a subscription card.</string>
     <string name="home_update_all">Update all subscriptions</string>
+    <string name="update_notice_one_done">Subscription updated</string>
+    <string name="update_notice_all_done">Subscriptions updated</string>
+    <string name="update_notice_one_failed">Could not update the subscription</string>
+    <string name="update_notice_all_failed">Could not update the subscriptions</string>
+    <string name="update_notice_some_done">Subscriptions updated: %1$d of %2$d</string>
+    <string name="update_notice_app_latest">FrostMost is up to date</string>
+    <string name="update_notice_app_failed">FrostMost update not checked</string>
     <string name="home_add_input_label">Link or text</string>
     <string name="home_add_input_hint">Subscription, configuration or rules</string>
     <string name="home_add_kind_subscription">This is a subscription</string>

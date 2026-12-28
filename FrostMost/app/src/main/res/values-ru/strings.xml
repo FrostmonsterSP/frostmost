@@ -390,19 +390,12 @@
     <string name="title_del_config_count">Удалено профилей: %d</string>
     <string name="title_import_config_count">Импортировано профилей: %d</string>
     <string name="title_export_config_count">Экспортировано профилей: %d</string>
-    <plurals name="title_update_config_count">
-        <item quantity="one">Обновлён %1$d профиль</item>
-        <item quantity="few">Обновлено %1$d профиля</item>
-        <item quantity="many">Обновлено %1$d профилей</item>
-        <item quantity="other">Обновлено %1$d профиля</item>
-    </plurals>
     <plurals name="title_update_asset_count">
         <item quantity="one">Обновлён %1$d файл ресурсов</item>
         <item quantity="few">Обновлено %1$d файла ресурсов</item>
         <item quantity="many">Обновлено %1$d файлов ресурсов</item>
         <item quantity="other">Обновлено %1$d файла ресурсов</item>
     </plurals>
-    <string name="title_update_subscription_result">Обновлено профилей: %1$d (успешно: %2$d, ошибки: %3$d, пропущено: %4$d)</string>
     <string name="title_update_subscription_no_subscription">Нет подписок</string>
     <string name="toast_server_not_found_in_group">Выбранный профиль не найден в текущей группе</string>
     <string name="title_locate_selected_config">Найти выбранный профиль</string>
@@ -734,6 +727,13 @@
     <string name="home_empty">Групп пока нет</string>
     <string name="home_empty_hint">Серверы есть, но ни одна группа их не содержит. Добавьте ссылку, чтобы появилась карта подписки.</string>
     <string name="home_update_all">Обновить все подписки</string>
+    <string name="update_notice_one_done">Подписка обновлена</string>
+    <string name="update_notice_all_done">Подписки обновлены</string>
+    <string name="update_notice_one_failed">Не удалось обновить подписку</string>
+    <string name="update_notice_all_failed">Не удалось обновить подписки</string>
+    <string name="update_notice_some_done">Обновлено подписок: %1$d из %2$d</string>
+    <string name="update_notice_app_latest">У FrostMost последняя версия</string>
+    <string name="update_notice_app_failed">Обновление FrostMost не проверено</string>
     <string name="home_add_input_label">Ссылка или текст</string>
     <string name="home_add_input_hint">Подписка, конфигурация или правила</string>
     <string name="home_add_kind_subscription">Это подписка</string>

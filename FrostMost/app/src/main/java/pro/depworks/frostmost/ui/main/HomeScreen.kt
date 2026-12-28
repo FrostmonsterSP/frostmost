@@ -333,7 +333,7 @@ internal fun HomeScreen(
             ground = { rail.value },
             onAccent = pageAccent != null,
             onNavigate = { if (it == null) navigator.home() else onNavigate(it) },
-            onUpdateAll = { onAction(MainAction.UpdateGroupSubscription(ALL_SUBSCRIPTIONS_ID)) },
+            onUpdateAll = { onAction(MainAction.UpdateAllSubscriptions) },
             onAdd = { sheet = HomeSheet.Add },
         ) {
             val statusBar = WindowInsets.statusBars
@@ -372,102 +372,111 @@ internal fun HomeScreen(
                     onConfigure = onEditSubscription,
                     onPowerPlaced = { powerCentre.value = it },
                 )
-                HomePageLayout(
-                    neutral = neutralPage.container,
-                    filled = filled,
-                    flood = { flood.value },
-                    floodCentre = { powerCentre.value },
-                    atBottom = atBottom,
-                    wide = wide,
-                    picture = { beside ->
-                        val kind = resolveScene(storedScene)
-                        if (card != null) {
-                            HomeScene(
-                                kind = kind,
-                                status = connection.status,
-                                accent = accent,
-                                page = neutralPage.container,
-                                dark = dark,
-                                seed = card.id.hashCode(),
-                                fade = when {
-                                    beside -> SceneFade.SIDES
-                                    kind == HomeSceneKind.BRIDGE || kind == HomeSceneKind.AURORA -> SceneFade.BOTTOM
-                                    else -> SceneFade.NONE
+                val progress = uiState.updateProgress
+                HomePullToUpdate(
+                    // One update at a time: a pull during the update of one card would do nothing.
+                    enabled = cards.any { !it.isManual } && (progress == null || progress.isAll),
+                    updating = progress?.isAll == true && !progress.done,
+                    colors = if (onAccent) FrostSurfaceColors(ACCENT_ON_PAGE, filled) else frostActionColors(enabled = true),
+                    onUpdate = { onAction(MainAction.UpdateAllSubscriptions) },
+                ) {
+                    HomePageLayout(
+                        neutral = neutralPage.container,
+                        filled = filled,
+                        flood = { flood.value },
+                        floodCentre = { powerCentre.value },
+                        atBottom = atBottom,
+                        wide = wide,
+                        picture = { beside ->
+                            val kind = resolveScene(storedScene)
+                            if (card != null) {
+                                HomeScene(
+                                    kind = kind,
+                                    status = connection.status,
+                                    accent = accent,
+                                    page = neutralPage.container,
+                                    dark = dark,
+                                    seed = card.id.hashCode(),
+                                    fade = when {
+                                        beside -> SceneFade.SIDES
+                                        kind == HomeSceneKind.BRIDGE || kind == HomeSceneKind.AURORA -> SceneFade.BOTTOM
+                                        else -> SceneFade.NONE
+                                    },
+                                    modifier = Modifier.homePictureControl(
+                                        connection = connection,
+                                        ring = page.content,
+                                        onToggle = cardActions.onToggle,
+                                        onServers = { cardActions.onLine(HomeLine.SERVERS) },
+                                    ),
+                                )
+                            }
+                        },
+                        header = {
+                            HomeTopBar(
+                                modifier = Modifier.onGloballyPositioned { topBar = Rect(it.positionOnScreen(), it.size.toSize()) },
+                                page = page,
+                                onAccent = onAccent,
+                                onAdd = { sheet = HomeSheet.Add },
+                                onMore = { sheet = HomeSheet.More },
+                                unread = card?.announceUnread == true,
+                                onMessage = {
+                                    messageWindow = card?.id.orEmpty()
+                                    card?.let { onAction(MainAction.ReadMessage(it.id)) }
                                 },
-                                modifier = Modifier.homePictureControl(
+                            )
+                        },
+                        rows = { low ->
+                            HomeConfigurationList(
+                                low = low,
+                                // The card on screen, so the list always matches it; with no card at all the
+                                // stored selection is the only group there is to show.
+                                groupId = displayedGroup,
+                                onOpenApps = { onOpenForGroup(MainDestination.PerAppProxy, displayedGroup) },
+                                onOpenRouting = { onOpenForGroup(MainDestination.Routing, displayedGroup) },
+                                // Routing needs a card: with no subscription there is no preset to change.
+                                routingAvailable = card != null,
+                                onAction = onAction,
+                                mainViewModel = mainViewModel,
+                                uiState = uiState,
+                                dialogs = dialogs,
+                                onAddOwnRules = { onAddRoutingRule(displayedGroup) },
+                                // The same flag every other block reads, passed rather than derived again:
+                                // with the scheme's opaque surface the rows read as holes in the accent.
+                                onAccent = onAccent,
+                            )
+                        },
+                        card = { squeeze ->
+                            if (card == null) {
+                                HomeEmpty(onAdd = { sheet = HomeSheet.Add })
+                            } else {
+                                HomeSubscription(
+                                    cards = cards,
+                                    card = card,
                                     connection = connection,
-                                    ring = page.content,
-                                    onToggle = cardActions.onToggle,
-                                    onServers = { cardActions.onLine(HomeLine.SERVERS) },
-                                ),
-                            )
-                        }
-                    },
-                    header = {
-                        HomeTopBar(
-                            modifier = Modifier.onGloballyPositioned { topBar = Rect(it.positionOnScreen(), it.size.toSize()) },
-                            page = page,
-                            onAccent = onAccent,
-                            onAdd = { sheet = HomeSheet.Add },
-                            onMore = { sheet = HomeSheet.More },
-                            unread = card?.announceUnread == true,
-                            onMessage = {
-                                messageWindow = card?.id.orEmpty()
-                                card?.let { onAction(MainAction.ReadMessage(it.id)) }
-                            },
-                        )
-                    },
-                    rows = { low ->
-                        HomeConfigurationList(
-                            low = low,
-                            // The card on screen, so the list always matches it; with no card at all the
-                            // stored selection is the only group there is to show.
-                            groupId = displayedGroup,
-                            onOpenApps = { onOpenForGroup(MainDestination.PerAppProxy, displayedGroup) },
-                            onOpenRouting = { onOpenForGroup(MainDestination.Routing, displayedGroup) },
-                            // Routing needs a card: with no subscription there is no preset to change.
-                            routingAvailable = card != null,
-                            onAction = onAction,
-                            mainViewModel = mainViewModel,
-                            uiState = uiState,
-                            dialogs = dialogs,
-                            onAddOwnRules = { onAddRoutingRule(displayedGroup) },
-                            // The same flag every other block reads, passed rather than derived again:
-                            // with the scheme's opaque surface the rows read as holes in the accent.
-                            onAccent = onAccent,
-                        )
-                    },
-                    card = { squeeze ->
-                        if (card == null) {
-                            HomeEmpty(onAdd = { sheet = HomeSheet.Add })
-                        } else {
-                            HomeSubscription(
-                                cards = cards,
-                                card = card,
-                                connection = connection,
-                                onAccent = onAccent,
-                                squeeze = squeeze,
-                                undoMillis = uiState.undoMillis,
-                                onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, card.id)) },
-                                actions = cardActions,
-                            )
-                        }
-                    },
-                    actions = { bare ->
-                        if (card != null) {
-                            HomeActionRow(
-                                card = card,
-                                updateFailed = uiState.updateIssue?.groupId == card.id,
-                                progress = uiState.updateProgress?.takeIf { it.groupId == card.id },
-                                bare = bare,
-                                accent = accent,
-                                onAccent = onAccent,
-                                onUpdate = { onAction(MainAction.UpdateCard(card.id)) },
-                                onOpenLink = { url -> onAction(MainAction.OpenSubscriptionLink(url)) },
-                            )
-                        }
-                    },
-                )
+                                    onAccent = onAccent,
+                                    squeeze = squeeze,
+                                    undoMillis = uiState.undoMillis,
+                                    onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, card.id)) },
+                                    actions = cardActions,
+                                )
+                            }
+                        },
+                        actions = { bare ->
+                            if (card != null) {
+                                HomeActionRow(
+                                    card = card,
+                                    updateFailed = uiState.updateIssue?.groupId == card.id,
+                                    progress = progress?.takeIf { it.isAll || it.groupId == card.id },
+                                    bare = bare,
+                                    accent = accent,
+                                    onAccent = onAccent,
+                                    onUpdate = { onAction(MainAction.UpdateCard(card.id)) },
+                                    onOpenLink = { url -> onAction(MainAction.OpenSubscriptionLink(url)) },
+                                )
+                            }
+                        },
+                    )
+                }
             }
         }
     }
@@ -737,6 +746,11 @@ private fun HomePageLayout(
         var given by remember(constraints, density) { mutableStateOf(HomeFit()) }
         var shrink by remember(constraints, density) { mutableFloatStateOf(1f) }
         val besideNow = homeBesideCard(halves, columnHeight, pictureRoom, constraints.maxHeight)
+        val snackbar = LocalAppSnackbar.current
+        DisposableEffect(snackbar, besideNow) {
+            snackbar.besideCard = besideNow
+            onDispose { snackbar.besideCard = false }
+        }
         CompositionLocalProvider(
             LocalHomeTightness provides tightness,
             LocalDensity provides Density(density.density * shrink, density.fontScale),
