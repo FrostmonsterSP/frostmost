@@ -13,6 +13,7 @@ import pro.depworks.frostmost.dto.entities.RulesetItem
 import pro.depworks.frostmost.enums.BalancerStrategyType
 import pro.depworks.frostmost.enums.CoreResolvedType
 import pro.depworks.frostmost.enums.EConfigType
+import pro.depworks.frostmost.enums.NetworkType
 import pro.depworks.frostmost.extension.isNotNullEmpty
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
@@ -997,11 +998,7 @@ object CoreConfigManager {
             }
 
             if (newHosts.containsKey(domain)) {
-                item.ensureSockopt().domainStrategy = "UseIP"
-                item.ensureSockopt().happyEyeballs = V2rayConfig.OutboundBean.StreamSettingsBean.HappyEyeballsBean(
-                    prioritizeIPv6 = preferIpv6,
-                    interleave = 2
-                )
+                chooseAddressFamily(item, preferIpv6)
                 continue
             }
 
@@ -1010,11 +1007,7 @@ object CoreConfigManager {
                 continue
             }
 
-            item.ensureSockopt().domainStrategy = "UseIP"
-            item.ensureSockopt().happyEyeballs = V2rayConfig.OutboundBean.StreamSettingsBean.HappyEyeballsBean(
-                prioritizeIPv6 = preferIpv6,
-                interleave = 2
-            )
+            chooseAddressFamily(item, preferIpv6)
             newHosts[domain] = if (resolvedIps.size == 1) {
                 resolvedIps[0]
             } else {
@@ -1231,4 +1224,37 @@ object CoreConfigManager {
     )
 
     //endregion
+}
+
+/**
+ * Lets the core connect to a server by either address family. Android returns IPv6 addresses only while the network has
+ * IPv6, and the config is built again when the network changes, so the addresses offered here fit the current network.
+ *
+ * Over TCP the core races both families and keeps the one that answers. A transport over UDP has no such race: the core
+ * would take one of the offered addresses at random. It gets one family instead, and the other one only when the
+ * server has no address of the first.
+ */
+internal fun chooseAddressFamily(outbound: V2rayConfig.OutboundBean, preferIpv6: Boolean) {
+    val overUdp = isDialedOverUdp(outbound)
+    val sockopt = outbound.ensureSockopt()
+    sockopt.domainStrategy = when {
+        !overUdp -> "UseIP"
+        preferIpv6 -> "UseIPv6v4"
+        else -> "UseIPv4v6"
+    }
+    sockopt.happyEyeballs = if (overUdp) null else V2rayConfig.OutboundBean.StreamSettingsBean.HappyEyeballsBean(
+        prioritizeIPv6 = preferIpv6,
+        interleave = 2
+    )
+}
+
+private fun isDialedOverUdp(outbound: V2rayConfig.OutboundBean): Boolean {
+    if (outbound.protocol.equals(EConfigType.WIREGUARD.name, ignoreCase = true)) return true
+    val stream = outbound.streamSettings ?: return false
+    return when (stream.network) {
+        NetworkType.HYSTERIA.type, NetworkType.KCP.type -> true
+        // The core speaks HTTP/3 only when it is the single protocol offered.
+        NetworkType.XHTTP.type -> stream.security == AppConfig.TLS && stream.tlsSettings?.alpn == listOf("h3")
+        else -> false
+    }
 }
