@@ -241,8 +241,8 @@ commits and delete it only when no device check needs it.
 
 ## Fork design references
 
-- `docs/superpowers/specs/2026-11-07-friendly-fork-ui-design.md` — the agreed design.
-- `docs/superpowers/specs/2026-11-07-friendly-fork-ui-mockup.html` — source of truth for look and text.
+- `docs/superpowers/specs/2026-11-07-friendly-fork-ui-design.md` and `2026-11-07-friendly-fork-ui-mockup.html` — the first design
+  and its mockup. They are history: the look and the texts have changed since, and the two maps below are what holds.
 - `docs/superpowers/specs/2026-11-08-fork-ui-design-map.md` — what the screen actually is: colors, scales, blocks and states,
   taken from the code. Update it with the same diff whenever a change moves a size, a color, or a block. It describes only the
   present: replace what changed instead of adding a dated section, git keeps the history.
