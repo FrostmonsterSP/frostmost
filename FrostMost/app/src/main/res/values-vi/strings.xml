@@ -353,9 +353,6 @@
     <string name="title_del_config_count">Xóa %d cấu hình</string>
     <string name="title_import_config_count">Nhập %d cấu hình</string>
     <string name="title_export_config_count">Xuất %d cấu hình</string>
-    <plurals name="title_update_config_count">
-        <item quantity="other">Đã cập nhật %1$d cấu hình</item>
-    </plurals>
     <plurals name="title_update_asset_count">
         <item quantity="other">Đã cập nhật %1$d tệp tài nguyên</item>
     </plurals>

@@ -353,14 +353,6 @@
     <string name="title_del_config_count">حذف %d من التكوينات</string>
     <string name="title_import_config_count">استيراد %d من التكوينات</string>
     <string name="title_export_config_count">تصدير %d من التكوينات</string>
-    <plurals name="title_update_config_count">
-        <item quantity="zero">لم يتم تحديث أي تكوينات</item>
-        <item quantity="one">تم تحديث تكوين واحد</item>
-        <item quantity="two">تم تحديث تكوينين</item>
-        <item quantity="few">تم تحديث %1$d تكوينات</item>
-        <item quantity="many">تم تحديث %1$d تكوينًا</item>
-        <item quantity="other">تم تحديث %1$d تكوين</item>
-    </plurals>
     <plurals name="title_update_asset_count">
         <item quantity="zero">لم يتم تحديث أي ملفات أصول</item>
         <item quantity="one">تم تحديث ملف أصول واحد</item>

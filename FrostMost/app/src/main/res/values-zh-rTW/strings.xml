@@ -353,9 +353,6 @@
     <string name="title_del_config_count">刪除 %d 個設定</string>
     <string name="title_import_config_count">匯入 %d 個設定</string>
     <string name="title_export_config_count">匯出 %d 個設定</string>
-    <plurals name="title_update_config_count">
-        <item quantity="other">已更新 %1$d 個設定</item>
-    </plurals>
     <plurals name="title_update_asset_count">
         <item quantity="other">已更新 %1$d 個資源檔案</item>
     </plurals>
