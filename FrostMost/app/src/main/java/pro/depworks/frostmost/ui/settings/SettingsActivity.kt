@@ -68,10 +68,7 @@ import pro.depworks.frostmost.AppConfig.VPN
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.extension.toastError
 import pro.depworks.frostmost.handler.AppLocaleManager
-import pro.depworks.frostmost.handler.MmkvManager
-import pro.depworks.frostmost.handler.MmkvManager.rememberMmkvBool
-import pro.depworks.frostmost.handler.MmkvManager.rememberMmkvString
-import pro.depworks.frostmost.handler.SettingsManager
+import pro.depworks.frostmost.handler.AppSettings
 import pro.depworks.frostmost.root.RootManager
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.CollapsiblePreferenceGroupHeader
@@ -80,6 +77,7 @@ import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.HomeMotionEnterSpec
 import pro.depworks.frostmost.ui.compose.SettingsMenuItem
 import pro.depworks.frostmost.ui.compose.ThemeManager
+import pro.depworks.frostmost.ui.compose.rememberSetting
 import pro.depworks.frostmost.ui.compose.verticalScrollbar
 import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
@@ -175,70 +173,66 @@ fun SettingsScreen(
     var confirmProxyQr by rememberSaveable { mutableStateOf(false) }
     val proxyQrCode by viewModel.proxyQrCode.collectAsStateWithLifecycle()
 
-    var localDns by rememberMmkvBool(AppConfig.PREF_LOCAL_DNS_ENABLED, SettingsManager.localDnsDefault())
-    var fakeDns by rememberMmkvBool(AppConfig.PREF_FAKE_DNS_ENABLED, false)
-    var appendHttpProxy by rememberMmkvBool(AppConfig.PREF_APPEND_HTTP_PROXY, false)
-    var vpnDns by rememberMmkvString(AppConfig.PREF_VPN_DNS, "")
-    var vpnBypassLan by rememberMmkvString(AppConfig.PREF_VPN_BYPASS_LAN, AppConfig.DEFAULT_VPN_BYPASS_LAN)
-    var vpnInterfaceAddress by rememberMmkvString(AppConfig.PREF_VPN_INTERFACE_ADDRESS_CONFIG_INDEX, "0")
-    var vpnMtu by rememberMmkvString(AppConfig.PREF_VPN_MTU, "")
+    var localDns by rememberSetting(AppSettings.localDns)
+    var fakeDns by rememberSetting(AppSettings.fakeDns)
+    var appendHttpProxy by rememberSetting(AppSettings.appendHttpProxy)
+    var vpnDns by rememberSetting(AppSettings.vpnDns)
+    var vpnBypassLan by rememberSetting(AppSettings.vpnBypassLan)
+    var vpnInterfaceAddress by rememberSetting(AppSettings.vpnInterfaceAddress)
+    var vpnMtu by rememberSetting(AppSettings.vpnMtu)
 
-    var mux by rememberMmkvBool(AppConfig.PREF_MUX_ENABLED, false)
-    var muxConcurrency by rememberMmkvString(AppConfig.PREF_MUX_CONCURRENCY, "8")
-    var muxXudpConcurrency by rememberMmkvString(AppConfig.PREF_MUX_XUDP_CONCURRENCY, AppConfig.DEFAULT_MUX_XUDP_CONCURRENCY)
-    var muxXudpQuic by rememberMmkvString(AppConfig.PREF_MUX_XUDP_QUIC, "reject")
+    var mux by rememberSetting(AppSettings.mux)
+    var muxConcurrency by rememberSetting(AppSettings.muxConcurrency)
+    var muxXudpConcurrency by rememberSetting(AppSettings.muxXudpConcurrency)
+    var muxXudpQuic by rememberSetting(AppSettings.muxXudpQuic)
 
-    var fragment by rememberMmkvBool(AppConfig.PREF_FRAGMENT_ENABLED, false)
-    var fragmentPackets by rememberMmkvString(AppConfig.PREF_FRAGMENT_PACKETS, "tlshello")
-    var fragmentLength by rememberMmkvString(AppConfig.PREF_FRAGMENT_LENGTH, "50-100")
-    var fragmentInterval by rememberMmkvString(AppConfig.PREF_FRAGMENT_INTERVAL, "10-20")
-    var fragmentMaxSplit by rememberMmkvString(AppConfig.PREF_FRAGMENT_MAXSPLIT, "10")
-    var observatoryLeastPingInterval by rememberMmkvString(AppConfig.PREF_OBSERVATORY_LEAST_PING_INTERVAL, AppConfig.OBSERVATORY_LEAST_PING_INTERVAL)
-    var observatoryLeastLoadInterval by rememberMmkvString(AppConfig.PREF_OBSERVATORY_LEAST_LOAD_INTERVAL, AppConfig.OBSERVATORY_LEAST_LOAD_INTERVAL)
-    var observatoryLeastLoadMethod by rememberMmkvString(AppConfig.PREF_OBSERVATORY_LEAST_LOAD_METHOD, AppConfig.OBSERVATORY_LEAST_LOAD_METHOD)
-    var observatoryLeastLoadSampling by rememberMmkvString(AppConfig.PREF_OBSERVATORY_LEAST_LOAD_SAMPLING, AppConfig.OBSERVATORY_LEAST_LOAD_SAMPLING)
-    var observatoryLeastLoadTimeout by rememberMmkvString(AppConfig.PREF_OBSERVATORY_LEAST_LOAD_TIMEOUT, AppConfig.OBSERVATORY_LEAST_LOAD_TIMEOUT)
+    var fragment by rememberSetting(AppSettings.fragment)
+    var fragmentPackets by rememberSetting(AppSettings.fragmentPackets)
+    var fragmentLength by rememberSetting(AppSettings.fragmentLength)
+    var fragmentInterval by rememberSetting(AppSettings.fragmentInterval)
+    var fragmentMaxSplit by rememberSetting(AppSettings.fragmentMaxSplit)
+    var observatoryLeastPingInterval by rememberSetting(AppSettings.observatoryLeastPingInterval)
+    var observatoryLeastLoadInterval by rememberSetting(AppSettings.observatoryLeastLoadInterval)
+    var observatoryLeastLoadMethod by rememberSetting(AppSettings.observatoryLeastLoadMethod)
+    var observatoryLeastLoadSampling by rememberSetting(AppSettings.observatoryLeastLoadSampling)
+    var observatoryLeastLoadTimeout by rememberSetting(AppSettings.observatoryLeastLoadTimeout)
 
-    var mode by rememberMmkvString(AppConfig.PREF_MODE, VPN)
-    var enableRootMode by rememberMmkvBool(AppConfig.PREF_ROOT_MODE_ENABLE, false)
-    var lanSharing by rememberMmkvBool(AppConfig.PREF_ROOT_LAN_SHARING, false)
+    var mode by rememberSetting(AppSettings.mode)
+    var enableRootMode by rememberSetting(AppSettings.rootMode)
+    var lanSharing by rememberSetting(AppSettings.rootLanSharing)
 
-    var hevTunLogLevel by rememberMmkvString(AppConfig.PREF_HEV_TUNNEL_LOGLEVEL, AppConfig.DEFAULT_HEV_TUNNEL_LOGLEVEL)
-    var hevTunRwTimeout by rememberMmkvString(AppConfig.PREF_HEV_TUNNEL_RW_TIMEOUT, "")
-    var useHevTun by rememberMmkvBool(AppConfig.PREF_USE_HEV_TUNNEL, true)
+    var hevTunLogLevel by rememberSetting(AppSettings.hevTunLogLevel)
+    var hevTunRwTimeout by rememberSetting(AppSettings.hevTunRwTimeout)
+    var useHevTun by rememberSetting(AppSettings.useHevTun)
 
-    var enableLocalProxy by rememberMmkvBool(AppConfig.PREF_ENABLE_LOCAL_PROXY, true)
-    var socksPort by rememberMmkvString(AppConfig.PREF_SOCKS_PORT, "")
-    var dynamicSocksPort by rememberMmkvBool(AppConfig.PREF_DYNAMIC_SOCKS_PORT, false)
-    var socksUsername by rememberMmkvString(AppConfig.PREF_SOCKS_USERNAME, "")
-    var socksPassword by rememberMmkvString(AppConfig.PREF_SOCKS_PASSWORD, "")
-    var socksEnableUdp by rememberMmkvBool(AppConfig.PREF_SOCKS_ENABLE_UDP, AppConfig.DEFAULT_SOCKS_ENABLE_UDP)
-    var proxySharing by rememberMmkvBool(AppConfig.PREF_PROXY_SHARING, false)
+    var enableLocalProxy by rememberSetting(AppSettings.enableLocalProxy)
+    var socksPort by rememberSetting(AppSettings.socksPort)
+    var dynamicSocksPort by rememberSetting(AppSettings.dynamicSocksPort)
+    var socksUsername by rememberSetting(AppSettings.socksUsername)
+    var socksPassword by rememberSetting(AppSettings.socksPassword)
+    var socksEnableUdp by rememberSetting(AppSettings.socksEnableUdp)
+    var proxySharing by rememberSetting(AppSettings.proxySharing)
 
-    var speedEnabled by rememberMmkvBool(AppConfig.PREF_SPEED_ENABLED, false)
-    var trafficAlerts by rememberMmkvBool(AppConfig.PREF_SUBSCRIPTION_TRAFFIC_NOTIFICATION, false)
-    var expiryAlerts by rememberMmkvBool(AppConfig.PREF_SUBSCRIPTION_EXPIRY_NOTIFICATION, false)
-    var confirmRemove by rememberMmkvBool(AppConfig.PREF_CONFIRM_REMOVE, true)
-    var language by remember {
-        mutableStateOf(
-            MmkvManager.decodeSettingsString(AppConfig.PREF_LANGUAGE, "auto") ?: "auto"
-        )
-    }
-    var uiModeNight by rememberMmkvString(AppConfig.PREF_UI_MODE_NIGHT, "0")
-    var dynamicColor by rememberMmkvBool(AppConfig.PREF_DYNAMIC_COLOR, true)
+    var speedEnabled by rememberSetting(AppSettings.speedEnabled)
+    var trafficAlerts by rememberSetting(AppSettings.trafficAlerts)
+    var expiryAlerts by rememberSetting(AppSettings.expiryAlerts)
+    var confirmRemove by rememberSetting(AppSettings.confirmRemove)
+    var language by remember { mutableStateOf(AppSettings.language.read()) }
+    var uiModeNight by rememberSetting(AppSettings.uiModeNight)
+    var dynamicColor by rememberSetting(AppSettings.dynamicColor)
 
-    var ipv6Enabled by rememberMmkvBool(AppConfig.PREF_IPV6_ENABLED, false)
-    var preferIpv6 by rememberMmkvBool(AppConfig.PREF_PREFER_IPV6, false)
-    var sniffingEnabled by rememberMmkvBool(AppConfig.PREF_SNIFFING_ENABLED, true)
-    var routeOnlyEnabled by rememberMmkvBool(AppConfig.PREF_ROUTE_ONLY_ENABLED, false)
-    var remoteDns by rememberMmkvString(AppConfig.PREF_REMOTE_DNS, "")
-    var domesticDns by rememberMmkvString(AppConfig.PREF_DOMESTIC_DNS, "")
-    var dnsHosts by rememberMmkvString(AppConfig.PREF_DNS_HOSTS, "")
-    var coreLogLevel by rememberMmkvString(AppConfig.PREF_LOGLEVEL, "warning")
-    var outboundResolveMethod by rememberMmkvString(AppConfig.PREF_OUTBOUND_DOMAIN_RESOLVE_METHOD, AppConfig.DEFAULT_OUTBOUND_DOMAIN_RESOLVE_METHOD)
+    var ipv6Enabled by rememberSetting(AppSettings.ipv6Enabled)
+    var preferIpv6 by rememberSetting(AppSettings.preferIpv6)
+    var sniffingEnabled by rememberSetting(AppSettings.sniffingEnabled)
+    var routeOnlyEnabled by rememberSetting(AppSettings.routeOnlyEnabled)
+    var remoteDns by rememberSetting(AppSettings.remoteDns)
+    var domesticDns by rememberSetting(AppSettings.domesticDns)
+    var dnsHosts by rememberSetting(AppSettings.dnsHosts)
+    var coreLogLevel by rememberSetting(AppSettings.coreLogLevel)
+    var outboundResolveMethod by rememberSetting(AppSettings.outboundResolveMethod)
 
-    var isBooted by rememberMmkvBool(AppConfig.PREF_IS_BOOTED, true)
-    var delayTestUrl by rememberMmkvString(AppConfig.PREF_DELAY_TEST_URL, "")
+    var isBooted by rememberSetting(AppSettings.isBooted)
+    var delayTestUrl by rememberSetting(AppSettings.delayTestUrl)
 
     val isVpn = mode == VPN
     val hevTunEnabled = isVpn && useHevTun

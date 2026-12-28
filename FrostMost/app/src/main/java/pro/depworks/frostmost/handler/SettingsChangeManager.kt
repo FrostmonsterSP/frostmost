@@ -1,6 +1,5 @@
 package pro.depworks.frostmost.handler
 
-import pro.depworks.frostmost.AppConfig
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -12,19 +11,8 @@ object SettingsChangeManager {
     private val restartService = AtomicBoolean(false)
     private val setupGroupTab = AtomicBoolean(false)
 
-    // The running core does not read these keys: they belong to the screens, the update and the check of servers.
-    private val keysWithoutRestart = setOf(
-        AppConfig.PREF_CONFIRM_REMOVE,
-        AppConfig.PREF_LANGUAGE,
-        AppConfig.PREF_UI_MODE_NIGHT,
-        AppConfig.PREF_DYNAMIC_COLOR,
-        AppConfig.PREF_IS_BOOTED,
-        AppConfig.PREF_SUBSCRIPTION_TRAFFIC_NOTIFICATION,
-        AppConfig.PREF_SUBSCRIPTION_EXPIRY_NOTIFICATION,
-        AppConfig.PREF_UPDATE_SUBSCRIPTION,
-        AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION,
-        AppConfig.PREF_AUTO_SORT_AFTER_TEST,
-    )
+    // A key nobody has described is not here, so it restarts: the core may read it.
+    private val keysWithoutRestart = AppSettings.all.filterNot { it.restartsCore }.map { it.key }.toSet()
 
     /**
      * Called when a setting value changes.

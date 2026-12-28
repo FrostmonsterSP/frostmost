@@ -2,12 +2,6 @@ package pro.depworks.frostmost.handler
 
 import android.content.Context
 import android.util.Log
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import com.tencent.mmkv.MMKV
 import com.tencent.mmkv.MMKVHandler
 import com.tencent.mmkv.MMKVLogLevel
@@ -29,9 +23,6 @@ import pro.depworks.frostmost.dto.entities.WebDavConfig
 import pro.depworks.frostmost.util.JsonUtil
 import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import java.io.File
 import java.io.IOException
 
@@ -967,58 +958,6 @@ object MmkvManager {
     fun decodeWebDavConfig(): WebDavConfig? {
         val json = mainStorage.decodeString(KEY_WEBDAV_CONFIG) ?: return null
         return JsonUtil.fromJsonSafe(json, WebDavConfig::class.java)
-    }
-
-    //endregion
-
-    //region Compose helpers for Settings
-
-    /**
-     * MMKV-backed String state, auto-persists and notifies on change.
-     */
-    @Composable
-    fun rememberMmkvString(
-        key: String,
-        default: String = ""
-    ): MutableState<String> {
-        val state = remember(key) {
-            mutableStateOf(decodeSettingsString(key, default) ?: default)
-        }
-
-        LaunchedEffect(key) {
-            snapshotFlow { state.value }
-                .drop(1)
-                .distinctUntilChanged()
-                .collectLatest { value ->
-                    encodeSettings(key, value)
-                    SettingsChangeManager.notifySettingChanged(key)
-                }
-        }
-        return state
-    }
-
-    /**
-     * MMKV-backed Boolean state, auto-persists and notifies on change.
-     */
-    @Composable
-    fun rememberMmkvBool(
-        key: String,
-        default: Boolean = false
-    ): MutableState<Boolean> {
-        val state = remember(key) {
-            mutableStateOf(decodeSettingsBool(key, default))
-        }
-
-        LaunchedEffect(key) {
-            snapshotFlow { state.value }
-                .drop(1)
-                .distinctUntilChanged()
-                .collectLatest { value ->
-                    encodeSettings(key, value)
-                    SettingsChangeManager.notifySettingChanged(key)
-                }
-        }
-        return state
     }
 
     //endregion
