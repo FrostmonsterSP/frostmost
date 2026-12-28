@@ -22,8 +22,8 @@ guides; apply the precedence rule defined by the root guide.
   must not perform repository, MMKV, import/export, routing, or native-core work.
 - Send user operations through the owning feature's action/event contract and
   ViewModel. Main-screen operations must use `MainAction` and `MainViewModel`.
-  Composables must not mutate a repository, `MmkvManager`, or `SettingsManager`
-  directly.
+  Composables must not mutate a repository, `MmkvManager`, `SubscriptionStore`, or
+  `SettingsManager` directly.
 - Use server GUIDs and group IDs for Compose keys, selection, saved state, and action
   parameters. Do not persist or dispatch a visible index, adapter position, or paging
   offset as identity. After filtering, sorting, subscription replacement, paging, or an

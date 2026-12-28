@@ -92,8 +92,8 @@ v2rayNG is a source of code, not a dependency.
   `FrostMost/gradle/libs.versions.toml`, SDK levels from `FrostMost/app/build.gradle.kts`, and CI tools
   from `.github/workflows/build.yml`; never copy those numbers into a guide.
 - `FrostMostApplication` initializes MMKV, app locales, WorkManager, defaults, and theme state. Persist
-  application data through `MmkvManager` or `SettingsManager`; do not create `SharedPreferences`
-  or another path for data they own.
+  application data through `MmkvManager`, `SubscriptionStore` or `SettingsManager`; do not create
+  `SharedPreferences` or another path for data they own.
 - `core/` owns native configuration and lifecycle, `handler/` data and application operations,
   `service/` Android services, and `ui/` Compose activities, components, and ViewModels. Put new
   code in its owner unless a scoped guide names a narrower owner.
@@ -383,7 +383,7 @@ them, and do not write a new clickable-plus-background combination by hand.
 - The internal default group (`AppConfig.DEFAULT_SUBSCRIPTION_ID`, remarks `"Default"`) is the storage of Manual,
   not a group the user added, and must sort **last**. The rule lives in
   `handler/SubscriptionGroupOrder.kt` and is applied where a group is **added**
-  (`MmkvManager.encodeSubscription`). Applying it only where the default group is *created* does not
+  (`SubscriptionStore.encodeSubscription`). Applying it only where the default group is *created* does not
   work: on a fresh install it is the only group, and the import that breaks the order happens later.
   Do not delete the group — `decodeAllServerList`, `OrphanProfileCleaner` and the server migration read
   it.
