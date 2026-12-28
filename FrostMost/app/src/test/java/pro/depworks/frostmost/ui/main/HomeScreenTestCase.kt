@@ -17,10 +17,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import org.junit.Before
 import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.robolectric.Shadows.shadowOf
+import pro.depworks.frostmost.handler.InMemoryStorage
 import pro.depworks.frostmost.FrostMostApplication
 import pro.depworks.frostmost.dto.GroupMapItem
 import pro.depworks.frostmost.dto.entities.SubscriptionUsageInfo
@@ -40,6 +42,10 @@ abstract class HomeScreenTestCase : ComposeTestCase() {
     protected val openedFor = mutableListOf<String>()
     protected val actions = mutableListOf<MainAction>()
     protected lateinit var state: MutableStateFlow<MainUiState>
+
+    /** The chosen picture is read once for the process, by whichever test comes first. */
+    @Before
+    fun storage() = InMemoryStorage.install()
 
     protected fun showHome(settings: HomeGroupSettings? = null) {
         val data = mock<MainDataSource>()

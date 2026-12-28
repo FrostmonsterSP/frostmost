@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.lifecycleScope
+import pro.depworks.frostmost.ui.base.EXTRA_SUBSCRIPTION_ID
 import pro.depworks.frostmost.FrostMostApplication
 import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.BuildConfig
@@ -195,7 +196,7 @@ class MainActivity : HelperBaseComponentActivity() {
 
     /** "Configure" uses the existing subscription editor in this first version. */
     private fun editSubscription(subId: String) {
-        navigator?.open(Intent(this, SubEditActivity::class.java).putExtra("subId", subId), MainDestination.Subscriptions)
+        navigator?.open(Intent(this, SubEditActivity::class.java).putExtra(EXTRA_SUBSCRIPTION_ID, subId), MainDestination.Subscriptions)
     }
 
     /** The rule editor over the list of rules, so the saved rule is seen among the others. */

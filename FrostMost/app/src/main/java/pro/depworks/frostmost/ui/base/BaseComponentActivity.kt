@@ -18,6 +18,9 @@ import androidx.compose.ui.Modifier
 import pro.depworks.frostmost.handler.AppLocaleManager
 import pro.depworks.frostmost.ui.compose.AppTheme
 import pro.depworks.frostmost.ui.compose.FrostSpacing
+import pro.depworks.frostmost.ui.main.AccentPage
+import pro.depworks.frostmost.ui.main.SystemBarIcons
+import pro.depworks.frostmost.ui.main.brandAccent
 
 abstract class BaseComponentActivity : AppCompatActivity() {
 
@@ -37,17 +40,20 @@ abstract class BaseComponentActivity : AppCompatActivity() {
                 if (drawsToSideEdges) {
                     ScreenContent()
                 } else {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-                        contentAlignment = Alignment.TopCenter,
-                    ) {
+                    AccentPage(brandAccent()) {
+                        SystemBarIcons(darkIcons = false)
                         Box(
                             Modifier
-                                .widthIn(max = FrostSpacing.maxContentWidth)
-                                .fillMaxSize(),
-                        ) { ScreenContent() }
+                                .fillMaxSize()
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            Box(
+                                Modifier
+                                    .widthIn(max = FrostSpacing.maxContentWidth)
+                                    .fillMaxSize(),
+                            ) { ScreenContent() }
+                        }
                     }
                 }
             }

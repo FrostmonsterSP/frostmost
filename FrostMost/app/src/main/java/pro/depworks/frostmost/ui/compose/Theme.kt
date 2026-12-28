@@ -201,10 +201,6 @@ val scannerFrameLight = Color(0xFF17663C)
 val scannerFrameDark = Color(0xFF7EE0A6)
 val scannerScrim = Color(0x80000000)
 
-/** Type label of a server config in the routing editor. */
-val colorConfigTypeLight = Color(0xFF0A6E4A)
-val colorConfigTypeDark = Color(0xFF7EE0A6)
-
 object ThemeManager {
     private val _themeMode = MutableStateFlow(
         MmkvManager.decodeSettingsString(AppConfig.PREF_UI_MODE_NIGHT, "0") ?: "0"
@@ -215,6 +211,16 @@ object ThemeManager {
         MmkvManager.decodeSettingsBool(AppConfig.PREF_DYNAMIC_COLOR, true)
     )
     val dynamicColorEnabled: StateFlow<Boolean> = _dynamicColorEnabled.asStateFlow()
+
+    private val _homeScene = MutableStateFlow(MmkvManager.decodeSettingsString(AppConfig.PREF_HOME_SCENE))
+
+    /** The stored choice of the picture; read through `resolveScene`. */
+    val homeScene: StateFlow<String?> = _homeScene.asStateFlow()
+
+    fun setHomeScene(stored: String) {
+        MmkvManager.encodeSettings(AppConfig.PREF_HOME_SCENE, stored)
+        _homeScene.value = stored
+    }
 
     fun setThemeMode(mode: String) {
         MmkvManager.encodeSettings(AppConfig.PREF_UI_MODE_NIGHT, mode)
@@ -231,6 +237,7 @@ object ThemeManager {
             MmkvManager.decodeSettingsString(AppConfig.PREF_UI_MODE_NIGHT, "0") ?: "0"
         _dynamicColorEnabled.value =
             MmkvManager.decodeSettingsBool(AppConfig.PREF_DYNAMIC_COLOR, true)
+        _homeScene.value = MmkvManager.decodeSettingsString(AppConfig.PREF_HOME_SCENE)
     }
 }
 

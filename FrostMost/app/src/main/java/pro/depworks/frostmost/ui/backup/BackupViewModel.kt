@@ -12,6 +12,7 @@ import pro.depworks.frostmost.handler.SettingsChangeManager
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.handler.WebDavManager
 import pro.depworks.frostmost.ui.base.BaseViewModel
+import pro.depworks.frostmost.ui.compose.ThemeManager
 import pro.depworks.frostmost.ui.base.ViewModelEvent
 import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.ZipUtil
@@ -199,6 +200,8 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
                 if (restored) {
                     // The backup may come from an older version.
                     SettingsManager.initApp(getApplication())
+                    // The theme and the picture are held in memory, and the backup brings its own.
+                    ThemeManager.refresh()
                     SettingsChangeManager.makeSetupGroupTab()
                     SettingsChangeManager.makeRestartService()
                 }

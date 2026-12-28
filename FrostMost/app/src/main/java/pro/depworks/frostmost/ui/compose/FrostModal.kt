@@ -117,7 +117,7 @@ import kotlin.math.roundToInt
  * [anchor], the bounds on the screen of the bar whose control opened the window, hangs the window under that bar:
  * the bar stays in sight, dimmed like the rest of the page. It is a window of its own, so nothing on the page moves for it.
  *
- * [branded] makes the window a page of the app itself, for its own menu: the accent and the mountains fill all of it, the
+ * [branded] makes the window a page of the app itself, for its own menu: the accent and the chosen picture fill all of it, the
  * mark stands beside the title, and there is neither a sheet for the content nor a handle above it.
  */
 @Composable
@@ -470,7 +470,7 @@ private fun ModalBody(
             shape = FrostRadius.card.copy(bottomEnd = ZeroCornerSize, bottomStart = ZeroCornerSize),
         ) { Column(if (atBottom) Modifier.navigationBarsPadding() else Modifier, content = inside) }
     }
-    val window = if (branded) modifier.frostRange() else modifier
+    val window = if (branded) modifier.frostBackdrop(FrostBackdropPlace.Foot) else modifier
     if (pinChrome) {
         Column(window) {
             ModalHeader(title, branded, onClose)
@@ -519,7 +519,7 @@ private fun ModalHeader(title: String?, branded: Boolean, onDismiss: () -> Unit)
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (branded) Modifier.padding(top = FrostSpacing.m) else Modifier.frostRidge())
+            .then(if (branded) Modifier.padding(top = FrostSpacing.m) else Modifier.frostBackdrop(FrostBackdropPlace.Head))
             .padding(start = FrostSpacing.xl, end = FrostSpacing.s, top = FrostSpacing.s, bottom = FrostSpacing.s),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(FrostSpacing.m),

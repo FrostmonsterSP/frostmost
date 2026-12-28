@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Rows of one topic as one card. The group clips its rows to the corners of a card, so a row does not have to know its
- * place in it, and shows the raised tone in the gaps between them.
+ * place in it. Nothing separates the rows: the space inside them does.
  *
  * With two [columns] the rows of one line take the height of the tallest, and an odd last row fills its line.
  */
@@ -43,11 +43,10 @@ fun FrostListGroup(
     content: @Composable () -> Unit,
 ) {
     Layout(content, modifier.fillMaxWidth().frostListPlate()) { measurables, constraints ->
-        val gap = ListItemDefaults.SegmentedGap.roundToPx()
-        val cell = ((constraints.maxWidth - gap * (columns - 1)) / columns).coerceAtLeast(0)
+        val cell = constraints.maxWidth / columns
         val spans = frostGridSpans(measurables.size, columns)
         val lines = measurables.indices.chunked(columns).map { line ->
-            val widths = line.map { cell * spans[it] + gap * (spans[it] - 1) }
+            val widths = line.map { cell * spans[it] }
             if (line.size == 1) {
                 listOf(measurables[line[0]].measure(Constraints.fixedWidth(widths[0])))
             } else {
@@ -55,12 +54,12 @@ fun FrostListGroup(
                 line.indices.map { measurables[line[it]].measure(Constraints.fixed(widths[it], height)) }
             }
         }
-        val height = lines.sumOf { line -> line.maxOf { it.height } } + gap * (lines.size - 1).coerceAtLeast(0)
+        val height = lines.sumOf { line -> line.maxOf { it.height } }
         layout(constraints.maxWidth, height) {
             var y = 0
             lines.forEach { line ->
-                line.forEachIndexed { index, row -> row.place(index * (cell + gap), y) }
-                y += line.maxOf { it.height } + gap
+                line.forEachIndexed { index, row -> row.place(index * cell, y) }
+                y += line.maxOf { it.height }
             }
         }
     }
@@ -69,7 +68,7 @@ fun FrostListGroup(
 /** The plate under the rows of a group; a lazy list, which cannot be a [FrostListGroup], uses it directly. */
 @Composable
 internal fun Modifier.frostListPlate(): Modifier =
-    clip(FrostRadius.card).background(frostRaisedColors().container)
+    clip(FrostRadius.card).background(frostCardColors().container)
 
 /** How many columns each of [count] rows takes: the last one fills its line, so a group has no hole. */
 internal fun frostGridSpans(count: Int, columns: Int): List<Int> =

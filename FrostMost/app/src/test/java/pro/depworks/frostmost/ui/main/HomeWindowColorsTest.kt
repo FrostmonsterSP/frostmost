@@ -14,8 +14,9 @@ import pro.depworks.frostmost.ui.compose.FROST_BRAND_LIGHT
 import pro.depworks.frostmost.ui.compose.FROST_MUTED_ALPHA
 import pro.depworks.frostmost.ui.compose.LightColor
 import pro.depworks.frostmost.ui.compose.LightStatusDanger
-import pro.depworks.frostmost.ui.compose.RANGE_LIGHT
 import pro.depworks.frostmost.ui.compose.frostNeutralWindowColors
+import pro.depworks.frostmost.ui.main.scene.BACKDROP_FOOT_LIGHT
+import pro.depworks.frostmost.ui.main.scene.BACKDROP_HEAD_LIGHT
 
 /** Every pair of roles the windows draw text with stays readable on every accent a subscription can have. */
 class HomeWindowColorsTest {
@@ -67,11 +68,11 @@ class HomeWindowColorsTest {
             assertTrue(ratio(scheme.onPrimary, scheme.primary) >= 4.5f)
             assertTrue(ratio(scheme.onPrimaryContainer, scheme.primaryContainer) >= 4.5f)
             assertTrue(ratio(scheme.surfaceContainerHigh, scheme.background) >= 1.10f, "a field stands out, accent $index, dark=$dark")
-            // Both faces of two mountains under one letter of the title.
-            val ridge = Color.White.copy(alpha = HOME_ON_ACCENT_OVERLAY).compositeOver(accent)
+            // The title over the lightest part of the picture.
+            val ridge = Color.White.copy(alpha = BACKDROP_HEAD_LIGHT).compositeOver(accent)
             assertTrue(ratio(colors.head.content, ridge) >= 4.5f)
-            // A tile of the menu over the light face of a mountain, in a low window.
-            val range = Color.White.copy(alpha = RANGE_LIGHT).compositeOver(accent)
+            // A tile of the menu over the lightest part of the picture, in a low window.
+            val range = Color.White.copy(alpha = BACKDROP_FOOT_LIGHT).compositeOver(accent)
             assertTrue(ratio(colors.head.content, Color.White.copy(alpha = HOME_ON_ACCENT_OVERLAY).compositeOver(range)) >= 4.5f)
         }
     }

@@ -68,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import pro.depworks.frostmost.R
+import pro.depworks.frostmost.ui.compose.FrostBackdropPlace
 import pro.depworks.frostmost.ui.compose.FrostMedallion
 import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostSpacing
@@ -75,7 +76,7 @@ import pro.depworks.frostmost.ui.compose.FrostSurface
 import pro.depworks.frostmost.ui.compose.FrostSurfaceColors
 import pro.depworks.frostmost.ui.compose.HomeMotionEnterSpec
 import pro.depworks.frostmost.ui.compose.LocalFrostWindowColors
-import pro.depworks.frostmost.ui.compose.frostRidge
+import pro.depworks.frostmost.ui.compose.frostBackdrop
 
 private val RailWidth = 80.dp
 private val PanelWidth = 280.dp
@@ -152,7 +153,7 @@ internal fun FrostRailHost(
                 val width = Modifier.windowInsetsPadding(startInset).width(if (expanded) PanelWidth else RailWidth)
                 Column(Modifier.fillMaxHeight()) {
                     Row(
-                        (if (expanded) Modifier.frostRidge() else Modifier).then(width)
+                        (if (expanded) Modifier.frostBackdrop(FrostBackdropPlace.Head) else Modifier).then(width)
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                             .padding(start = (RailWidth - FrostSpacing.touchTarget) / 2, end = FrostSpacing.l)
                             .padding(vertical = FrostSpacing.s),

@@ -58,14 +58,11 @@ import pro.depworks.frostmost.ui.compose.FrostListGroup
 import pro.depworks.frostmost.ui.compose.FrostSectionTitle
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostSwitch
-import pro.depworks.frostmost.ui.compose.LocalDarkTheme
 import pro.depworks.frostmost.ui.compose.ReorderableListItem
 import pro.depworks.frostmost.ui.compose.frostListBottomPadding
 import pro.depworks.frostmost.ui.compose.frostPageColors
 import pro.depworks.frostmost.ui.compose.SettingsListItem
 import pro.depworks.frostmost.ui.compose.SettingsMenuItem
-import pro.depworks.frostmost.ui.compose.colorConfigTypeDark
-import pro.depworks.frostmost.ui.compose.colorConfigTypeLight
 import pro.depworks.frostmost.ui.compose.verticalScrollbar
 import pro.depworks.frostmost.ui.userasset.UserAssetActivity
 import pro.depworks.frostmost.util.JsonUtil
@@ -410,7 +407,7 @@ private fun RoutingRulesetItem(
                 Text(
                     text = ruleset.outboundTag,
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (LocalDarkTheme.current) colorConfigTypeDark else colorConfigTypeLight
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
         }

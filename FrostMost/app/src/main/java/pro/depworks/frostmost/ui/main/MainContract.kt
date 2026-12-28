@@ -31,8 +31,6 @@ data class MainUiState(
     val groupSettings: Map<String, HomeGroupSettings> = emptyMap(),
     /** The update of a list asked for in the open window of rules or apps; null when there was none. */
     val listUpdate: HomeListUpdate? = null,
-    /** The stored choice of the picture; read through `resolveScene`. */
-    val homeScene: String? = null,
     val shareQRCodeBitmap: android.graphics.Bitmap? = null,
     /** Group id of a switch made while connected that can still be undone; null when none. */
     val undoTargetId: String? = null,

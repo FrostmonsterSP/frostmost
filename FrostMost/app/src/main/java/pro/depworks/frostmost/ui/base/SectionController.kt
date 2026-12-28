@@ -25,6 +25,9 @@ abstract class SectionActivity : HelperBaseComponentActivity() {
 /** The subscription or "Manual" a screen of rules or apps works with. */
 internal const val EXTRA_GROUP_ID = "groupId"
 
+/** The subscription an editor was opened for, empty for a new one. */
+internal const val EXTRA_SUBSCRIPTION_ID = "subId"
+
 internal typealias SectionFactory = (SectionEnvironment) -> SectionController
 
 internal class SectionEnvironment(

@@ -1,5 +1,17 @@
 package pro.depworks.frostmost.ui.compose
 
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -78,9 +90,17 @@ import sh.calvin.reorderable.ReorderableCollectionItemScope
  * tinted strip over a differently toned page.
  */
 
+/** A window lower than this has no height for the large title under the bar. */
+private val LargeTitleMinHeight = 480.dp
+
+/** How far the ends of the drawing melt into a page that is wider than the bar. */
+private const val HEAD_EDGE = 0.08f
+
 /**
- * The top bar. It owns the status-bar inset: it adds that height above its own row, so the content
- * below starts at the bar and no screen pads for the status bar a second time.
+ * The top bar and, in a [FrostHead], the large title of the page under it, over the picture chosen for the home screen.
+ * The title folds into the bar while the content scrolls, and gives its place to the keyboard. It owns the status-bar
+ * inset: it adds that height above its own row, so the content below starts at the bar and no screen pads for the status
+ * bar a second time.
  */
 @Composable
 fun AppTopBar(
@@ -95,56 +115,87 @@ fun AppTopBar(
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val surface = frostPageColors()
+    val window = LocalWindowInfo.current.containerSize
+    val high = with(LocalDensity.current) { window.height.toDp() } >= LargeTitleMinHeight
+    val head = LocalFrostHead.current?.takeIf { high && !isSearchActive }
+    val folded by remember(head) { derivedStateOf { head == null || head.share > 0.6f } }
     // Back leaves the search first and the screen second, the same order as the arrow in the bar.
     BackHandler(enabled = isSearchActive, onBack = onSearchClose)
-    Column(Modifier.fillMaxWidth().background(surface.container)) {
-        TopAppBar(
-            title = {
-                if (isSearchActive) {
-                    SearchInputField(
-                        query = searchQuery,
-                        onQueryChange = onSearchQueryChange,
-                        placeholder = searchPlaceholder,
-                    )
-                } else {
-                    // A section can finish loading after the rail click. Request focus once its title exists.
-                    val titleFocus = remember { FocusRequester() }
-                    val input = LocalInputModeManager.current
-                    val wide = LocalFrostWindowClass.current != FrostWindowClass.Compact
-                    LaunchedEffect(Unit) {
-                        if (wide && input.inputMode == InputMode.Keyboard) titleFocus.requestFocus()
-                    }
-                    Text(
-                        text = title,
-                        modifier = Modifier
-                            .then(if (wide) Modifier.focusRequester(titleFocus).focusable() else Modifier)
-                            .semantics { heading() },
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+    // A section can finish loading after the rail click. Request focus once its title exists.
+    val titleFocus = remember { FocusRequester() }
+    val input = LocalInputModeManager.current
+    val wide = LocalFrostWindowClass.current != FrostWindowClass.Compact
+    LaunchedEffect(Unit) {
+        if (wide && !isSearchActive && input.inputMode == InputMode.Keyboard) titleFocus.requestFocus()
+    }
+    // Two texts show the title, and only the one in sight is a node: the heading of the page.
+    val heading: @Composable (shown: Boolean, style: TextStyle, lines: Int, modifier: Modifier) -> Unit = { shown, style, lines, place ->
+        Text(
+            text = title,
+            modifier = place.then(
+                when {
+                    !shown -> Modifier.clearAndSetSemantics {}
+                    wide -> Modifier.focusRequester(titleFocus).focusable().semantics { heading() }
+                    else -> Modifier.semantics { heading() }
                 }
-            },
-            navigationIcon = {
-                // The back arrow doubles as the search close control while the search field is open,
-                // because stopping the search is what the icon means in that state.
-                IconButton(onClick = if (isSearchActive) onSearchClose else onBackClick) {
-                    Icon(
-                        painterResource(R.drawable.ic_arrow_back_24dp),
-                        contentDescription = stringResource(if (isSearchActive) R.string.acc_close_search else R.string.acc_back),
-                    )
-                }
-            },
-            actions = { if (!isSearchActive) actions() },
-            windowInsets = WindowInsets.statusBars,
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = surface.container,
-                scrolledContainerColor = surface.container,
-                navigationIconContentColor = surface.content,
-                titleContentColor = surface.content,
-                actionIconContentColor = surface.content,
             ),
+            style = style,
+            maxLines = lines,
+            overflow = TextOverflow.Ellipsis,
         )
+    }
+    Column(Modifier.fillMaxWidth().background(surface.container)) {
+        Box(Modifier.clipToBounds()) {
+            Box(
+                Modifier.matchParentSize().behindHead(head).frostBackdrop(FrostBackdropPlace.Head)
+                    .headEdges(surface.container, windowWidth = window.width),
+            )
+            Column {
+                TopAppBar(
+                    title = {
+                        if (isSearchActive) {
+                            SearchInputField(
+                                query = searchQuery,
+                                onQueryChange = onSearchQueryChange,
+                                placeholder = searchPlaceholder,
+                            )
+                        } else {
+                            val shown by animateFloatAsState(if (folded) 1f else 0f, label = "barTitle")
+                            heading(folded, MaterialTheme.typography.titleLarge, 1, Modifier.graphicsLayer { alpha = shown })
+                        }
+                    },
+                    navigationIcon = {
+                        // The back arrow doubles as the search close control while the search field is open,
+                        // because stopping the search is what the icon means in that state.
+                        IconButton(onClick = if (isSearchActive) onSearchClose else onBackClick) {
+                            Icon(
+                                painterResource(R.drawable.ic_arrow_back_24dp),
+                                contentDescription = stringResource(if (isSearchActive) R.string.acc_close_search else R.string.acc_back),
+                            )
+                        }
+                    },
+                    actions = { if (!isSearchActive) actions() },
+                    windowInsets = WindowInsets.statusBars,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                        navigationIconContentColor = surface.content,
+                        titleContentColor = surface.content,
+                        actionIconContentColor = surface.content,
+                    ),
+                )
+                if (head != null) {
+                    CompositionLocalProvider(LocalContentColor provides surface.content) {
+                        Box(Modifier.fillMaxWidth().foldedBy(head)) {
+                            heading(
+                                !folded, MaterialTheme.typography.headlineMedium, 2,
+                                Modifier.padding(start = FrostSpacing.screenH, end = FrostSpacing.screenH, top = FrostSpacing.xs, bottom = FrostSpacing.l),
+                            )
+                        }
+                    }
+                }
+            }
+        }
         AnimatedVisibility(
             visible = isLoading,
             enter = expandVertically(),
@@ -156,11 +207,16 @@ fun AppTopBar(
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             )
         }
-        HorizontalDivider(
-            thickness = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
     }
+}
+
+/** A bar beside the rail, or on a page wider than its content, must not cut the drawing with a straight line. */
+private fun Modifier.headEdges(page: Color, windowWidth: Int): Modifier = drawWithCache {
+    val edges = Brush.horizontalGradient(
+        0f to page, HEAD_EDGE to page.copy(alpha = 0f), 1f - HEAD_EDGE to page.copy(alpha = 0f), 1f to page,
+    )
+    val narrower = size.width < windowWidth
+    onDrawBehind { if (narrower) drawRect(edges) }
 }
 
 /** "Clear" glyph for the search field. */

@@ -21,8 +21,8 @@ internal data class FrostWindowColors(val scheme: ColorScheme, val accent: Color
 internal val LocalFrostWindowColors = compositionLocalOf<FrostWindowColors?> { null }
 
 /**
- * A window over a neutral page: the grounds and the plates take a little of [accent], as the mountains of the home
- * screen do, and what was the blue of the theme becomes the accent itself. A dark ground needs it in a light tone.
+ * A window over a neutral page: the grounds and the plates take a little of [accent], as the picture of the home
+ * screen does, and what was the blue of the theme becomes the accent itself. A dark ground needs it in a light tone.
  */
 internal fun frostNeutralWindowColors(base: ColorScheme, accent: Color, dark: Boolean): FrostWindowColors {
     fun tinted(ground: Color, share: Float) = accent.copy(alpha = share).compositeOver(ground)

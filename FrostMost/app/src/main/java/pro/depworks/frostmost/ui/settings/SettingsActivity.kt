@@ -1,5 +1,6 @@
 package pro.depworks.frostmost.ui.settings
 
+import pro.depworks.frostmost.ui.main.scene.resolveScene
 import pro.depworks.frostmost.ui.base.SectionEnvironment
 import pro.depworks.frostmost.ui.base.SectionActivity
 import pro.depworks.frostmost.ui.base.SectionController
@@ -100,7 +101,6 @@ internal class SettingsSection(environment: SectionEnvironment) : SectionControl
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 viewModel.refreshSystemVpnSettingsAvailability()
-                viewModel.refreshHomeScene()
                 viewModel.refreshLanAddress()
             }
         }
@@ -164,7 +164,8 @@ fun SettingsScreen(
     val scrollState = rememberScrollState()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val systemVpnSettingsAvailable by viewModel.systemVpnSettingsAvailable.collectAsStateWithLifecycle()
-    val homeScene by viewModel.homeScene.collectAsStateWithLifecycle()
+    val storedScene by ThemeManager.homeScene.collectAsStateWithLifecycle()
+    val homeScene = resolveScene(storedScene)
     var search by rememberSaveable { mutableStateOf("") }
     var expertExpanded by rememberSaveable { mutableStateOf(false) }
     val lanAddress by viewModel.lanAddress.collectAsStateWithLifecycle()

@@ -32,7 +32,7 @@ internal interface SceneDrawing {
     fun DrawScope.draw(frame: SceneFrame, ink: SceneInk)
 }
 
-private fun sceneDrawing(kind: HomeSceneKind, width: Float, height: Float, seed: Int): SceneDrawing = when (kind) {
+internal fun sceneDrawing(kind: HomeSceneKind, width: Float, height: Float, seed: Int): SceneDrawing = when (kind) {
     HomeSceneKind.BRIDGE -> BridgeScene(width, height)
     HomeSceneKind.ARCHES -> ArchesScene(width, height)
     HomeSceneKind.AURORA -> AuroraScene(width, height)

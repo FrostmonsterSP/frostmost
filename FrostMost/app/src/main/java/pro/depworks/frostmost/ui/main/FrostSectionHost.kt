@@ -1,12 +1,12 @@
 package pro.depworks.frostmost.ui.main
 
 import android.content.Intent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -16,7 +16,6 @@ import pro.depworks.frostmost.ui.backup.*
 import pro.depworks.frostmost.ui.base.*
 import pro.depworks.frostmost.ui.checkupdate.*
 import pro.depworks.frostmost.ui.compose.FrostSpacing
-import pro.depworks.frostmost.ui.compose.frostPageColors
 import pro.depworks.frostmost.ui.logcat.*
 import pro.depworks.frostmost.ui.perappproxy.*
 import pro.depworks.frostmost.ui.routing.*
@@ -84,6 +83,13 @@ internal class FrostNavigator(
     private val stack get() = state.value
     private val current get() = stack.lastOrNull()
     val selected get() = stack.firstOrNull()?.getStringExtra(SECTION)?.let { name -> MainDestination.entries.find { it.name == name } }
+    val isHome get() = stack.isEmpty()
+
+    /** The group the open screens are about, null for a screen of the whole app and for a new subscription. */
+    val group: String?
+        get() = stack.asReversed().firstNotNullOfOrNull { entry ->
+            (entry.getStringExtra(EXTRA_GROUP_ID) ?: entry.getStringExtra(EXTRA_SUBSCRIPTION_ID))?.takeIf { it.isNotEmpty() }
+        }
     var pickerResult by mutableStateOf<Intent?>(null)
 
     fun open(intent: Intent, section: MainDestination? = null) {
@@ -111,7 +117,7 @@ internal class FrostNavigator(
     }
 
     @Composable
-    fun Content(runningGuid: String?, home: @Composable () -> Unit) {
+    fun Content(runningGuid: String?, accent: Color, home: @Composable () -> Unit) {
         val entry = current
         saved.SaveableStateProvider(entry?.entryKey ?: "home") {
             if (entry == null) {
@@ -131,10 +137,12 @@ internal class FrostNavigator(
                 val limit = if (selected == MainDestination.Settings) Modifier
                     else Modifier.widthIn(max = FrostSpacing.maxContentWidth)
                 // The page reaches the edges of the window, beside the cutout too; its content does not.
-                Box(Modifier.fillMaxSize().background(frostPageColors().container).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-                    Box(limit.fillMaxSize()) {
-                        CompositionLocalProvider(LocalNavigator provides this@FrostNavigator) {
-                            SectionContent(environment, requireNotNull(sectionFactory(entry)))
+                AccentPage(accent) {
+                    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+                        Box(limit.fillMaxSize()) {
+                            CompositionLocalProvider(LocalNavigator provides this@FrostNavigator) {
+                                SectionContent(environment, requireNotNull(sectionFactory(entry)))
+                            }
                         }
                     }
                 }

@@ -6,7 +6,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.AppConfig.DEFAULT_SUBSCRIPTION_ID
-import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.core.StartFailure
 import pro.depworks.frostmost.dto.ConnectionTestResult
@@ -131,7 +130,6 @@ class MainViewModel(
     @Volatile
     private var switchServerJob: Job? = null
     private var groupSettingsJob: Job? = null
-    private var sceneJob: Job? = null
 
     // ---------- Service events ----------
     init {
@@ -458,11 +456,6 @@ class MainViewModel(
             it.copy(
                 confirmRemove = dataSource.getConfirmRemove(),
             )
-        }
-        sceneJob?.cancel()
-        sceneJob = viewModelScope.launch {
-            val scene = withContext(Dispatchers.IO) { MmkvManager.decodeSettingsString(AppConfig.PREF_HOME_SCENE) }
-            _uiState.update { it.copy(homeScene = scene) }
         }
         refreshGroupSettings()
     }

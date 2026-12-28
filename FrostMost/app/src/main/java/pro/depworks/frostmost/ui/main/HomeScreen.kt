@@ -22,6 +22,9 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.toSize
+import pro.depworks.frostmost.ui.main.scene.rememberSceneBackdrop
+import pro.depworks.frostmost.ui.compose.ThemeManager
+import pro.depworks.frostmost.ui.compose.LocalFrostBackdrop
 import pro.depworks.frostmost.handler.SubscriptionInfoParser
 import pro.depworks.frostmost.ui.compose.FrostConfirmModal
 import pro.depworks.frostmost.ui.compose.FrostModal
@@ -61,16 +64,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.CompositionLocalProvider
-import pro.depworks.frostmost.ui.compose.FROST_BRAND_DARK
-import pro.depworks.frostmost.ui.compose.FROST_BRAND_LIGHT
 import pro.depworks.frostmost.ui.compose.FrostWindowClass
 import pro.depworks.frostmost.ui.compose.FrostWindowColors
 import pro.depworks.frostmost.ui.compose.LocalFrostWindowClass
@@ -83,7 +82,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalConfiguration
@@ -99,7 +97,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.ui.compose.FrostRadius
@@ -168,6 +165,7 @@ internal fun HomeScreen(
     )
 
     val dark = LocalDarkTheme.current
+    val storedScene by ThemeManager.homeScene.collectAsStateWithLifecycle()
     val accent = card?.let { Color(accentColor(it.accent, dark)) } ?: MaterialTheme.colorScheme.primary
     val neutralPage = frostPageColors()
     val lit = card != null && connection.status.isLit
@@ -183,9 +181,14 @@ internal fun HomeScreen(
     val flooded by remember { derivedStateOf { flood.value >= FLOOD_TURN } }
     val onAccent = flooded && supportsHomeAccentColors(filled)
     val page = if (flooded) FrostSurfaceColors(filled, readableHomeText(ACCENT_ON_PAGE, filled)) else neutralPage
-    val rail by animateColorAsState(page.container, HomeMotionEmphasisColorSpec, label = "homeRailColor")
+    // A screen is filled with the colour of the subscription it is about, any other with the one of the app.
+    val brand = brandAccent()
+    val screenAccent = cards.firstOrNull { it.id == navigator.group }?.let { Color(accentColor(it.accent, dark)) } ?: brand
+    val atHome = navigator.isHome
+    val shownPage = if (atHome) page else FrostSurfaceColors(screenAccent, ACCENT_ON_PAGE)
+    val rail by animateColorAsState(shownPage.container, HomeMotionEmphasisColorSpec, label = "homeRailColor")
     val powerCentre = remember { mutableStateOf(Offset.Unspecified) }
-    SystemBarIcons(darkIcons = page.content.luminance() < 0.5f)
+    SystemBarIcons(darkIcons = shownPage.content.luminance() < 0.5f)
 
     val snackbar = LocalAppSnackbar.current
     DisposableEffect(snackbar, navigator.selected) {
@@ -201,23 +204,20 @@ internal fun HomeScreen(
     val windowClass = with(LocalDensity.current) { frostWindowClass(windowSize.width.toDp()) }
     val wide = windowSize.width > windowSize.height
     val atBottom = with(LocalDensity.current) { homeBlocksAtBottom(windowSize.width.toDp(), windowSize.height.toDp()) }
-    // A section covers the page with the neutral one, and its windows go with it. Without a card they take the accent of the app.
+    // A window takes the colours of the page under it. Without a card its accent is the one of the app.
     val scheme = MaterialTheme.colorScheme
     val danger = LocalStatusColors.current.danger
-    val windowAccent = when {
-        card != null -> accent
-        dark -> FROST_BRAND_DARK
-        else -> FROST_BRAND_LIGHT
-    }
-    val accentWindows = onAccent && navigator.selected == null
-    val windowColors = remember(accentWindows, filled, windowAccent, scheme, danger, dark) {
-        if (accentWindows) FrostWindowColors(homeWindowScheme(scheme, filled, danger), filled, onAccent = true)
+    val windowAccent = if (card != null) accent else brand
+    val pageAccent = if (!atHome) screenAccent else filled.takeIf { onAccent }
+    val windowColors = remember(pageAccent, windowAccent, scheme, danger, dark) {
+        if (pageAccent != null) FrostWindowColors(homeWindowScheme(scheme, pageAccent, danger), pageAccent, onAccent = true)
         else frostNeutralWindowColors(scheme, windowAccent, dark)
     }
     val addLabelled = with(LocalDensity.current) { homeAddIsLabelled(windowSize.width.toDp(), fontScale) }
     CompositionLocalProvider(
         LocalFrostWindowClass provides windowClass,
         LocalFrostWindowColors provides windowColors,
+        LocalFrostBackdrop provides rememberSceneBackdrop(),
         LocalHomeAddLabelled provides addLabelled,
     ) {
         var sheet by rememberSaveable { mutableStateOf<HomeSheet?>(null) }
@@ -315,11 +315,11 @@ internal fun HomeScreen(
         FrostRailHost(
             wide = windowClass != FrostWindowClass.Compact,
             selected = navigator.selected,
-            page = page.copy(container = rail),
-            onAccent = onAccent,
+            page = shownPage.copy(container = rail),
+            onAccent = pageAccent != null,
             onNavigate = { if (it == null) navigator.home() else onNavigate(it) },
         ) {
-            navigator.Content(uiState.selectedGuid.takeIf { uiState.isRunning }) {
+            navigator.Content(uiState.selectedGuid.takeIf { uiState.isRunning }, screenAccent) {
                 // Downloading replaces the page (never an empty home); first run shows only its form.
                 if (uiState.importState is HomeImportState.Downloading) {
                     HomeDownloading()
@@ -358,7 +358,7 @@ internal fun HomeScreen(
                     atBottom = atBottom,
                     wide = wide,
                     picture = { beside ->
-                        val kind = resolveScene(uiState.homeScene)
+                        val kind = resolveScene(storedScene)
                         if (kind != null && card != null) {
                             HomeScene(
                                 kind = kind,
@@ -446,34 +446,6 @@ internal fun HomeScreen(
                         }
                     },
                 )
-            }
-        }
-    }
-}
-
-/**
- * Keep the system icons readable against the current frame of the page. Both bars: the accent fills
- * the page behind the navigation buttons as well as behind the clock.
- */
-@Composable
-private fun SystemBarIcons(darkIcons: Boolean) {
-    val view = LocalView.current
-    val latestDark by rememberUpdatedState(LocalDarkTheme.current)
-    // SideEffect, not an effect keyed once: AppTheme resets the icons in its own SideEffect, and a
-    // child's SideEffect runs after the parent's in the same frame, so this one wins.
-    SideEffect {
-        val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
-        WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = darkIcons
-            isAppearanceLightNavigationBars = darkIcons
-        }
-    }
-    DisposableEffect(view) {
-        onDispose {
-            val window = (view.context as? android.app.Activity)?.window ?: return@onDispose
-            WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !latestDark
-                isAppearanceLightNavigationBars = !latestDark
             }
         }
     }

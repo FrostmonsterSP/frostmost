@@ -1,5 +1,6 @@
 package pro.depworks.frostmost.ui.subscription
 
+import pro.depworks.frostmost.ui.base.EXTRA_SUBSCRIPTION_ID
 import pro.depworks.frostmost.ui.base.SectionEnvironment
 import pro.depworks.frostmost.ui.base.SectionActivity
 import pro.depworks.frostmost.ui.base.SectionController
@@ -93,7 +94,7 @@ internal class SubSettingSection(environment: SectionEnvironment) : SectionContr
             onAddClick = { startActivity(Intent(this, SubEditActivity::class.java)) },
             onSubUpdate = { viewModel.updateSubscriptions() },
             onEditSub = { subId ->
-                startActivity(Intent(this, SubEditActivity::class.java).putExtra("subId", subId))
+                startActivity(Intent(this, SubEditActivity::class.java).putExtra(EXTRA_SUBSCRIPTION_ID, subId))
             },
             onRemoveSub = { subId -> removeSub(subId) },
             onShareQRCode = viewModel::shareQRCode,

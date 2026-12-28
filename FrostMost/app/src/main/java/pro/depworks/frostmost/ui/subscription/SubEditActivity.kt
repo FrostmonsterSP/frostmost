@@ -1,5 +1,6 @@
 package pro.depworks.frostmost.ui.subscription
 
+import pro.depworks.frostmost.ui.base.EXTRA_SUBSCRIPTION_ID
 import pro.depworks.frostmost.ui.base.SectionEnvironment
 import pro.depworks.frostmost.ui.base.SectionActivity
 import pro.depworks.frostmost.ui.base.SectionController
@@ -57,7 +58,7 @@ class SubEditActivity : SectionActivity() {
 }
 
 internal class SubEditSection(environment: SectionEnvironment) : SectionController(environment) {
-    private val editSubId by lazy { intent.getStringExtra("subId").orEmpty() }
+    private val editSubId by lazy { intent.getStringExtra(EXTRA_SUBSCRIPTION_ID).orEmpty() }
     private val isManual get() = editSubId == AppConfig.DEFAULT_SUBSCRIPTION_ID
     private lateinit var suggestions: List<String>
     private lateinit var subItem: SubscriptionItem
@@ -197,7 +198,7 @@ fun SubEditScreen(
         containerColor = frostPageColors().container,
         topBar = {
             AppTopBar(
-                title = if (isManual) stringResource(R.string.subscription_default_name) else stringResource(R.string.title_sub_setting),
+                title = if (isManual) stringResource(R.string.subscription_default_name) else stringResource(R.string.modal_group_subscription),
                 onBackClick = onBackClick,
                 actions = {
                     if (editSubId.isNotEmpty() && !isManual) {
