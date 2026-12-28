@@ -474,7 +474,7 @@ the file's timestamp before installing it.
 - "Not now" on an update offer lasts seven days (`AppUpdateReminder.storeRefusal`), then one more notification comes. It
   silences only automatic checks: "Update" on the card, in the menu and on the subscriptions screen forgets it (`checkAsked`).
   Do not make it permanent: a swiped notification would leave the user on the old version until the next release.
-- Every update the user asks for on the home page goes through `MainViewModel.updateSubscriptions`: the button of the card, the
+- Every update the user asks for on the home page goes through `HomeUpdateModel.updateSubscriptions`: the button of the card, the
   command of the menu and the pull of the page (`HomePullToUpdate`). What came of it is told once, by `updateNotice`, inside the
   app and never as a notification; an update found is told by its window alone. A message lets the touches through and must
   not cover the card. The pull is not a scroll: the page itself still never scrolls.
