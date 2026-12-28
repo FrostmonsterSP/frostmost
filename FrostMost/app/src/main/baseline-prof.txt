@@ -1,0 +1,4 @@
+# Android compiles the classes and methods named here ahead of time instead of waiting to see them used.
+# Written by hand for the whole app: a generated list would need the alpha plugin of Baseline Profiles.
+Lpro/depworks/frostmost/**;
+HSPLpro/depworks/frostmost/**->**(**)**
