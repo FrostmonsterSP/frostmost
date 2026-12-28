@@ -262,6 +262,8 @@ them, and do not write a new clickable-plus-background combination by hand.
 - `FrostSurface.kt` — `FrostSurfaceColors(container, content)` and `FrostSurface`. The background and
   its foreground are created together and pushed down through `LocalContentColor`, which is why text
   can no longer end up black-on-black. Every coloured block goes through this.
+  A container whose colour is animated is passed as `containerAt`, never read in the composition: there it builds the
+  whole block again on every frame (`HomeRecompositionTest`).
 - `FrostTypography.kt` — Manrope (OFL, Cyrillic verified in the packaged APK), an 8-step scale.
   Do not set font sizes ad hoc; use `MaterialTheme.typography`.
 - `FrostShapes.kt` / `FrostSpacing.kt` — closed scales for radii, elevation and spacing. Every gap and
