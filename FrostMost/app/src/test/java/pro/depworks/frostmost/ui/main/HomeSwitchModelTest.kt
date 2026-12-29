@@ -456,9 +456,6 @@ class HomeSwitchModelTest {
         assertEquals(UpdateFailed("a", 7), m.state.value.updateIssue)
         m.onUpdateResult("a", null, -1)
         assertNull(m.state.value.updateIssue)
-        m.onUpdateResult("a", SubscriptionFailure.NO_SERVERS, -1, allGroups = true)
-        m.onUpdateResult("b", null, -1, allGroups = true)
-        assertNull(m.state.value.updateIssue)
     }
 
     private companion object {

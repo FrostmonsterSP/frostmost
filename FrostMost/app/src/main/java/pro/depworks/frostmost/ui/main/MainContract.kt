@@ -97,8 +97,9 @@ sealed interface MainAction {
     data object RemoveDuplicateServers : MainAction
     data object RemoveInvalidServers : MainAction
     data object SortByTestResults : MainAction
+    /** Updates the shown subscription from the servers window, which covers its card: a message tells the result. */
     data object UpdateSubscriptions : MainAction
-    data class UpdateGroupSubscription(val groupId: String) : MainAction
+    data object UpdateAllSubscriptions : MainAction
     /** The update button of a card: it shows the progress and the result itself. */
     data class UpdateCard(val groupId: String) : MainAction
     data object ExportAll : MainAction
@@ -170,6 +171,8 @@ sealed interface MainAction {
 
     /** The app came to the foreground: reads the offer again, as the notification may have been answered. */
     data object RefreshAppUpdate : MainAction
+    /** The app came to the foreground or left it. */
+    data class Visible(val visible: Boolean) : MainAction
     data class DismissAppUpdate(val version: String) : MainAction
     /** Opens the update screen, which starts the download at once. */
     data object StartAppUpdate : MainAction

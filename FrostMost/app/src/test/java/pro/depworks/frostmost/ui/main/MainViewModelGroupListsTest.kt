@@ -25,6 +25,7 @@ class MainViewModelGroupListsTest : MainViewModelTestCase() {
 
     @Test
     fun rulesAreReplacedInTheirGroup() = connected { viewModel ->
+        whenever(data.applyRoutingPreset(any(), any())).thenReturn(true)
         viewModel.onAction(MainAction.ApplyRoutingPreset(DEFAULT_SUBSCRIPTION_ID, RoutingType.GLOBAL))
         assertEquals(PendingRules.Preset(DEFAULT_SUBSCRIPTION_ID, RoutingType.GLOBAL), viewModel.uiState.value.pendingRules)
         viewModel.onAction(MainAction.ConfirmRules)

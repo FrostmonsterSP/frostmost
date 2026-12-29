@@ -52,16 +52,15 @@ internal fun isServerUnreachable(delayMillis: Long): Boolean = delayMillis <= 0
 
 /**
  * A failed update raises [UpdateFailed] for [groupId]. A successful one clears only a failed
- * update of the same group, or any failed update when [allGroups] (update all) succeeded.
+ * update of the same group: "update all" reports every group by itself.
  */
 internal fun subscriptionUpdateIssue(
     groupId: String,
     failure: pro.depworks.frostmost.dto.SubscriptionFailure?,
     lastUpdated: Long,
     current: UpdateFailed?,
-    allGroups: Boolean = false,
 ): UpdateFailed? = when {
     failure != null -> UpdateFailed(groupId, lastUpdated)
-    current != null && (allGroups || current.groupId == groupId) -> null
+    current != null && current.groupId == groupId -> null
     else -> current
 }

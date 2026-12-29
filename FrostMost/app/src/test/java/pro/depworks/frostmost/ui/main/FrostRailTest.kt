@@ -4,24 +4,21 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class FrostRailTest {
+    /** The rail once had its own order and left out the update and the backup until it was opened. */
     @Test
-    fun collapsedRailHoldsNothingThePageHasAButtonFor() {
-        assertEquals(listOf(null, MainDestination.Settings), railPrimary)
-    }
-
-    @Test
-    fun expandedRailAddsServiceDestinationsWithoutHeaderCommands() {
+    fun theRailHasTheScreensOfTheMenuInTheirOrderUnderHome() {
         assertEquals(
             listOf(
+                null,
+                MainDestination.Settings,
+                MainDestination.Appearance,
                 MainDestination.BackupRestore,
                 MainDestination.CheckUpdate,
+                MainDestination.Logcat,
+                MainDestination.About,
             ),
-            railService,
+            railScreens,
         )
-    }
-
-    @Test
-    fun appearanceLogsAndAboutStandAtTheBottom() {
-        assertEquals(listOf(MainDestination.Appearance, MainDestination.Logcat, MainDestination.About), railBottom)
+        assertEquals(menuModalGroups().flatMap { it.items }.mapNotNull { it.destination }, railScreens.drop(1))
     }
 }

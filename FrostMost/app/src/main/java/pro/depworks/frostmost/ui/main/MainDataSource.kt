@@ -4,6 +4,7 @@ import pro.depworks.frostmost.core.StartFailure
 import pro.depworks.frostmost.dto.AppUpdateOffer
 import pro.depworks.frostmost.dto.SubscriptionImportResult
 import pro.depworks.frostmost.dto.SubscriptionUpdateResult
+import pro.depworks.frostmost.handler.AppUpdateCheck
 import pro.depworks.frostmost.dto.TestServiceMessage
 import pro.depworks.frostmost.dto.entities.ProfileItem
 import pro.depworks.frostmost.dto.entities.ServerAffiliationInfo
@@ -64,7 +65,7 @@ interface MainDataSource : Closeable {
     fun isActiveGroup(groupId: String): Boolean
 
     /** Replaces the rules of a group (locked ones stay) with preset [type]. Reads assets: call off the main thread. */
-    fun applyRoutingPreset(groupId: String, type: RoutingType)
+    fun applyRoutingPreset(groupId: String, type: RoutingType): Boolean
     /** Replaces the rules of a group (locked ones stay) with exported rules [json]; false when it holds no rules. */
     fun resetRoutingRulesets(groupId: String, json: String): Boolean
     /** Appends the downloaded rules [json] to the rules of a group (keeping them all), enabling the new ones. */
@@ -85,7 +86,6 @@ interface MainDataSource : Closeable {
     /** Downloads [url] and returns its raw text content; null on failure. Call off the main thread. */
     fun downloadTextContent(url: String): String?
 
-    fun updateConfigViaSubAll(): SubscriptionUpdateResult
     fun updateConfigViaSub(subscriptionCache: SubscriptionCache): SubscriptionUpdateResult
 
     fun shareNonCustomConfigsToClipboard(guids: List<String>): Int
@@ -114,8 +114,14 @@ interface MainDataSource : Closeable {
 
     /** Schedules the daily check for a new release of the app. */
     fun scheduleAppUpdateCheck()
-    /** Looks for a new release now, unless the user turned the automatic check off; [pendingAppUpdate] has the result. */
-    suspend fun checkAppUpdate()
+    /** Whether the user sees the app: a release found meanwhile is offered in a window and not in a notification. */
+    fun setVisible(visible: Boolean)
+
+    /**
+     * Looks for a new release because the user asked for an update, unless the automatic check is off. [pendingAppUpdate]
+     * has the release that was found, a refused one too.
+     */
+    suspend fun checkAppUpdate(): AppUpdateCheck
     /** The release to offer on the home screen, or null when there is none or the user refused it. */
     fun pendingAppUpdate(): AppUpdateOffer?
     fun dismissAppUpdate(version: String)

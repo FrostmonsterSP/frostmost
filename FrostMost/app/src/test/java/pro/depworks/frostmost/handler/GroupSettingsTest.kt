@@ -26,6 +26,7 @@ import pro.depworks.frostmost.enums.EConfigType
 import pro.depworks.frostmost.enums.RoutingType
 import pro.depworks.frostmost.util.JsonUtil
 import java.io.File
+import java.io.FileNotFoundException
 
 /** Each group has rules and apps of its own; what 1.1.1 had for all of them is where each one starts. */
 class GroupSettingsTest : MmkvStorageTestCase() {
@@ -62,7 +63,7 @@ class GroupSettingsTest : MmkvStorageTestCase() {
     /** The storage of 1.1.1, which knows nothing of the records. */
     private fun storeCommon(rules: String?, apps: Set<String> = emptySet(), url: String = "") {
         listOf("provider", DEFAULT_SUBSCRIPTION_ID).forEach {
-            MmkvManager.encodeSubscription(it, SubscriptionItem(remarks = it, url = if (it == "provider") "https://x.test/s" else ""))
+            SubscriptionStore.encodeSubscription(it, SubscriptionItem(remarks = it, url = if (it == "provider") "https://x.test/s" else ""))
         }
         if (rules != null) settingsValues[AppConfig.PREF_ROUTING_RULESET] = rules
         chosenApps = apps.toMutableSet()
@@ -130,7 +131,7 @@ class GroupSettingsTest : MmkvStorageTestCase() {
 
         start()
 
-        MmkvManager.decodeSubsList().forEach { assertEquals(before, GroupSettings.rules(it).rules, it) }
+        SubscriptionStore.decodeSubsList().forEach { assertEquals(before, GroupSettings.rules(it).rules, it) }
     }
 
     @Test
@@ -144,6 +145,18 @@ class GroupSettingsTest : MmkvStorageTestCase() {
         assertTrue(GroupSettings.rules("provider").isProtected)
         assertEquals(listOf("own"), GroupSettings.rules(DEFAULT_SUBSCRIPTION_ID).rules.map { it.remarks })
         assertTrue(GroupSettings.apps(DEFAULT_SUBSCRIPTION_ID).packages.isEmpty())
+    }
+
+    @Test
+    fun aPresetThatCannotBeReadOrStoredIsNoSuccess() {
+        assertTrue(onAndroid { SettingsManager.resetRoutingRulesetsFromPresets(context, "provider", RoutingType.GLOBAL) })
+        val before = settingsValues.toMap()
+
+        whenever(settings.encode(any<String>(), any<String>())).thenReturn(false)
+        assertFalse(onAndroid { SettingsManager.resetRoutingRulesetsFromPresets(context, "provider", RoutingType.BLACK) })
+        whenever(context.assets.open(any())).thenThrow(FileNotFoundException())
+        assertFalse(onAndroid { SettingsManager.resetRoutingRulesetsFromPresets(context, "provider", RoutingType.WHITE) })
+        assertEquals(before, settingsValues)
     }
 
     @Test
@@ -163,10 +176,10 @@ class GroupSettingsTest : MmkvStorageTestCase() {
         assertEquals(RoutingType.WHITE_RUSSIA, onAndroid { SettingsManager.currentRoutingPreset(context, id) })
         assertFalse(GroupSettings.rules(id).isProtected)
         assertEquals(GroupApps(), GroupSettings.apps(id))
-        assertEquals("New", MmkvManager.decodeSubscription(id)?.remarks)
-        assertEquals(DEFAULT_SUBSCRIPTION_ID, MmkvManager.decodeSubsList().last())
+        assertEquals("New", SubscriptionStore.decodeSubscription(id)?.remarks)
+        assertEquals(DEFAULT_SUBSCRIPTION_ID, SubscriptionStore.decodeSubsList().last())
 
-        MmkvManager.removeSubscription(id)
+        SubscriptionStore.removeSubscription(id)
         assertNull(settingsValues.keys.find { it.endsWith(id) })
     }
 

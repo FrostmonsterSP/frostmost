@@ -183,7 +183,7 @@ internal class UserAssetSection(environment: SectionEnvironment) : SectionContro
                 if (moveToFirst()) getString(getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
                 else null
             }.also { cursor.close() }
-        }
+        }.let(::assetFileName)
     } catch (e: Exception) {
         LogUtil.e(AppConfig.TAG, "Failed to get cursor name", e)
         null

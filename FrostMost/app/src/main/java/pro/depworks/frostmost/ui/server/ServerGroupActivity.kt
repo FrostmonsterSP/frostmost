@@ -36,6 +36,7 @@ import pro.depworks.frostmost.extension.toast
 import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
+import pro.depworks.frostmost.handler.SubscriptionStore
 import pro.depworks.frostmost.handler.subscriptionDisplayName
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FormDropdownField
@@ -191,7 +192,7 @@ internal class ServerGroupSection(environment: SectionEnvironment) : SectionCont
     }
 
     private fun populateSubscriptionSpinner() {
-        val subs = MmkvManager.decodeSubscriptions()
+        val subs = SubscriptionStore.decodeSubscriptions()
         subscriptions[""] = getString(R.string.filter_config_all)
         subs.forEach { sub ->
             subscriptions[sub.guid] = subscriptionDisplayName(

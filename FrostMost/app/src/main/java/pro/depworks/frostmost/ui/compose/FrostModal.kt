@@ -52,14 +52,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -117,7 +120,7 @@ import kotlin.math.roundToInt
  * [anchor], the bounds on the screen of the bar whose control opened the window, hangs the window under that bar:
  * the bar stays in sight, dimmed like the rest of the page. It is a window of its own, so nothing on the page moves for it.
  *
- * [branded] makes the window a page of the app itself, for its own menu: the accent and the chosen picture fill all of it, the
+ * [branded] makes the window a page of the app itself, for its own menu: the chosen picture stands at the foot of it, the
  * mark stands beside the title, and there is neither a sheet for the content nor a handle above it.
  */
 @Composable
@@ -138,6 +141,9 @@ fun FrostModal(
     branded = branded,
     content = content,
 )
+
+/** How many windows of the app are open. One that nobody asked for waits until there is none. */
+internal val LocalFrostOpenWindows = staticCompositionLocalOf { mutableIntStateOf(0) }
 
 /**
  * What the content of a modal may use. [columns] is 2 on a wide window: a group lays its items out in
@@ -222,6 +228,11 @@ internal fun FrostModalFrame(
     footer: (@Composable FrostModalScope.() -> Unit)? = null,
     content: @Composable FrostModalScope.() -> Unit,
 ) {
+    val windows = LocalFrostOpenWindows.current
+    DisposableEffect(windows) {
+        windows.intValue++
+        onDispose { windows.intValue-- }
+    }
     // Always wrapped, also over a neutral page: the page can take its colour while the window is open, and a new
     // place in the composition would throw away what was typed in it.
     val base = MaterialTheme.colorScheme

@@ -17,7 +17,7 @@ class SubscriptionIndexTest : MmkvStorageTestCase() {
         val stored = """["second","first","second","third","first"]"""
         mainValues["SUB_IDS"] = stored
 
-        assertEquals(listOf("second", "first", "third"), MmkvManager.decodeSubsList())
+        assertEquals(listOf("second", "first", "third"), SubscriptionStore.decodeSubsList())
         assertEquals(stored, mainValues["SUB_IDS"])
         verify(main, never()).encode(any<String>(), any<String>())
     }
@@ -28,7 +28,7 @@ class SubscriptionIndexTest : MmkvStorageTestCase() {
         subValues["a"] = JsonUtil.toJson(SubscriptionItem(remarks = "Alpha"))
         subValues["b"] = JsonUtil.toJson(SubscriptionItem(remarks = "Beta"))
 
-        val rows = MmkvManager.decodeSubscriptions()
+        val rows = SubscriptionStore.decodeSubscriptions()
 
         assertEquals(listOf("b", "a"), rows.map { it.guid })
         assertEquals(listOf("Beta", "Alpha"), rows.map { it.subscription.remarks })
@@ -41,27 +41,27 @@ class SubscriptionIndexTest : MmkvStorageTestCase() {
             subValues[id] = JsonUtil.toJson(SubscriptionItem(remarks = name))
         }
 
-        assertEquals(listOf("a", "b", "c", "d"), MmkvManager.decodeSubscriptions().map { it.guid })
+        assertEquals(listOf("a", "b", "c", "d"), SubscriptionStore.decodeSubscriptions().map { it.guid })
     }
 
     @Test
     fun decodedIndexRemainsMutableAndCanBeSavedInANewOrder() {
         mainValues["SUB_IDS"] = """["a","b","a"]"""
-        val ids = MmkvManager.decodeSubsList()
+        val ids = SubscriptionStore.decodeSubsList()
         ids.remove("a")
         ids.add(0, "c")
-        MmkvManager.encodeSubsList(ids)
+        SubscriptionStore.encodeSubsList(ids)
 
         assertEquals("""["c","b"]""", mainValues["SUB_IDS"])
-        assertEquals(listOf("c", "b"), MmkvManager.decodeSubsList())
+        assertEquals(listOf("c", "b"), SubscriptionStore.decodeSubsList())
     }
 
     @Test
     fun missingBlankAndEmptyIndexesRemainEmpty() {
-        assertEquals(emptyList<String>(), MmkvManager.decodeSubsList())
+        assertEquals(emptyList<String>(), SubscriptionStore.decodeSubsList())
         listOf("", " ", "[]", "null").forEach { stored ->
             mainValues["SUB_IDS"] = stored
-            assertEquals(emptyList<String>(), MmkvManager.decodeSubsList())
+            assertEquals(emptyList<String>(), SubscriptionStore.decodeSubsList())
         }
     }
 
@@ -69,7 +69,7 @@ class SubscriptionIndexTest : MmkvStorageTestCase() {
     fun malformedIndexKeepsTheExistingEmptyFallback() {
         mockStatic(Log::class.java).use {
             mainValues["SUB_IDS"] = "{"
-            assertEquals(emptyList<String>(), MmkvManager.decodeSubsList())
+            assertEquals(emptyList<String>(), SubscriptionStore.decodeSubsList())
         }
     }
 }

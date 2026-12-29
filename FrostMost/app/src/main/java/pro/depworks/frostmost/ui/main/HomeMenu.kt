@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +32,7 @@ import pro.depworks.frostmost.ui.compose.FrostModalScope
 import pro.depworks.frostmost.ui.compose.FrostRadius
 import pro.depworks.frostmost.ui.compose.FrostSpacing
 import pro.depworks.frostmost.ui.compose.FrostSurfaceColors
+import pro.depworks.frostmost.ui.compose.LocalFrostOnAccent
 
 /** Two tiles stand side by side from this width, which grows with the font. */
 private val TilesMinWidth = 280.dp
@@ -38,7 +40,7 @@ private val TilesMinWidth = 280.dp
 private val MenuIcon = 24.dp
 
 /**
- * The menu of a narrow window, on the accent of a branded window: the two commands are tiles like "Rules" and "Apps" of
+ * The menu of a narrow window, on the page of a branded window: the two commands are tiles like "Rules" and "Apps" of
  * the page, and the screens are plain lines of large type, with no plates and nothing between them.
  */
 @Composable
@@ -80,7 +82,7 @@ internal fun FrostModalScope.HomeMenu(
 
 @Composable
 private fun MenuTile(@DrawableRes iconRes: Int, label: String, style: TextStyle, onClick: () -> Unit, modifier: Modifier) {
-    RailButton(homePlateColors(onAccent = true), onClick, modifier, FrostRadius.inner) {
+    RailButton(homePlateColors(LocalFrostOnAccent.current), onClick, modifier, FrostRadius.inner) {
         Column(Modifier.padding(FrostSpacing.l), verticalArrangement = Arrangement.spacedBy(FrostSpacing.m)) {
             Icon(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(MenuIcon))
             Text(label, style = style)
@@ -92,7 +94,7 @@ private fun MenuTile(@DrawableRes iconRes: Int, label: String, style: TextStyle,
 private fun MenuLine(@DrawableRes iconRes: Int, label: String, style: TextStyle, onClick: () -> Unit) {
     // The icon stands in line with the tiles, and the plate of a press or the ring of the focus reaches past it.
     RailButton(
-        FrostSurfaceColors(Color.Transparent, Color.White), onClick,
+        FrostSurfaceColors(Color.Transparent, LocalContentColor.current), onClick,
         Modifier.fillMaxWidth().overhang(FrostSpacing.m), FrostRadius.tile,
     ) {
         Row(

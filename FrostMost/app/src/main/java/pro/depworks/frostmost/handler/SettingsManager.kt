@@ -23,10 +23,10 @@ import pro.depworks.frostmost.enums.RoutingType
 import pro.depworks.frostmost.enums.VpnInterfaceAddressConfig
 import pro.depworks.frostmost.handler.MmkvManager.decodeAllServerList
 import pro.depworks.frostmost.handler.MmkvManager.decodeServerConfig
-import pro.depworks.frostmost.handler.MmkvManager.decodeSubsList
-import pro.depworks.frostmost.handler.MmkvManager.decodeSubscription
-import pro.depworks.frostmost.handler.MmkvManager.encodeSubscription
-import pro.depworks.frostmost.handler.MmkvManager.removeSubscription
+import pro.depworks.frostmost.handler.SubscriptionStore.decodeSubsList
+import pro.depworks.frostmost.handler.SubscriptionStore.decodeSubscription
+import pro.depworks.frostmost.handler.SubscriptionStore.encodeSubscription
+import pro.depworks.frostmost.handler.SubscriptionStore.removeSubscription
 import pro.depworks.frostmost.util.JsonUtil
 import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
@@ -127,10 +127,11 @@ object SettingsManager {
      * @param context The application context.
      * @param groupId The subscription or "Manual".
      * @param type The routing preset type.
+     * @return True if successful, false otherwise.
      */
-    fun resetRoutingRulesetsFromPresets(context: Context, groupId: String, type: RoutingType) {
-        val preset = getPresetRoutingRulesets(context, type) ?: return
-        editRules(groupId) { replaceUnlockedRules(it, preset) }
+    fun resetRoutingRulesetsFromPresets(context: Context, groupId: String, type: RoutingType): Boolean {
+        val preset = getPresetRoutingRulesets(context, type) ?: return false
+        return editRules(groupId) { replaceUnlockedRules(it, preset) }
     }
 
     /**
@@ -266,6 +267,7 @@ object SettingsManager {
         }
         val serverList = decodeAllServerList()
         return serverList
+            .asSequence()
             .mapNotNull { guid -> decodeServerConfig(guid) }
             .firstOrNull { it.remarks == remarks }
     }
@@ -404,12 +406,24 @@ object SettingsManager {
                 ?.filter { !File(extFolder, it).exists() }
                 ?.forEach {
                     val target = File(extFolder, it)
-                    assets.open(it).use { input ->
-                        FileOutputStream(target).use { output ->
-                            input.copyTo(output)
+                    // Copy under a temp name: a file with the final name is always whole.
+                    val targetTemp = File(extFolder, it + "_temp")
+                    try {
+                        assets.open(it).use { input ->
+                            FileOutputStream(targetTemp).use { output ->
+                                input.copyTo(output)
+                            }
                         }
+                        if (targetTemp.renameTo(target)) {
+                            LogUtil.i(AppConfig.TAG, "Copied from apk assets folder to ${target.absolutePath}")
+                        } else {
+                            LogUtil.e(ANG_PACKAGE, "Failed to rename ${targetTemp.absolutePath} to ${target.absolutePath}")
+                            targetTemp.delete()
+                        }
+                    } catch (e: Exception) {
+                        targetTemp.delete()
+                        LogUtil.e(ANG_PACKAGE, "asset copy failed", e)
                     }
-                    LogUtil.i(AppConfig.TAG, "Copied from apk assets folder to ${target.absolutePath}")
                 }
         } catch (e: Exception) {
             LogUtil.e(ANG_PACKAGE, "asset copy failed", e)
@@ -621,35 +635,12 @@ object SettingsManager {
     private const val PROXY_LOGIN_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789"
     private const val PROXY_PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ$PROXY_LOGIN_ALPHABET"
 
-    /** Everything the settings screen changes, and nothing else. */
-    private val RESETTABLE_KEYS = arrayOf(
-        AppConfig.PREF_SNIFFING_ENABLED, AppConfig.PREF_ROUTE_ONLY_ENABLED,
-        AppConfig.PREF_LOCAL_DNS_ENABLED, AppConfig.PREF_FAKE_DNS_ENABLED, AppConfig.PREF_APPEND_HTTP_PROXY,
-        AppConfig.PREF_VPN_DNS, AppConfig.PREF_VPN_BYPASS_LAN, AppConfig.PREF_VPN_INTERFACE_ADDRESS_CONFIG_INDEX,
-        AppConfig.PREF_VPN_MTU, AppConfig.PREF_MUX_ENABLED, AppConfig.PREF_MUX_CONCURRENCY,
-        AppConfig.PREF_MUX_XUDP_CONCURRENCY, AppConfig.PREF_MUX_XUDP_QUIC, AppConfig.PREF_FRAGMENT_ENABLED,
-        AppConfig.PREF_FRAGMENT_PACKETS, AppConfig.PREF_FRAGMENT_LENGTH, AppConfig.PREF_FRAGMENT_INTERVAL,
-        AppConfig.PREF_FRAGMENT_MAXSPLIT, AppConfig.PREF_OBSERVATORY_LEAST_PING_INTERVAL,
-        AppConfig.PREF_OBSERVATORY_LEAST_LOAD_INTERVAL, AppConfig.PREF_OBSERVATORY_LEAST_LOAD_METHOD,
-        AppConfig.PREF_OBSERVATORY_LEAST_LOAD_SAMPLING, AppConfig.PREF_OBSERVATORY_LEAST_LOAD_TIMEOUT,
-        AppConfig.PREF_MODE, AppConfig.PREF_ROOT_MODE_ENABLE, AppConfig.PREF_ROOT_LAN_SHARING,
-        AppConfig.PREF_HEV_TUNNEL_LOGLEVEL, AppConfig.PREF_HEV_TUNNEL_RW_TIMEOUT, AppConfig.PREF_USE_HEV_TUNNEL,
-        AppConfig.PREF_ENABLE_LOCAL_PROXY, AppConfig.PREF_SOCKS_PORT, AppConfig.PREF_DYNAMIC_SOCKS_PORT,
-        AppConfig.PREF_SOCKS_USERNAME, AppConfig.PREF_SOCKS_PASSWORD, AppConfig.PREF_SOCKS_ENABLE_UDP,
-        AppConfig.PREF_PROXY_SHARING, AppConfig.PREF_SPEED_ENABLED, AppConfig.PREF_CONFIRM_REMOVE,
-        AppConfig.PREF_UI_MODE_NIGHT, AppConfig.PREF_DYNAMIC_COLOR, AppConfig.PREF_HOME_SCENE,
-        AppConfig.PREF_IPV6_ENABLED, AppConfig.PREF_PREFER_IPV6, AppConfig.PREF_REMOTE_DNS,
-        AppConfig.PREF_DOMESTIC_DNS, AppConfig.PREF_DNS_HOSTS, AppConfig.PREF_LOGLEVEL,
-        AppConfig.PREF_OUTBOUND_DOMAIN_RESOLVE_METHOD, AppConfig.PREF_IS_BOOTED, AppConfig.PREF_DELAY_TEST_URL,
-        AppConfig.PREF_SUBSCRIPTION_TRAFFIC_NOTIFICATION, AppConfig.PREF_SUBSCRIPTION_EXPIRY_NOTIFICATION,
-    )
-
     /**
      * Returns the settings screen to the values of a new installation. The language is not stored here alone, so
      * its owner, [AppLocaleManager], resets it. Subscriptions, servers, rules and chosen apps are not touched.
      */
     fun resetSettings() {
-        MmkvManager.removeSettings(RESETTABLE_KEYS)
+        MmkvManager.removeSettings(AppSettings.all.filter { it.isResettable }.map { it.key }.toTypedArray())
         ensureDefaultSettings()
     }
 
@@ -665,25 +656,7 @@ object SettingsManager {
             MmkvManager.encodeSettings(AppConfig.PREF_SUBSCRIPTION_EXPIRY_NOTIFICATION, true)
             ensureProxyCredentials()
         }
-        // Write defaults in the exact order requested by the user
-        ensureDefaultValue(AppConfig.PREF_MODE, VPN)
-        ensureDefaultValue(AppConfig.PREF_VPN_DNS, AppConfig.DNS_VPN)
-        ensureDefaultValue(AppConfig.PREF_VPN_MTU, AppConfig.VPN_MTU.toString())
-        ensureDefaultValue(AppConfig.PREF_SOCKS_PORT, AppConfig.PORT_SOCKS)
-        ensureDefaultValue(AppConfig.PREF_REMOTE_DNS, AppConfig.DNS_PROXY)
-        ensureDefaultValue(AppConfig.PREF_DOMESTIC_DNS, AppConfig.DNS_DIRECT)
-        ensureDefaultValue(AppConfig.PREF_DELAY_TEST_URL, AppConfig.DELAY_TEST_URL)
-        ensureDefaultValue(AppConfig.PREF_HEV_TUNNEL_RW_TIMEOUT, AppConfig.HEVTUN_RW_TIMEOUT)
-        ensureDefaultValue(AppConfig.PREF_MUX_CONCURRENCY, "8")
-        ensureDefaultValue(AppConfig.PREF_MUX_XUDP_CONCURRENCY, AppConfig.DEFAULT_MUX_XUDP_CONCURRENCY)
-        ensureDefaultValue(AppConfig.PREF_FRAGMENT_LENGTH, "50-100")
-        ensureDefaultValue(AppConfig.PREF_FRAGMENT_INTERVAL, "10-20")
-        ensureDefaultValue(AppConfig.PREF_FRAGMENT_MAXSPLIT, "10")
-        ensureDefaultValue(AppConfig.PREF_OBSERVATORY_LEAST_PING_INTERVAL, AppConfig.OBSERVATORY_LEAST_PING_INTERVAL)
-        ensureDefaultValue(AppConfig.PREF_OBSERVATORY_LEAST_LOAD_INTERVAL, AppConfig.OBSERVATORY_LEAST_LOAD_INTERVAL)
-        ensureDefaultValue(AppConfig.PREF_OBSERVATORY_LEAST_LOAD_METHOD, AppConfig.OBSERVATORY_LEAST_LOAD_METHOD)
-        ensureDefaultValue(AppConfig.PREF_OBSERVATORY_LEAST_LOAD_SAMPLING, AppConfig.OBSERVATORY_LEAST_LOAD_SAMPLING)
-        ensureDefaultValue(AppConfig.PREF_OBSERVATORY_LEAST_LOAD_TIMEOUT, AppConfig.OBSERVATORY_LEAST_LOAD_TIMEOUT)
+        AppSettings.all.forEach { setting -> setting.storedDefault?.let { ensureDefaultValue(setting.key, it) } }
     }
 
     private fun ensureDefaultValue(key: String, default: String) {
@@ -770,7 +743,7 @@ object SettingsManager {
     private fun migrateUserServers() {
         val migrationKey = "user_servers_moved_to_manual"
         if (MmkvManager.decodeSettingsBool(migrationKey, false)) return
-        if (MmkvManager.moveUserServersToManual()) MmkvManager.encodeSettings(migrationKey, true)
+        if (ManualServersMigration.moveUserServersToManual()) MmkvManager.encodeSettings(migrationKey, true)
     }
 
     /**

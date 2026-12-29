@@ -39,14 +39,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.entities.SubscriptionCache
 import pro.depworks.frostmost.extension.toast
-import pro.depworks.frostmost.handler.MmkvManager.rememberMmkvBool
+import pro.depworks.frostmost.handler.AppSettings
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.handler.isManualGroup
 import pro.depworks.frostmost.handler.subscriptionDisplayName
+import pro.depworks.frostmost.ui.compose.rememberSetting
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostActionModal
 import pro.depworks.frostmost.ui.compose.FrostDeleteConfirmModal
@@ -256,9 +256,9 @@ fun SubSettingScreen(
 
     if (showUpdateDialog) {
 
-        var updateSubscription by rememberMmkvBool(AppConfig.PREF_UPDATE_SUBSCRIPTION, false)
-        var autoTestAfterUpdateSubscription by rememberMmkvBool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false)
-        var autoSortAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)
+        var updateSubscription by rememberSetting(AppSettings.updateSubscription)
+        var autoTestAfterUpdateSubscription by rememberSetting(AppSettings.autoTestAfterUpdateSubscription)
+        var autoSortAfterTest by rememberSetting(AppSettings.autoSortAfterTest)
 
         FrostModal(title = stringResource(R.string.title_sub_update), onDismiss = { showUpdateDialog = false }) {
             // The window scrolls by itself: three rows with explanations can be taller than a phone.

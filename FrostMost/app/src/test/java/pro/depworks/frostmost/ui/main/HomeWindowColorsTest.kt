@@ -68,12 +68,18 @@ class HomeWindowColorsTest {
             assertTrue(ratio(scheme.onPrimary, scheme.primary) >= 4.5f)
             assertTrue(ratio(scheme.onPrimaryContainer, scheme.primaryContainer) >= 4.5f)
             assertTrue(ratio(scheme.surfaceContainerHigh, scheme.background) >= 1.10f, "a field stands out, accent $index, dark=$dark")
+            // The window is the page it opens from.
+            assertEquals(scheme.background, colors.head.container)
+            assertEquals((if (dark) DarkColor else LightColor).background, scheme.background)
+            assertTrue(ratio(colors.head.content, colors.head.container) >= 4.5f)
+
+            val lit = colors.copy(onAccent = true)
             // The title over the lightest part of the picture.
             val ridge = Color.White.copy(alpha = BACKDROP_HEAD_LIGHT).compositeOver(accent)
-            assertTrue(ratio(colors.head.content, ridge) >= 4.5f)
+            assertTrue(ratio(lit.head.content, ridge) >= 4.5f)
             // A tile of the menu over the lightest part of the picture, in a low window.
             val range = Color.White.copy(alpha = BACKDROP_FOOT_LIGHT).compositeOver(accent)
-            assertTrue(ratio(colors.head.content, Color.White.copy(alpha = HOME_ON_ACCENT_OVERLAY).compositeOver(range)) >= 4.5f)
+            assertTrue(ratio(lit.head.content, Color.White.copy(alpha = HOME_ON_ACCENT_OVERLAY).compositeOver(range)) >= 4.5f)
         }
     }
 

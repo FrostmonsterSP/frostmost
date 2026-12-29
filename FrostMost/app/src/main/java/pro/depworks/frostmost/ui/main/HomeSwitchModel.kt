@@ -406,8 +406,8 @@ internal class HomeSwitchModel(
 
     // ---------- Issues ----------
 
-    fun onUpdateResult(groupId: String, failure: SubscriptionFailure?, lastUpdated: Long, allGroups: Boolean = false) {
-        _state.update { it.copy(updateIssue = subscriptionUpdateIssue(groupId, failure, lastUpdated, it.updateIssue, allGroups)) }
+    fun onUpdateResult(groupId: String, failure: SubscriptionFailure?, lastUpdated: Long) {
+        _state.update { it.copy(updateIssue = subscriptionUpdateIssue(groupId, failure, lastUpdated, it.updateIssue)) }
     }
 
     fun onPermissionDenied() = endWith(ConnectionIssue.PermissionDenied)

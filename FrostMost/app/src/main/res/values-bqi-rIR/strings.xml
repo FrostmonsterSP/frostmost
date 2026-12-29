@@ -353,10 +353,6 @@
     <string name="title_del_config_count">پاک کردن %d کانفیگ</string>
     <string name="title_import_config_count">و من ٱووردن %d کانفیگ</string>
     <string name="title_export_config_count">و در کشیڌن %d کانفیگ</string>
-    <plurals name="title_update_config_count">
-        <item quantity="one">%1$d کانفیگ ورۊ وابی</item>
-        <item quantity="other">%1$d کانفیگ ورۊ وابی</item>
-    </plurals>
     <plurals name="title_update_asset_count">
         <item quantity="one">%1$d فایل بونچک جوقرافیایی ورۊ وابی</item>
         <item quantity="other">%1$d فایل بونچک جوقرافیایی ورۊ وابی</item>

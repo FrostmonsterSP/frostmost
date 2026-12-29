@@ -6,7 +6,8 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -25,6 +26,7 @@ import pro.depworks.frostmost.dto.AppUpdateOffer
 
 class MainViewModelAppUpdateTest {
     private val offer = AppUpdateOffer("1.0.2")
+    private val events = Channel<MainServiceEvent>(Channel.UNLIMITED)
 
     @Test
     fun theOfferIsReadWhenTheAppComesToTheForeground() = withViewModel { viewModel, dataSource, settle ->
@@ -38,6 +40,19 @@ class MainViewModelAppUpdateTest {
         viewModel.onAction(MainAction.RefreshAppUpdate)
         settle()
         assertNull(viewModel.uiState.value.appUpdate)
+    }
+
+    /** The check runs in the background while the app is open; its notification does not come then. */
+    @Test
+    fun aReleaseFoundWhileTheAppIsOpenIsOfferedAtOnce() = withViewModel { viewModel, dataSource, settle ->
+        viewModel.onAction(MainAction.Visible(true))
+        verify(dataSource).setVisible(true)
+        assertNull(viewModel.uiState.value.appUpdate)
+        events.trySend(MainServiceEvent.AppUpdateFound)
+        settle()
+        assertEquals(offer, viewModel.uiState.value.appUpdate)
+        viewModel.onAction(MainAction.Visible(false))
+        verify(dataSource).setVisible(false)
     }
 
     @Test
@@ -64,7 +79,7 @@ class MainViewModelAppUpdateTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun withViewModel(check: (MainViewModel, MainDataSource, settle: () -> Unit) -> Unit) = runTest {
         val dataSource = mock<MainDataSource>()
-        whenever(dataSource.mainServiceEvent).thenReturn(emptyFlow())
+        whenever(dataSource.mainServiceEvent).thenReturn(events.receiveAsFlow())
         whenever(dataSource.getSelectedSubscriptionId()).thenReturn("")
         whenever(dataSource.pendingAppUpdate()).thenReturn(offer)
         val app = mock<FrostMostApplication>()

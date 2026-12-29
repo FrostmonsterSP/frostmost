@@ -43,9 +43,6 @@ internal enum class HomeSheet(val keepsInput: Boolean) {
     More(keepsInput = false),
 }
 
-/** Group id the repository uses for "update all subscriptions". */
-private const val ALL_SUBSCRIPTIONS_ID = ""
-
 /** The five presets in the order the sheet lists them. */
 internal val RULE_PRESETS = listOf(
     RoutingType.GLOBAL,
@@ -96,7 +93,7 @@ internal fun HomeSheetHost(
         }
         HomeSheet.More -> FrostModal(title = stringResource(R.string.app_name), onDismiss = close, branded = true) {
             HomeMenu(
-                onUpdateAll = { act(MainAction.UpdateGroupSubscription(ALL_SUBSCRIPTIONS_ID)) },
+                onUpdateAll = { act(MainAction.UpdateAllSubscriptions) },
                 onAdd = { onSheetChange(HomeSheet.Add) },
                 onNavigate = navigate,
             )

@@ -1,5 +1,6 @@
 package pro.depworks.frostmost.ui.main
 
+import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -32,6 +33,7 @@ import pro.depworks.frostmost.handler.GroupLists
 import pro.depworks.frostmost.handler.GroupSettings
 import pro.depworks.frostmost.handler.ListUpdate
 import pro.depworks.frostmost.handler.MmkvManager
+import pro.depworks.frostmost.handler.SubscriptionStore
 import pro.depworks.frostmost.handler.isManualGroup
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.handler.AppUpdateReminder
@@ -61,6 +63,9 @@ class MainRepository(
 
     override val mainServiceEvent: Flow<MainServiceEvent> = mainServiceEventChannel.receiveAsFlow()
 
+    @Volatile
+    private var isVisible = false
+
     private val serviceReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val safeIntent = intent ?: return
@@ -76,6 +81,11 @@ class MainRepository(
 
                 AppConfig.MSG_STATE_RELOADING -> MainServiceEvent.StateReloading
                 AppConfig.MSG_PROVIDER_MESSAGE_CHANGED -> MainServiceEvent.ProviderMessageChanged
+                AppConfig.MSG_APP_UPDATE_FOUND -> {
+                    // Whoever found it posts a notification only when no screen answers.
+                    if (isVisible && isOrderedBroadcast) resultCode = Activity.RESULT_OK
+                    MainServiceEvent.AppUpdateFound
+                }
                 AppConfig.MSG_STATE_RELOADED -> MainServiceEvent.StateReloaded
                 AppConfig.MSG_STATE_LOST -> MainServiceEvent.StateLost(
                     LostReason.fromCode(safeIntent.getStringExtra("content"))
@@ -143,9 +153,9 @@ class MainRepository(
 
     override fun rememberServer(groupId: String, guid: String) {
         if (groupId.isEmpty()) return // the pseudo group "All" has no stored item
-        val item = MmkvManager.decodeSubscription(groupId) ?: return
-        if (item.selectedGuid == guid) return
-        MmkvManager.encodeSubscription(groupId, item.copy(selectedGuid = guid))
+        SubscriptionStore.updateSubscription(groupId) { item ->
+            if (item.selectedGuid == guid) null else item.copy(selectedGuid = guid)
+        }
     }
 
     override fun getConfirmRemove(): Boolean =
@@ -157,14 +167,13 @@ class MainRepository(
         localizedContext.getString(resId, *formatArgs)
 
     override fun getSubscriptions(): List<SubscriptionCache> =
-        MmkvManager.decodeSubscriptions()
+        SubscriptionStore.decodeSubscriptions()
 
     override fun getSubscriptionItem(id: String): SubscriptionItem? =
-        MmkvManager.decodeSubscription(id)
+        SubscriptionStore.decodeSubscription(id)
 
     override fun rememberReadAnnounce(groupId: String, hash: Int) {
-        val item = MmkvManager.decodeSubscription(groupId) ?: return
-        MmkvManager.encodeSubscription(groupId, item.copy(readAnnounceHash = hash))
+        SubscriptionStore.updateSubscription(groupId) { it.copy(readAnnounceHash = hash) }
     }
 
     override fun getServerGuidList(groupId: String): List<String> =
@@ -221,7 +230,7 @@ class MainRepository(
 
     override fun isActiveGroup(groupId: String): Boolean = GroupSettings.activeGroupId() == GroupSettings.groupIdOf(groupId)
 
-    override fun applyRoutingPreset(groupId: String, type: RoutingType) =
+    override fun applyRoutingPreset(groupId: String, type: RoutingType): Boolean =
         SettingsManager.resetRoutingRulesetsFromPresets(app, groupId, type)
 
     override fun resetRoutingRulesets(groupId: String, json: String): Boolean =
@@ -290,9 +299,6 @@ class MainRepository(
         // The only caller applies an app-bypass list: it must not arrive over plain HTTP.
         HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = 15000), httpsOnly = true)
 
-    override fun updateConfigViaSubAll(): SubscriptionUpdateResult =
-        ProfileConfigManager.updateConfigViaSubAll()
-
     override fun updateConfigViaSub(subscriptionCache: SubscriptionCache): SubscriptionUpdateResult =
         ProfileConfigManager.updateConfigViaSub(subscriptionCache)
 
@@ -346,7 +352,11 @@ class MainRepository(
 
     override fun scheduleAppUpdateCheck() = AppUpdateReminder.schedule(app)
 
-    override suspend fun checkAppUpdate() = AppUpdateReminder.checkNow(app)
+    override suspend fun checkAppUpdate() = AppUpdateReminder.checkAsked(app)
+
+    override fun setVisible(visible: Boolean) {
+        isVisible = visible
+    }
 
     override fun pendingAppUpdate(): AppUpdateOffer? = AppUpdateReminder.pendingOffer(app)
 

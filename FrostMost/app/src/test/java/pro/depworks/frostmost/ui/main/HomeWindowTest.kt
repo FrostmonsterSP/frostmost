@@ -77,7 +77,7 @@ class HomeWindowTest {
 
     @Test
     fun thingsGiveWayInTheirOrderUntilOnlyTheScaleIsLeft() {
-        val steps = generateSequence(HomeFit()) { it.next(blocksTight = true, cardTight = true) }.toList()
+        val steps = generateSequence(HomeFit()) { it.next(rowsTight = true, cardTight = true) }.toList()
         assertEquals(
             listOf(
                 HomeFit(),
@@ -92,10 +92,14 @@ class HomeWindowTest {
 
     @Test
     fun onlyTheTightHalfGivesWay() {
-        assertEquals(HomeFit(card = HomeCardSqueeze.CONFIGURE), HomeFit().next(blocksTight = false, cardTight = true))
-        val blocks = HomeFit().next(blocksTight = true, cardTight = false)!!.next(blocksTight = true, cardTight = false)
-        assertEquals(HomeFit(rowsLow = true, bareActions = true), blocks)
-        assertNull(HomeFit(card = HomeCardSqueeze.FIGURE).next(blocksTight = false, cardTight = true))
+        assertEquals(HomeFit(card = HomeCardSqueeze.CONFIGURE), HomeFit().next(rowsTight = false, cardTight = true))
+        val rows = HomeFit().next(rowsTight = true, cardTight = false)
+        assertEquals(HomeFit(rowsLow = true), rows)
+        assertNull(rows!!.next(rowsTight = true, cardTight = false))
+        // The actions stand under the card, so they give way with it.
+        val card = HomeFit(card = HomeCardSqueeze.FIGURE).next(rowsTight = false, cardTight = true)
+        assertEquals(HomeFit(card = HomeCardSqueeze.FIGURE, bareActions = true), card)
+        assertNull(card!!.next(rowsTight = false, cardTight = true))
     }
 
     @Test
@@ -106,8 +110,8 @@ class HomeWindowTest {
         assertEquals(260.dp, homePictureHeight(500.dp, page = 640.dp))
         assertEquals(380.dp, homePictureHeight(700.dp, page = 1000.dp))
         assertEquals(440.dp, homePictureHeight(900.dp, page = 1300.dp))
-        // Beside the card it takes the whole place, so nothing is left empty under the top bar.
-        assertEquals(350.dp, homePictureHeight(360.dp, page = 540.dp, beside = true))
+        // Beside the card it takes the whole place but the gap over the rows, so both halves are equally high.
+        assertEquals(356.dp, homePictureHeight(360.dp, page = 540.dp, beside = true))
         assertEquals(440.dp, homePictureHeight(600.dp, page = 800.dp, beside = true))
         assertEquals(0.dp, homePictureHeight(39.dp, page = 360.dp, beside = true))
     }

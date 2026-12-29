@@ -15,6 +15,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -57,6 +58,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -79,6 +81,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
@@ -118,7 +121,8 @@ import pro.depworks.frostmost.ui.compose.frostRaisedColors
  *
  * One page for every window: the top bar, the picture, then the configuration rows, the card and its actions in
  * one column. A phone held upright keeps that column at the bottom edge ([homeBlocksAtBottom]), any other window centres it together with the picture. In a
- * window too low for the column everything but the card moves to its side ([homeBesideCard]). The page never
+ * window too low for the column the card and its actions take the right half and the picture with the rows the left one
+ * ([homeBesideCard]). The page never
  * scrolls: what gives way after that is the order of [HomeFit], and then the scale ([homeShrink]).
  *
  * No message moves the card. A problem is told where it belongs: in the status and the line of the card, in the
@@ -193,11 +197,11 @@ internal fun HomeScreen(
     val flooded by remember { derivedStateOf { flood.value >= FLOOD_TURN } }
     val onAccent = flooded && supportsHomeAccentColors(filled)
     val page = if (flooded) FrostSurfaceColors(filled, readableHomeText(ACCENT_ON_PAGE, filled)) else neutralPage
-    // A screen is filled with the colour of the subscription it is about, any other with the one of the app.
+    // While connected, a screen is filled with the colour of the subscription it is about, any other with the one of the app.
     val brand = brandAccent()
     val screenAccent = cards.firstOrNull { it.id == navigator.group }?.let { Color(accentColor(it.accent, dark)) } ?: brand
     val atHome = navigator.isHome
-    val shownPage = if (atHome) page else FrostSurfaceColors(screenAccent, ACCENT_ON_PAGE)
+    val shownPage = if (atHome || !flooded) page else FrostSurfaceColors(screenAccent, ACCENT_ON_PAGE)
     val rail = animateColorAsState(shownPage.container, HomeMotionEmphasisColorSpec, label = "homeRailColor")
     val powerCentre = remember { mutableStateOf(Offset.Unspecified) }
     SystemBarIcons(darkIcons = shownPage.content.luminance() < 0.5f)
@@ -220,7 +224,7 @@ internal fun HomeScreen(
     val scheme = MaterialTheme.colorScheme
     val danger = LocalStatusColors.current.danger
     val windowAccent = if (card != null) accent else brand
-    val pageAccent = if (!atHome) screenAccent else filled.takeIf { onAccent }
+    val pageAccent = if (atHome) filled.takeIf { onAccent } else screenAccent.takeIf { flooded }
     val windowColors = remember(pageAccent, windowAccent, scheme, danger, dark) {
         if (pageAccent != null) FrostWindowColors(homeWindowScheme(scheme, pageAccent, danger), pageAccent, onAccent = true)
         else frostNeutralWindowColors(scheme, windowAccent, dark)
@@ -315,14 +319,12 @@ internal fun HomeScreen(
             )
         }
 
-        // Nobody asked for this window, so it waits for the home screen and for the windows the user opened.
-        uiState.appUpdate?.let { offer ->
-            val free = navigator.selected == null && sheet == null && serversWindowGroup == null && !dialogs.isOpen && !showReason &&
-                !choosingSubscription && messageWindow == null && !uiState.vpnExplanation &&
-                uiState.shareQRCodeBitmap == null && uiState.pendingRules == null &&
-                uiState.importState is HomeImportState.Idle
-            if (free) AppUpdateWindow(offer, onAction)
-        }
+        // The top bar of the open screen: the home one is measured, any other stands at the top of its page. The update
+        // screen tells about the release itself.
+        var sectionBar by remember { mutableStateOf<Rect?>(null) }
+        AppUpdateHost(
+            uiState.appUpdate, quiet = uiState.importState is HomeImportState.Idle && !navigator.isCheckingUpdate, anchor = { if (atHome) topBar else sectionBar }, onAction,
+        )
 
         FrostRailHost(
             wide = windowClass != FrostWindowClass.Compact,
@@ -331,8 +333,15 @@ internal fun HomeScreen(
             ground = { rail.value },
             onAccent = pageAccent != null,
             onNavigate = { if (it == null) navigator.home() else onNavigate(it) },
+            onUpdateAll = { onAction(MainAction.UpdateAllSubscriptions) },
+            onAdd = { sheet = HomeSheet.Add },
         ) {
-            navigator.Content(uiState.selectedGuid.takeIf { uiState.isRunning }, screenAccent) {
+            val statusBar = WindowInsets.statusBars
+            val density = LocalDensity.current
+            navigator.Content(uiState.selectedGuid.takeIf { uiState.isRunning }, windowColors, Modifier.onGloballyPositioned {
+                val high = statusBar.getTop(density) + with(density) { SECTION_BAR_HEIGHT.toPx() }
+                sectionBar = Rect(it.positionOnScreen(), Size(it.size.width.toFloat(), high))
+            }) {
                 // Downloading replaces the page (never an empty home); first run shows only its form.
                 if (uiState.importState is HomeImportState.Downloading) {
                     HomeDownloading()
@@ -363,102 +372,111 @@ internal fun HomeScreen(
                     onConfigure = onEditSubscription,
                     onPowerPlaced = { powerCentre.value = it },
                 )
-                HomePageLayout(
-                    neutral = neutralPage.container,
-                    filled = filled,
-                    flood = { flood.value },
-                    floodCentre = { powerCentre.value },
-                    atBottom = atBottom,
-                    wide = wide,
-                    picture = { beside ->
-                        val kind = resolveScene(storedScene)
-                        if (card != null) {
-                            HomeScene(
-                                kind = kind,
-                                status = connection.status,
-                                accent = accent,
-                                page = neutralPage.container,
-                                dark = dark,
-                                seed = card.id.hashCode(),
-                                fade = when {
-                                    beside -> SceneFade.SIDES
-                                    kind == HomeSceneKind.BRIDGE || kind == HomeSceneKind.AURORA -> SceneFade.BOTTOM
-                                    else -> SceneFade.NONE
+                val progress = uiState.updateProgress
+                HomePullToUpdate(
+                    // One update at a time: a pull during the update of one card would do nothing.
+                    enabled = cards.any { !it.isManual } && (progress == null || progress.isAll),
+                    updating = progress?.isAll == true && !progress.done,
+                    colors = if (onAccent) FrostSurfaceColors(ACCENT_ON_PAGE, filled) else frostActionColors(enabled = true),
+                    onUpdate = { onAction(MainAction.UpdateAllSubscriptions) },
+                ) {
+                    HomePageLayout(
+                        neutral = neutralPage.container,
+                        filled = filled,
+                        flood = { flood.value },
+                        floodCentre = { powerCentre.value },
+                        atBottom = atBottom,
+                        wide = wide,
+                        picture = { beside ->
+                            val kind = resolveScene(storedScene)
+                            if (card != null) {
+                                HomeScene(
+                                    kind = kind,
+                                    status = connection.status,
+                                    accent = accent,
+                                    page = neutralPage.container,
+                                    dark = dark,
+                                    seed = card.id.hashCode(),
+                                    fade = when {
+                                        beside -> SceneFade.SIDES
+                                        kind == HomeSceneKind.BRIDGE || kind == HomeSceneKind.AURORA -> SceneFade.BOTTOM
+                                        else -> SceneFade.NONE
+                                    },
+                                    modifier = Modifier.homePictureControl(
+                                        connection = connection,
+                                        ring = page.content,
+                                        onToggle = cardActions.onToggle,
+                                        onServers = { cardActions.onLine(HomeLine.SERVERS) },
+                                    ),
+                                )
+                            }
+                        },
+                        header = {
+                            HomeTopBar(
+                                modifier = Modifier.onGloballyPositioned { topBar = Rect(it.positionOnScreen(), it.size.toSize()) },
+                                page = page,
+                                onAccent = onAccent,
+                                onAdd = { sheet = HomeSheet.Add },
+                                onMore = { sheet = HomeSheet.More },
+                                unread = card?.announceUnread == true,
+                                onMessage = {
+                                    messageWindow = card?.id.orEmpty()
+                                    card?.let { onAction(MainAction.ReadMessage(it.id)) }
                                 },
-                                modifier = Modifier.homePictureControl(
+                            )
+                        },
+                        rows = { low ->
+                            HomeConfigurationList(
+                                low = low,
+                                // The card on screen, so the list always matches it; with no card at all the
+                                // stored selection is the only group there is to show.
+                                groupId = displayedGroup,
+                                onOpenApps = { onOpenForGroup(MainDestination.PerAppProxy, displayedGroup) },
+                                onOpenRouting = { onOpenForGroup(MainDestination.Routing, displayedGroup) },
+                                // Routing needs a card: with no subscription there is no preset to change.
+                                routingAvailable = card != null,
+                                onAction = onAction,
+                                mainViewModel = mainViewModel,
+                                uiState = uiState,
+                                dialogs = dialogs,
+                                onAddOwnRules = { onAddRoutingRule(displayedGroup) },
+                                // The same flag every other block reads, passed rather than derived again:
+                                // with the scheme's opaque surface the rows read as holes in the accent.
+                                onAccent = onAccent,
+                            )
+                        },
+                        card = { squeeze ->
+                            if (card == null) {
+                                HomeEmpty(onAdd = { sheet = HomeSheet.Add })
+                            } else {
+                                HomeSubscription(
+                                    cards = cards,
+                                    card = card,
                                     connection = connection,
-                                    ring = page.content,
-                                    onToggle = cardActions.onToggle,
-                                    onServers = { cardActions.onLine(HomeLine.SERVERS) },
-                                ),
-                            )
-                        }
-                    },
-                    header = {
-                        HomeTopBar(
-                            modifier = Modifier.onGloballyPositioned { topBar = Rect(it.positionOnScreen(), it.size.toSize()) },
-                            page = page,
-                            onAccent = onAccent,
-                            onAdd = { sheet = HomeSheet.Add },
-                            onMore = { sheet = HomeSheet.More },
-                            unread = card?.announceUnread == true,
-                            onMessage = {
-                                messageWindow = card?.id.orEmpty()
-                                card?.let { onAction(MainAction.ReadMessage(it.id)) }
-                            },
-                        )
-                    },
-                    rows = { low ->
-                        HomeConfigurationList(
-                            low = low,
-                            // The card on screen, so the list always matches it; with no card at all the
-                            // stored selection is the only group there is to show.
-                            groupId = displayedGroup,
-                            onOpenApps = { onOpenForGroup(MainDestination.PerAppProxy, displayedGroup) },
-                            onOpenRouting = { onOpenForGroup(MainDestination.Routing, displayedGroup) },
-                            // Routing needs a card: with no subscription there is no preset to change.
-                            routingAvailable = card != null,
-                            onAction = onAction,
-                            mainViewModel = mainViewModel,
-                            uiState = uiState,
-                            dialogs = dialogs,
-                            onAddOwnRules = { onAddRoutingRule(displayedGroup) },
-                            // The same flag every other block reads, passed rather than derived again:
-                            // with the scheme's opaque surface the rows read as holes in the accent.
-                            onAccent = onAccent,
-                        )
-                    },
-                    card = { squeeze ->
-                        if (card == null) {
-                            HomeEmpty(onAdd = { sheet = HomeSheet.Add })
-                        } else {
-                            HomeSubscription(
-                                cards = cards,
-                                card = card,
-                                connection = connection,
-                                onAccent = onAccent,
-                                squeeze = squeeze,
-                                undoMillis = uiState.undoMillis,
-                                onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, card.id)) },
-                                actions = cardActions,
-                            )
-                        }
-                    },
-                    actions = { bare ->
-                        if (card != null) {
-                            HomeActionRow(
-                                card = card,
-                                updateFailed = uiState.updateIssue?.groupId == card.id,
-                                progress = uiState.updateProgress?.takeIf { it.groupId == card.id },
-                                bare = bare,
-                                accent = accent,
-                                onAccent = onAccent,
-                                onUpdate = { onAction(MainAction.UpdateCard(card.id)) },
-                                onOpenLink = { url -> onAction(MainAction.OpenSubscriptionLink(url)) },
-                            )
-                        }
-                    },
-                )
+                                    onAccent = onAccent,
+                                    squeeze = squeeze,
+                                    undoMillis = uiState.undoMillis,
+                                    onSwitch = { id -> onAction(MainAction.SwitchSubscription(id, card.id)) },
+                                    actions = cardActions,
+                                )
+                            }
+                        },
+                        actions = { bare ->
+                            if (card != null) {
+                                HomeActionRow(
+                                    card = card,
+                                    updateFailed = uiState.updateIssue?.groupId == card.id,
+                                    progress = progress?.takeIf { it.isAll || it.groupId == card.id },
+                                    bare = bare,
+                                    accent = accent,
+                                    onAccent = onAccent,
+                                    onUpdate = { onAction(MainAction.UpdateCard(card.id)) },
+                                    onOpenLink = { url -> onAction(MainAction.OpenSubscriptionLink(url)) },
+                                )
+                            }
+                        },
+                    )
+                }
             }
         }
     }
@@ -511,6 +529,9 @@ private fun HomeTopBar(
         }
     }
 }
+
+/** The row of the top bar of a screen behind the home one, under the status bar. */
+private val SECTION_BAR_HEIGHT = 64.dp
 
 /** The narrowest window that writes "Add" out, at the normal text size. */
 private val ADD_LABEL_MIN_WIDTH = 720.dp
@@ -599,11 +620,11 @@ private val HOME_BESIDE_WIDTH = 200.dp
 internal fun homeHasTwoHalves(width: Dp): Boolean =
     (width - FrostSpacing.screenH * 2 - FrostSpacing.cardGap) / 2 >= HOME_BESIDE_WIDTH
 
-/** The room a column leaves for the picture before the page prefers two halves. */
-internal val HOME_PICTURE_ROOM = 112.dp
+/** The room a column leaves for the picture before the page prefers two halves: a television keeps the column, a phone on its side does not. */
+internal val HOME_PICTURE_ROOM = 56.dp
 
 /**
- * Whether the top bar, the rows and the actions stand beside the card instead of around it: only in a [wide]
+ * Whether the picture and the rows stand beside the card instead of above it: only in a [wide]
  * window, and only when the one column ([columnHeight]) and the [pictureRoom] do not fit in a page of
  * [pageHeight]. The room counts whether a picture is chosen or not, so that setting never moves the blocks.
  */
@@ -615,17 +636,17 @@ internal data class HomeFit(
     /** The values of "Rules" and "Apps" have no second line: one that needs it is only spoken. */
     val rowsLow: Boolean = false,
     val card: HomeCardSqueeze = HomeCardSqueeze.NONE,
-    /** The actions under the card are glyphs without labels. */
+    /** Three actions under the card are glyphs without labels; one or two keep theirs, which take no height. */
     val bareActions: Boolean = false,
 ) {
     /**
      * The next thing to give up, or null when only the scale is left. In two halves only the half that lacks
-     * height gives way: [blocksTight] is about the rows and the actions, [cardTight] about the card.
+     * height gives way: [rowsTight] is about the rows, [cardTight] about the card and its actions.
      */
-    fun next(blocksTight: Boolean, cardTight: Boolean): HomeFit? = when {
-        blocksTight && !rowsLow -> copy(rowsLow = true)
+    fun next(rowsTight: Boolean, cardTight: Boolean): HomeFit? = when {
+        rowsTight && !rowsLow -> copy(rowsLow = true)
         cardTight && card != HomeCardSqueeze.entries.last() -> copy(card = HomeCardSqueeze.entries[card.ordinal + 1])
-        blocksTight && !bareActions -> copy(bareActions = true)
+        cardTight && !bareActions -> copy(bareActions = true)
         else -> null
     }
 }
@@ -633,17 +654,18 @@ internal data class HomeFit(
 private val PICTURE_LEAST = 40.dp
 private val PICTURE_MOST = 440.dp
 
-/** The gaps around a picture that is not squeezed. */
+/** The free place from which a picture is not squeezed, and the gaps around it then. */
+private val PICTURE_AIRY = 112.dp
 private val PICTURE_AIR = 10.dp
 
 /**
  * The height of the picture in a page of [page] height with [free] left by the blocks; zero for no picture.
  * It takes the free place, up to a share of the page, and is the first thing to give way. [beside] the card there
- * is no share: a smaller picture would leave an empty strip under the top bar.
+ * is no share, and no air either: with the rows under it the picture is as high as the other half.
  */
 internal fun homePictureHeight(free: Dp, page: Dp, beside: Boolean = false): Dp {
     if (free < PICTURE_LEAST) return 0.dp
-    val air = if (free < HOME_PICTURE_ROOM) FrostSpacing.xs else PICTURE_AIR
+    val air = if (beside || free < PICTURE_AIRY) FrostSpacing.xs else PICTURE_AIR
     return minOf(free - air, PICTURE_MOST, if (beside) PICTURE_MOST else maxOf(260.dp, page * 0.38f))
 }
 
@@ -681,8 +703,8 @@ private fun Modifier.floodedPage(neutral: Color, filled: Color, flood: () -> Flo
 /**
  * The one page of the home screen: [header] over the whole width, then [rows],
  * [card] and [actions] in one column, at the bottom edge ([atBottom]) or in the middle of the rest together with
- * the [picture] above them. When [homeBesideCard] says so, the card takes the middle of the left half and
- * everything else, in the same order, the right one.
+ * the [picture] above them. When [homeBesideCard] says so, the [card] with the [actions] under it takes the right half
+ * and the [picture] with the [rows] the left one, as high as the card with its actions.
  *
  * There is no scroll: while the blocks are too tall the page gives up the next thing of [HomeFit], then its
  * scale. It never takes anything back before the window changes, so it cannot flip between two states. One layout
@@ -724,6 +746,11 @@ private fun HomePageLayout(
         var given by remember(constraints, density) { mutableStateOf(HomeFit()) }
         var shrink by remember(constraints, density) { mutableFloatStateOf(1f) }
         val besideNow = homeBesideCard(halves, columnHeight, pictureRoom, constraints.maxHeight)
+        val snackbar = LocalAppSnackbar.current
+        DisposableEffect(snackbar, besideNow) {
+            snackbar.besideCard = besideNow
+            onDispose { snackbar.besideCard = false }
+        }
         CompositionLocalProvider(
             LocalHomeTightness provides tightness,
             LocalDensity provides Density(density.density * shrink, density.fontScale),
@@ -753,51 +780,55 @@ private fun HomePageLayout(
                     else minOf(width, HOME_COLUMN_WIDTH.roundToPx()) - margin * 2
                 val column = Constraints.fixedWidth(blockWidth.coerceAtLeast(0))
                 // The top bar brings the page margins itself.
-                val bar = slots[0].first().measure(
-                    Constraints.fixedWidth(if (beside) column.maxWidth + margin * 2 else width),
-                )
-                val hero = slots[3].first().measure(column)
-                val rest = listOf(slots[2].first().measure(column), slots[4].first().measure(column))
+                val bar = slots[0].first().measure(Constraints.fixedWidth(width))
+                val configuration = listOf(slots[2].first().measure(column)).filter { it.height > 0 }
+                val subscription = listOf(slots[3].first().measure(column), slots[4].first().measure(column)).filter { it.height > 0 }
                 val bottom = slots[5].first().measure(Constraints()).height
-                val group = (if (beside) rest else listOf(rest[0], hero, rest[1])).filter { it.height > 0 }
-                val groupHeight = group.sumOf { it.height } + gap * (group.size - 1).coerceAtLeast(0)
-                val needed = bar.height + groupHeight + bottom
-                // The card stands between the system bars and needs no gap of its own.
-                val heroSpace = if (beside) hero.height + bottom - end.roundToPx() else needed
+                fun height(blocks: List<Placeable>) = blocks.sumOf { it.height } + gap * (blocks.size - 1).coerceAtLeast(0)
+                // The blocks under the picture, and beside them the card with its actions.
+                val group = if (beside) configuration else configuration + subscription
+                val groupHeight = height(group)
+                val cardHeight = if (beside) height(subscription) else groupHeight
+                val blocksHeight = maxOf(groupHeight, cardHeight)
+                val needed = bar.height + blocksHeight + bottom
 
                 // The next pass has the new arrangement; this one would only flash a cut page.
                 if (!beside && given == HomeFit() && shrink == 1f) {
                     columnHeight = needed
                     if (homeBesideCard(halves, needed, pictureRoom, viewport)) return@Layout layout(width, viewport) {}
                 }
-                if (needed > viewport || heroSpace > viewport) {
-                    val next = given.next(blocksTight = needed > viewport, cardTight = heroSpace > viewport)
-                    if (next != null) given = next else shrink = homeShrink(shrink, maxOf(needed, heroSpace), viewport)
+                if (needed > viewport) {
+                    val room = viewport - bar.height - bottom
+                    val next = given.next(rowsTight = groupHeight > room, cardTight = cardHeight > room)
+                    if (next != null) given = next else shrink = homeShrink(shrink, needed, viewport)
                     return@Layout layout(width, viewport) {}
                 }
 
-                val free = viewport - needed
+                // Beside the card the picture ends where the card does, so both halves are one block.
+                val spare = viewport - needed
+                val free = if (beside) blocksHeight - groupHeight else spare
                 val scene = slots[1].firstOrNull()
-                val left = if (beside) margin + column.maxWidth + gap else (width - column.maxWidth) / 2
+                val left = if (beside) margin else (width - column.maxWidth) / 2
 
                 // The scale of the page is about its blocks: the picture is measured in real dp.
                 val high = with(density) { homePictureHeight(free.toDp(), pageHeight, beside).roundToPx() }
                 val drawn = scene?.takeIf { high > 0 }
                     ?.measure(Constraints.fixed(if (beside) column.maxWidth else width, high))
                 val air = FrostSpacing.xs.roundToPx()
-                val below = if (!atBottom) (free - if (drawn != null) high + air else 0).coerceAtLeast(0) / 2 else 0
-                val groupTop = viewport - bottom - groupHeight - below
+                val above = if (drawn != null && !beside) high + air else 0
+                val below = if (atBottom) 0 else (spare - above).coerceAtLeast(0) / 2
+                val blocksBottom = viewport - bottom - below
+                val groupTop = blocksBottom - groupHeight
 
                 layout(width, viewport) {
                     drawn?.place(if (beside) left else 0, groupTop - air - high)
-                    // In the middle between the system bars, like the blocks beside it.
-                    if (beside) hero.place(margin, (viewport + end.roundToPx() - bottom - hero.height).coerceAtLeast(0) / 2)
-                    bar.place(if (beside) left - margin else 0, 0)
-                    var y = groupTop
-                    group.forEach {
-                        it.place(left, y)
-                        y += it.height + gap
+                    bar.place(0, 0)
+                    fun column(blocks: List<Placeable>, x: Int, top: Int) = blocks.fold(top) { y, block ->
+                        block.place(x, y)
+                        y + block.height + gap
                     }
+                    column(group, left, groupTop)
+                    if (beside) column(subscription, left + column.maxWidth + gap, blocksBottom - cardHeight)
                 }
             }
         }
@@ -843,7 +874,8 @@ private fun HomeActionRow(
         val cell = (maxWidth - FrostSpacing.s * (actions.size - 1)) / actions.size
         val besides = if (stacked) FrostSpacing.xs * 2 else ACTION_GLYPH + FrostSpacing.xs + FrostSpacing.m * 2
         // All of them or none: one glyph among labelled buttons reads as a different kind of button.
-        val style = if (bare) null else remember(fit, labels, full, cell) { fit.shrunk(labels, full, cell - besides) }
+        // Beside its glyph a label takes no height, so dropping it would give nothing back.
+        val style = if (bare && stacked) null else remember(fit, labels, full, cell) { fit.shrunk(labels, full, cell - besides) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FrostSpacing.s)) {
             actions.forEach { action ->
                 val updates = action == HomeAction.UPDATE

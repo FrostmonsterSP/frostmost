@@ -60,7 +60,7 @@ class HomeMenuTest : HomeScreenTestCase() {
         open()
         item(R.string.home_update_all).performClick()
         compose.mainClock.advanceTimeBy(1000)
-        assertTrue(actions.contains(MainAction.UpdateGroupSubscription("")))
+        assertTrue(actions.contains(MainAction.UpdateAllSubscriptions))
         item(R.string.home_update_all).assertDoesNotExist()
     }
 

@@ -1,5 +1,9 @@
 package pro.depworks.frostmost.handler
 
+import org.mockito.Mockito.mockStatic
+import kotlinx.coroutines.test.runTest
+import java.io.IOException
+import android.util.Log
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -71,6 +75,32 @@ class AppUpdateReminderTest : MmkvStorageTestCase() {
                 MmkvManager.decodeSettingsString(AppConfig.PREF_APP_UPDATE_NOTIFIED),
             )
         )
+    }
+
+    /** "Update" is a question of the user, so "Not now" said before does not answer it. */
+    @Test
+    fun askingForAnUpdateVoidsTheRefusal() {
+        AppUpdateReminder.storeRefusal(offer.version, NOW)
+        AppUpdateReminder.forgetAnswer()
+        assertEquals(offer, visible(offer, dismissed = MmkvManager.decodeSettingsString(AppConfig.PREF_APP_UPDATE_DISMISSED)))
+    }
+
+    @Test
+    fun anAskedCheckTellsWhatCameOfIt() = runTest {
+        assertEquals(AppUpdateCheck.FOUND, AppUpdateReminder.ask({}, { offer }))
+        assertEquals(AppUpdateCheck.LATEST, AppUpdateReminder.ask({}, { null }))
+    }
+
+    /** GitHub may not answer now, but the release found before is still there, and its refusal is void. */
+    @Test
+    fun aFailedAskedCheckOffersWhatWasFoundBefore() = runTest {
+        AppUpdateReminder.storeRefusal(offer.version, NOW)
+        val stored = { visible(offer, dismissed = MmkvManager.decodeSettingsString(AppConfig.PREF_APP_UPDATE_DISMISSED)) }
+        assertNull(stored())
+        mockStatic(Log::class.java).use {
+            assertEquals(AppUpdateCheck.FOUND, AppUpdateReminder.ask({ throw IOException("synthetic") }, stored))
+            assertEquals(AppUpdateCheck.FAILED, AppUpdateReminder.ask({ throw IOException("synthetic") }, { null }))
+        }
     }
 
     @Test

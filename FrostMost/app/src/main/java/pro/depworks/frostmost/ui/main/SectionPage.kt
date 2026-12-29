@@ -26,7 +26,6 @@ import pro.depworks.frostmost.ui.compose.LocalFrostBackdrop
 import pro.depworks.frostmost.ui.compose.LocalFrostHead
 import pro.depworks.frostmost.ui.compose.LocalFrostOnAccent
 import pro.depworks.frostmost.ui.compose.LocalFrostWindowColors
-import pro.depworks.frostmost.ui.compose.LocalStatusColors
 import pro.depworks.frostmost.ui.main.scene.rememberSceneBackdrop
 
 /** The accent of the app in the current theme, for what belongs to no subscription. */
@@ -34,24 +33,22 @@ import pro.depworks.frostmost.ui.main.scene.rememberSceneBackdrop
 internal fun brandAccent(): Color = if (LocalDarkTheme.current) FROST_BRAND_DARK else FROST_BRAND_LIGHT
 
 /**
- * A screen behind the home one: the [accent] fills it as it fills the menu, and its cards are the plates of the home
- * page. The screens ask for theme roles only, so everything about the look is here and in the top bar.
+ * A screen behind the home one, in the [colors] of the windows: filled with the accent while the VPN is connected, light or
+ * dark as the theme otherwise. The connection can change while a form is open, so both looks are one composition. The
+ * screens ask for theme roles only, so everything about the look is here and in the top bar.
  */
 @Composable
-internal fun AccentPage(accent: Color, content: @Composable () -> Unit) {
-    val base = MaterialTheme.colorScheme
-    val danger = LocalStatusColors.current.danger
-    val colors = remember(base, accent, danger) { FrostWindowColors(homeWindowScheme(base, accent, danger), accent, onAccent = true) }
+internal fun SectionPage(colors: FrostWindowColors, content: @Composable () -> Unit) {
     val head = remember { FrostHead() }
     MaterialTheme(colorScheme = colors.scheme) {
         CompositionLocalProvider(
             LocalFrostWindowColors provides colors,
-            LocalFrostOnAccent provides true,
+            LocalFrostOnAccent provides colors.onAccent,
             LocalFrostBackdrop provides rememberSceneBackdrop(),
             LocalFrostHead provides head,
             LocalContentColor provides colors.scheme.onBackground,
         ) {
-            Box(Modifier.fillMaxSize().background(accent).nestedScroll(head)) { content() }
+            Box(Modifier.fillMaxSize().background(colors.head.container).nestedScroll(head)) { content() }
         }
     }
 }

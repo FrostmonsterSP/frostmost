@@ -353,10 +353,6 @@
     <string name="title_del_config_count">حذف %d کانفیگ</string>
     <string name="title_import_config_count">وارد کردن %d کانفیگ</string>
     <string name="title_export_config_count">صادر کردن %d کانفیگ</string>
-    <plurals name="title_update_config_count">
-        <item quantity="one">%1$d کانفیگ به‌روزرسانی شد</item>
-        <item quantity="other">%1$d کانفیگ به‌روزرسانی شد</item>
-    </plurals>
     <plurals name="title_update_asset_count">
         <item quantity="one">%1$d فایل منبع به‌روزرسانی شد</item>
         <item quantity="other">%1$d فایل منبع به‌روزرسانی شد</item>

@@ -249,7 +249,7 @@ object ProfileConfigManager {
             if (servers == null) {
                 return 0
             }
-            val subItem = MmkvManager.decodeSubscription(subid)
+            val subItem = SubscriptionStore.decodeSubscription(subid)
 
             // Parse all configs first (no I/O during parsing)
             val configs = mutableListOf<ProfileItem>()
@@ -447,7 +447,7 @@ object ProfileConfigManager {
      */
     fun updateConfigViaSubAll(): SubscriptionUpdateResult {
         return try {
-            val subscriptions = MmkvManager.decodeSubscriptions()
+            val subscriptions = SubscriptionStore.decodeSubscriptions()
             subscriptions.fold(SubscriptionUpdateResult()) { acc, subscription ->
                 acc + updateConfigViaSub(subscription)
             }
@@ -455,11 +455,6 @@ object ProfileConfigManager {
             LogUtil.e(AppConfig.TAG, "Failed to update config via all subscriptions", e)
             SubscriptionUpdateResult()
         }
-    }
-
-    /** Carries the answer to the provider's message from the [stored] subscription over to the [updated] one. */
-    internal fun keepReadMessage(updated: SubscriptionItem, stored: SubscriptionItem?) {
-        if (stored != null) updated.readAnnounceHash = stored.readAnnounceHash
     }
 
     /**
@@ -498,41 +493,51 @@ object ProfileConfigManager {
             val fetched = fetchSubscription(url, userAgent, requestHeaders)
             val configText = fetched.text
             val usageInfo = fetched.usageInfo
+            // Deleted by the user during the download: nothing of it may be stored again.
+            if (SubscriptionStore.decodeSubscription(it.guid) == null) {
+                return SubscriptionUpdateResult(skipCount = 1)
+            }
             if (configText.isEmpty()) {
                 return SubscriptionUpdateResult(failureCount = 1, failure = SubscriptionFailure.DOWNLOAD)
             }
 
             val count = parseConfigViaSub(configText, it.guid, false)
             if (count > 0) {
-                // Decided before lastUpdated changes: only the first update may rename by the link.
-                val automaticName = hasAutomaticName(it.subscription)
-                it.subscription.lastUpdated = System.currentTimeMillis()
-                // Replaced on every successful update so the box disappears if the panel stops sending the headers.
-                it.subscription.usageInfo = usageInfo
-                if (automaticName) {
-                    it.subscription.remarks = resolveImportedRemarks(it.subscription.remarks, usageInfo?.title)
+                // Only what an update owns is changed: the user may have edited the rest during the download.
+                var stored: SubscriptionItem? = null
+                val updated = SubscriptionStore.updateSubscription(it.guid) { item ->
+                    stored = item
+                    // Decided before lastUpdated changes: only the first update may rename by the link.
+                    val automaticName = hasAutomaticName(item)
+                    item.copy(
+                        lastUpdated = System.currentTimeMillis(),
+                        // Replaced on every successful update so the box disappears if the panel stops sending the headers.
+                        usageInfo = usageInfo,
+                        remarks = if (automaticName) resolveImportedRemarks(item.remarks, usageInfo?.title) else item.remarks,
+                    )
                 }
-                // The download takes seconds, and the provider's message may have been closed meanwhile.
-                val stored = MmkvManager.decodeSubscription(it.guid)
-                keepReadMessage(it.subscription, stored)
-                MmkvManager.encodeSubscription(it.guid, it.subscription)
+                if (updated == null) {
+                    // Deleted after the check above: the servers just stored have no owner.
+                    MmkvManager.removeServerViaSubid(it.guid)
+                    return SubscriptionUpdateResult(skipCount = 1)
+                }
                 SubscriptionUsageAlerts.report(
                     context = FrostMostApplication.application,
                     subId = it.guid,
-                    subRemarks = it.subscription.remarks,
+                    subRemarks = updated.remarks,
                     info = usageInfo,
                     nowMillis = System.currentTimeMillis(),
                 )
                 ProviderMessageNotice.report(
                     context = FrostMostApplication.application,
                     subId = it.guid,
-                    subRemarks = it.subscription.remarks,
+                    subRemarks = updated.remarks,
                     stored = stored,
                     fetched = usageInfo?.announce,
                 )
                 GroupLists.offer(it.guid, fetched.routingUrl, fetched.appsUrl)
                 GroupLists.refresh(it.guid)
-                LogUtil.i(AppConfig.TAG, "Subscription updated: ${it.subscription.remarks}, $count configs")
+                LogUtil.i(AppConfig.TAG, "Subscription updated: ${updated.remarks}, $count configs")
                 return SubscriptionUpdateResult(
                     configCount = count,
                     successCount = 1
@@ -634,7 +639,7 @@ object ProfileConfigManager {
      * is created, only it is updated, and it is removed again when nothing could be loaded.
      */
     fun importSubscriptionUrl(url: String): SubscriptionImportResult {
-        val existing = MmkvManager.decodeSubscriptions().firstOrNull { it.subscription.url == url }
+        val existing = SubscriptionStore.decodeSubscriptions().firstOrNull { it.subscription.url == url }
         if (existing != null) return decideImport(existing.guid, null)
 
         val subItem = SubscriptionItem()
@@ -649,7 +654,7 @@ object ProfileConfigManager {
             LogUtil.e(AppConfig.TAG, "Failed to import subscription $guid", e)
         } finally {
             if (result !is SubscriptionImportResult.Added) {
-                MmkvManager.removeSubscription(guid)
+                SubscriptionStore.removeSubscription(guid)
             }
         }
         return result
@@ -703,7 +708,7 @@ object ProfileConfigManager {
      * @return The number of subscriptions imported.
      */
     private fun importUrlAsSubscription(url: String): Int {
-        val subscriptions = MmkvManager.decodeSubscriptions()
+        val subscriptions = SubscriptionStore.decodeSubscriptions()
         subscriptions.forEach {
             if (it.subscription.url == url) {
                 return 0

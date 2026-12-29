@@ -1,5 +1,7 @@
 # Notification Speed Implementation Plan
 
+> **Статус:** реализовано. Нынешнее поведение и открытые проверки на устройстве — в [описании сборки](../specs/2026-12-08-current-build.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Уведомление подключения показывает состояние, имя сервера и одну строку общей скорости: `↓ 12,4 МБ/с  ↑ 1,2 МБ/с`.

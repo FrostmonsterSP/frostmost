@@ -1,11 +1,14 @@
 package pro.depworks.frostmost.ui.compose
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -16,7 +19,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarVisuals
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -83,6 +85,9 @@ class AppSnackbarController(
 ) {
     /** The page keeps its actions at the bottom edge, so messages stand below its top bar instead. */
     var atTop by mutableStateOf(false)
+
+    /** The right half of the page is its card, so a message at the top keeps to the left one. */
+    var besideCard by mutableStateOf(false)
     private var currentId = 0
     private var currentShowTime = 0L
 
@@ -167,10 +172,12 @@ private const val SnackbarThrottleMs = 2000L
 fun AppSnackbarHost(
     hostState: SnackbarHostState,
     atTop: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    besideCard: Boolean = false,
 ) {
     BoxWithConstraints(modifier = modifier) {
-        val maxSnackbarWidth = maxWidth * ToastMaxWidthFraction
+        val share = if (atTop && besideCard) 0.5f else 1f
+        val maxSnackbarWidth = maxWidth * share * ToastMaxWidthFraction
         val density = LocalDensity.current
         val navigationBarHeight = with(density) {
             WindowInsets.navigationBars.getBottom(this).toDp()
@@ -194,20 +201,20 @@ fun AppSnackbarHost(
 
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxHeight()
+                    .fillMaxWidth(share)
                     .then(
                         if (atTop) Modifier.statusBarsPadding().padding(top = ToastTopOffset)
                         else Modifier.padding(bottom = ToastBottomOffset + navigationBarHeight)
                     ),
                 contentAlignment = if (atTop) Alignment.TopCenter else Alignment.BottomCenter
             ) {
-                Surface(
+                // Not a Surface: that one takes the touches, and a message must not hold back the button under it.
+                Box(
                     modifier = Modifier
                         .wrapContentWidth()
-                        .widthIn(max = maxSnackbarWidth),
-                    shape = FrostRadius.tile,
-                    color = bgColor,
-                    shadowElevation = 0.dp,
+                        .widthIn(max = maxSnackbarWidth)
+                        .background(bgColor, FrostRadius.tile),
                 ) {
                     Row(
                         modifier = Modifier.padding(

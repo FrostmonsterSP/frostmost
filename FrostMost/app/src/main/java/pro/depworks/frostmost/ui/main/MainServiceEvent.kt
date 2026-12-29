@@ -16,6 +16,8 @@ sealed class MainServiceEvent {
     data object StateReloading : MainServiceEvent()
     /** An update saved another message of a provider, possibly in another process. */
     data object ProviderMessageChanged : MainServiceEvent()
+    /** A check of the app, possibly in another process, found a release to offer. */
+    data object AppUpdateFound : MainServiceEvent()
     data object StateReloaded : MainServiceEvent()
     data class StateLost(val reason: LostReason) : MainServiceEvent()
     data class MeasureDelayResult(val result: ConnectionTestResult, val requestId: String) : MainServiceEvent()

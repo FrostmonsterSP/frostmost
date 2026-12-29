@@ -92,8 +92,8 @@ v2rayNG is a source of code, not a dependency.
   `FrostMost/gradle/libs.versions.toml`, SDK levels from `FrostMost/app/build.gradle.kts`, and CI tools
   from `.github/workflows/build.yml`; never copy those numbers into a guide.
 - `FrostMostApplication` initializes MMKV, app locales, WorkManager, defaults, and theme state. Persist
-  application data through `MmkvManager` or `SettingsManager`; do not create `SharedPreferences`
-  or another path for data they own.
+  application data through `MmkvManager`, `SubscriptionStore` or `SettingsManager`; do not create
+  `SharedPreferences` or another path for data they own.
 - `core/` owns native configuration and lifecycle, `handler/` data and application operations,
   `service/` Android services, and `ui/` Compose activities, components, and ViewModels. Put new
   code in its owner unless a scoped guide names a narrower owner.
@@ -241,17 +241,20 @@ commits and delete it only when no device check needs it.
 
 ## Fork design references
 
-- `docs/superpowers/specs/2026-11-07-friendly-fork-ui-design.md` — the agreed design.
-- `docs/superpowers/specs/2026-11-07-friendly-fork-ui-mockup.html` — source of truth for look and text.
-- `docs/superpowers/specs/2026-11-08-fork-ui-design-map.md` — what the screen actually is: colors,
-  blocks, dimensions, measured on a device. Update it with the same diff whenever a change moves a
-  size, a color, or a block.
+- `docs/superpowers/specs/2026-11-07-friendly-fork-ui-design.md` and `2026-11-07-friendly-fork-ui-mockup.html` — the first design
+  and its mockup. They are history: the look and the texts have changed since, and the two maps below are what holds.
+- `docs/superpowers/specs/2026-11-08-fork-ui-design-map.md` — what the screen actually is: colors, scales, blocks and states,
+  taken from the code. Update it with the same diff whenever a change moves a size, a color, or a block. It describes only the
+  present: replace what changed instead of adding a dated section, git keeps the history.
+- `docs/superpowers/specs/2026-12-22-frostmost-screen-map.md` — which screens and windows exist, what is on them and how they
+  lead to each other. Update it with the same diff whenever an item, a window or a transition changes.
 - `docs/superpowers/specs/2026-12-08-current-build.md` — implemented behavior and outstanding device
   checks. The standalone-client design and execution plan are proposals.
 
 Only Russian and English are supported locales (`localeFilters`). New or changed visible text needs
 `values/strings.xml` and `values-ru/strings.xml`. The other translation folders are inherited and not
-shipped; leave them alone, since removing them is a separate decision.
+shipped; leave them alone, since removing them is a separate decision. One exception: a `plurals` deleted from
+`values` must be deleted from those folders too, or lint fails on GitHub (`MissingDefaultResource`).
 
 ## The FrostMost design system (ui/compose/Frost*.kt)
 
@@ -279,20 +282,23 @@ them, and do not write a new clickable-plus-background combination by hand.
   field (`hasTextField`), a confirmation and every window from 600 dp are a `Dialog`. The experimental `ModalBottomSheet`
   stays inside the private `FrostSheet`. `hasTextField` must not change while the window is open: the window would be
   replaced and the keyboard would close. Commands in a window are `FrostModalItem` rows. The one exception is the menu of a
-  narrow window (`HomeMenu.kt`, `branded`): the accent and the chosen picture at its foot fill it, and it has large type with
-  no cards, lines or handle. Do not bring a list back into it.
-- `FrostWindowColors.kt` / `FrostWindowHead.kt` — the colours and the head of every window and of the open rail. The head is the
-  accent of the shown subscription with the chosen picture; the page under it is tinted with it
-  (`frostNeutralWindowColors`), or is the accent itself over a page filled with it (`homeWindowScheme`). The home screen provides
-  them in `LocalFrostWindowColors`, and `AccentPage` those of a screen behind it. A window asks for theme roles only.
-- `ui/main/AccentPage.kt` — every screen behind the home one: the accent fills it, whatever the VPN does. A screen about one
-  subscription (`FrostNavigator.group`) takes its accent, any other the one of the app. A screen asks for theme roles only: a
-  colour made for a grey page is unreadable here, and no red is readable at all.
+  narrow window (`HomeMenu.kt`, `branded`): the colour of the page and the chosen picture at its foot fill it, and it has large
+  type with no cards, lines or handle. Do not bring a list back into it. `LocalFrostOpenWindows` counts the open windows; only
+  a window nobody asked for reads it.
+- `FrostWindowColors.kt` / `FrostWindowHead.kt` — the colours and the head of every window and of the open rail. Everything that
+  opens looks like the home page behind it: the light or dark page of the theme, where only the marks are of the accent
+  (`frostNeutralWindowColors`), or the accent itself while that page is filled with it (`homeWindowScheme`). The home screen
+  provides them in `LocalFrostWindowColors`, and `SectionPage` those of a screen behind it. A window asks for theme roles only.
+- `ui/main/SectionPage.kt` — every screen behind the home one, by the same rule and following the connection while it is open. In
+  the accent, a screen about one subscription (`FrostNavigator.group`) takes its own, any other the one of the app. An activity
+  opened from outside the app does not know the connection and keeps the page of the theme. A screen asks for theme roles only:
+  a colour made for a grey page is unreadable on the accent, and no red is readable there at all.
 - `FrostHead.kt` and `AppTopBar` — the large title that folds into the bar. The page listens to the scroll, so a screen does
   nothing for it. Only the shown one of its two texts may be a semantic node.
 - `FrostBackdrop.kt` / `main/scene/SceneBackdrop.kt` — the picture chosen in "Appearance" as a quiet drawing behind heads and at the
-  foot of the menu; nothing for "no picture". Do not draw another decoration there. No part may be lighter than
-  `BACKDROP_HEAD_LIGHT` and `BACKDROP_FOOT_LIGHT`, or the text over it fails the contrast.
+  foot of the menu; nothing for "no picture". Do not draw another decoration there. On the accent no part may be lighter
+  than `BACKDROP_HEAD_LIGHT` and `BACKDROP_FOOT_LIGHT`, on a neutral page none may take more of the accent than `NEUTRAL_SHARE`,
+  or the text over it fails the contrast (`SectionPageTest`).
 - Nothing separates the rows of a list, and no bar has a line or a plate of its own: the owner wants no stripes.
 - `material3` is pinned apart from the Compose BOM in `libs.versions.toml`, because the BOM's version has no
   `SegmentedListItem`. The comment there names when to drop the pin.
@@ -318,9 +324,10 @@ them, and do not write a new clickable-plus-background combination by hand.
   background (measured 1.08–1.29:1 otherwise, at every hue).
 - The menu button carries only the menu glyph, in the top bar and in the rail; the brand mark lives in the picture and in the
   head of the open menu.
-  It opens the compact menu or expands the wide rail. The rail keeps "Appearance", "Logs" and "About" at its bottom, closed
-  too (`railBottom`). It has no VPN control, and no item may change its place in a section or when the rail opens
-  (`FrostRailHostTest`). Neither repeats what the page has a button for: the name in the
+  It opens the compact menu or expands the wide rail. Both have the same items (`railScreens` is made of the destinations of
+  the menu): the closed rail shows every screen, the open one adds the two commands of the menu after them. The rail has no VPN
+  control, and no item may change its place in a section or when the rail opens (`FrostRailHostTest`). The settings page does not
+  list what the menu has: "Appearance" is a screen of its own, and only the search of the settings still finds its rows. Neither repeats what the page has a button for: the name in the
   card leads to the subscriptions, "Rules" to an own rule and the routing settings (the asset files are a row there),
   "Apps" to the list of apps. Rules and Apps open windows. There is no Servers row: the
   second line of the card's panel opens the servers window or does what it says (cancel, choose another server,
@@ -336,8 +343,9 @@ them, and do not write a new clickable-plus-background combination by hand.
 - The accent fills the home page only in `CONNECTED`.
 - Every window has the same page: the top bar over the full width, the picture, and
   one column up to 720 dp with the rows, the card and its actions. `homeBlocksAtBottom` picks only the place of that
-  column. When it does not fit a wide window together with 112 dp for the picture (`homeBesideCard`), the card keeps
-  the left half and everything else, the top bar included, moves to the right. The measured height decides, not the
+  column. When it does not fit a wide window together with `HOME_PICTURE_ROOM` for the picture (`homeBesideCard`), the card with
+  its actions takes the right half and the picture with the rows the left one, under the same top bar; both end on one line. A
+  television keeps the column, a phone on its side has the halves (`HomePageLayoutTest`). The measured height decides, not the
   device and not whether a picture is chosen: do not add an arrangement for one kind of device.
 - "Rules" and "Apps" are two compact buttons in one row in every window, each with its value under the name.
 - No label of this page is cut. A block measures its text with `HomeTextFit` and drops or moves its least important
@@ -353,7 +361,7 @@ them, and do not write a new clickable-plus-background combination by hand.
   centres them together with the picture. The page never scrolls, in any window. What gives way, in order: the
   picture, the gaps, the blocks move beside the card (`homeBesideCard`), then the steps of
   `HomeFit` (the second line of the values of "Rules" and "Apps", the label of "Configure", the large figure, the labels
-  of the actions), and last the
+  of three actions; one or two keep theirs, which take no height), and last the
   whole page is drawn smaller (`homeShrink`). A new block must fit through these steps; do not add a scroll.
 - "Add" on this page, in its window and on the first run shows its name only where `homeAddIsLabelled` allows it (the width
   divided by the font scale is 720 dp or more), otherwise an icon with a spoken name. Read `LocalHomeAddLabelled`; do not
@@ -375,7 +383,7 @@ them, and do not write a new clickable-plus-background combination by hand.
 - The internal default group (`AppConfig.DEFAULT_SUBSCRIPTION_ID`, remarks `"Default"`) is the storage of Manual,
   not a group the user added, and must sort **last**. The rule lives in
   `handler/SubscriptionGroupOrder.kt` and is applied where a group is **added**
-  (`MmkvManager.encodeSubscription`). Applying it only where the default group is *created* does not
+  (`SubscriptionStore.encodeSubscription`). Applying it only where the default group is *created* does not
   work: on a fresh install it is the only group, and the import that breaks the order happens later.
   Do not delete the group — `decodeAllServerList`, `OrphanProfileCleaner` and the server migration read
   it.
@@ -393,7 +401,7 @@ them, and do not write a new clickable-plus-background combination by hand.
   extend `MmkvStorageTestCase`, which installs the handles once. Two suites that each `reset` and
   re-stub the same mocks in `@BeforeEach` silently cancel each other, and the failure shows up as a
   different suite breaking depending on run order. A test that needs a storage that remembers what was written uses
-  `InMemoryStorage.install()`; never use both in one suite.
+  `InMemoryStorage.install()`, and only on Robolectric: in a JUnit 5 suite it takes the handles from every suite after it.
 
 ## Device checks in this worktree
 
@@ -433,8 +441,9 @@ the file's timestamp before installing it.
   which keeps only automatic updates away. The address, "Update" and the protection are three separate things: saving an address
   loads nothing, "Update" loads a protected list too, and none of them changes another. There is no merge and no common setting on top.
 - Traffic and expiry alerts are on by default only for a new install (`SettingsManager.ensureDefaultSettings`);
-  an existing install keeps what it had. “Reset settings” clears only `RESETTABLE_KEYS`: a new setting on the
-  settings page must be added there, and data (subscriptions, servers, rules, chosen apps) must not.
+  an existing install keeps what it had. A setting of a screen is declared once, in
+  `AppSettings`, with whether it restarts the core and whether “Reset settings” clears it; the reset, the first start
+  and the restart read that list. Data (subscriptions, servers, rules, chosen apps) is never declared there.
 - A failed reload after a network change is retried after 2 and 5 seconds; then the service stops fully and reports
   `MSG_STATE_LOST`. Start failures carry a `StartFailure` code, never the text of an exception.
 - A start runs off the main thread (`CoreServiceManager.launchStart`), and a session is announced only when it carries
@@ -451,7 +460,7 @@ the file's timestamp before installing it.
   group must get the change through a service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.2` (code 787); `1.0.2` was never released. The next build in `develop` needs a code of 788 or
+- The latest release is `1.2.1` (code 791); `1.0.2` was never released. The next build in `develop` needs a code of 792 or
   higher and an `rc` name: `develop` does not publish a release name. A hotfix of an older version
   needs a code below the one in `develop`, or unstable builds are offered it.
 - The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.
@@ -460,8 +469,16 @@ the file's timestamp before installing it.
   `BuildConfig.VERSION_CODE` here: it carries the ABI offset. A failed request is an error, never "no update".
 - The app looks for its update together with the automatic update of the subscription in use (`checkWithSubscription`); the
   daily task does it only when that subscription has none. `PREF_APP_UPDATE_AUTO` turns off both and the check of "Update".
-- "Not now" on an update offer lasts seven days (`AppUpdateReminder.storeRefusal`), then one more notification comes.
+- An app on the screen shows a found release in a window instead of the notification (`AppUpdateHost`): the check may run in
+  another process, so it asks with the ordered `MSG_APP_UPDATE_FOUND` and notifies when no visible activity answers. The window
+  comes under the top bar of any screen, after the open window and the keyboard are gone.
+- "Not now" on an update offer lasts seven days (`AppUpdateReminder.storeRefusal`), then one more notification comes. It
+  silences only automatic checks: "Update" on the card, in the menu and on the subscriptions screen forgets it (`checkAsked`).
   Do not make it permanent: a swiped notification would leave the user on the old version until the next release.
+- Every update the user asks for on the home page goes through `HomeUpdateModel.updateSubscriptions`: the button of the card, the
+  command of the menu and the pull of the page (`HomePullToUpdate`). What came of it is told once, by `updateNotice`, inside the
+  app and never as a notification; an update found is told by its window alone. A message lets the touches through and must
+  not cover the card. The pull is not a scroll: the page itself still never scrolls.
 - A copy installed by Google Play or an F-Droid client (`InstallSourceResolver`) must not read GitHub; its store
   updates it.
 - `gh` picks the v2rayNG repository in this checkout. Name ours in every call: `gh -R FrostmonsterSP/frostmost`.
@@ -525,16 +542,19 @@ plus the old wordmark) inside the FrostMost package until they were replaced fro
 
 ## Open work
 
-- `1.2` is released. `1.2.x` follows: the fixes and the open device checks in the section on 1.2.x of
+- `1.2.1` is released. `1.2.x` follows: the fixes and the open device checks in the section on 1.2.x of
   `docs/superpowers/plans/2026-12-22-frostmost-legacy.md`. `1.3` starts after them.
 - Changes of design, layout and UX are discussed with the owner first (`docs/roadmap.md`, "Дизайн, разметка и UX"). Do not
   start one before it has a release number there.
 - The common interface style of 2026-12-26 (`2026-12-26-common-interface-style-design.md`) was checked on the JVM only.
   Its device checks are listed at the end of the current-build document.
 - The changes of the 2026-12-15 design review were rendered on the JVM only. Their device checks are
-  listed in section 12 of the design map.
+  listed in section 7 of the design map.
 - The home screen of 2026-12-25 (`2026-12-25-home-honest-states-design.md`) is implemented except provider branding
   (stage 7) and was checked on the JVM only. Its device checks are listed at the end of the current-build document.
+
+- The interface changes of 1.2.1 (update window, halves, rail, colours by the connection) were checked on the JVM only. Their
+  device checks are listed at the end of the current-build document.
 
 The tasks in `docs/superpowers/plans/2026-11-08-post-rebuild-tasks.md` are implemented.
 

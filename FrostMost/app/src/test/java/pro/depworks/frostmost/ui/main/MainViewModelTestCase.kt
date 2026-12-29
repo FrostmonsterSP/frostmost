@@ -21,17 +21,21 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import org.mockito.kotlin.wheneverBlocking
 import pro.depworks.frostmost.AppConfig.DEFAULT_SUBSCRIPTION_ID
 import pro.depworks.frostmost.FrostMostApplication
 import pro.depworks.frostmost.dto.entities.ProfileItem
 import pro.depworks.frostmost.dto.entities.SubscriptionCache
 import pro.depworks.frostmost.dto.entities.SubscriptionItem
 import pro.depworks.frostmost.enums.EConfigType
+import pro.depworks.frostmost.handler.AppUpdateCheck
+import pro.depworks.frostmost.handler.MmkvStorageTestCase
+import pro.depworks.frostmost.ui.compose.AppSnackbarManager
 
 /** The real view model over a mocked data source: one subscription and "Manual", two servers in each. */
 // ExperimentalCoroutinesApi is required until setMain/resetMain are stable in coroutines-test.
 @OptIn(ExperimentalCoroutinesApi::class)
-abstract class MainViewModelTestCase {
+abstract class MainViewModelTestCase : MmkvStorageTestCase() {
     protected val data = mock<MainDataSource>()
     private val events = MutableSharedFlow<MainServiceEvent>()
 
@@ -41,11 +45,25 @@ abstract class MainViewModelTestCase {
         testScheduler.advanceUntilIdle()
     }
 
+    /** The messages the screen shows after [actions]. */
+    protected fun TestScope.messages(viewModel: MainViewModel, vararg actions: MainAction): List<String> {
+        val shown = mutableListOf<String>()
+        val screen = launch { AppSnackbarManager.messages.collect { shown += it.message.toString() } }
+        testScheduler.runCurrent()
+        actions.forEach {
+            viewModel.onAction(it)
+            testScheduler.advanceUntilIdle()
+        }
+        screen.cancel()
+        return shown
+    }
+
     protected fun run(shown: String, check: TestScope.(MainViewModel) -> Unit) = runTest {
         whenever(data.mainServiceEvent).thenReturn(events)
         whenever(data.getSelectedSubscriptionId()).thenReturn(shown)
         whenever(data.getString(any())).thenReturn("")
         whenever(data.getString(any(), anyVararg())).thenReturn("")
+        wheneverBlocking { data.checkAppUpdate() }.thenReturn(AppUpdateCheck.OFF)
         whenever(data.getSubscriptions()).thenReturn(
             listOf(
                 SubscriptionCache("provider", SubscriptionItem(remarks = "Provider", url = "https://x.y/z")),
@@ -61,7 +79,9 @@ abstract class MainViewModelTestCase {
         }
         val app = mock<FrostMostApplication>()
         val localized = mock<Context>()
-        whenever(localized.getString(any())).thenReturn("")
+        // A message reads as the number of its text.
+        whenever(localized.getString(any())).thenAnswer { it.arguments[0].toString() }
+        whenever(localized.getString(any(), anyVararg())).thenAnswer { it.arguments[0].toString() }
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         try {
@@ -70,7 +90,8 @@ abstract class MainViewModelTestCase {
                 mockStatic(Toast::class.java, RETURNS_MOCKS).use {
                     mockStatic(ContextCompat::class.java).use { compat ->
                         compat.`when`<Context> { ContextCompat.getContextForLanguage(app) }.thenReturn(localized)
-                        val viewModel = MainViewModel(app, data, dispatcher)
+                        // One thread for all of it: a mock that is read while a test sets it up mixes its answers.
+                        val viewModel = MainViewModel(app, data, dispatcher, dispatcher, dispatcher)
                         try {
                             testScheduler.advanceUntilIdle()
                             check(viewModel)

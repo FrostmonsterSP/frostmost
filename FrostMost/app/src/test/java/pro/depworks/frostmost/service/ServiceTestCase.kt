@@ -154,14 +154,16 @@ abstract class ServiceTestCase {
     // ---------- The service, as Android drives it ----------
 
     protected fun create(type: Class<out Service>): Service {
-        // Never the real `su`, and there is no shell for the stand-in on Windows.
-        if (type == CoreRootService::class.java) assumeTrue("`su` is not the stand-in", suIsStandIn)
+        if (type == CoreRootService::class.java) assumeSuIsStandIn()
         val created = Robolectric.buildService(type, Intent(app, type)).create()
         service = created
         return created.get()
     }
 
     protected fun Service.command(startId: Int = 1, intent: Intent? = Intent(app, javaClass)): Int = onStartCommand(intent, 0, startId)
+
+    /** Never the real `su`, and there is no shell for the stand-in on Windows. */
+    protected fun assumeSuIsStandIn() = assumeTrue("`su` is not the stand-in", suIsStandIn)
 
     protected fun destroy() {
         val destroyed = service ?: return

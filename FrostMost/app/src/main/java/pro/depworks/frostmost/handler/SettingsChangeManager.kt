@@ -1,6 +1,5 @@
 package pro.depworks.frostmost.handler
 
-import pro.depworks.frostmost.AppConfig
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -12,23 +11,15 @@ object SettingsChangeManager {
     private val restartService = AtomicBoolean(false)
     private val setupGroupTab = AtomicBoolean(false)
 
-    // Keys that affect only UI behavior and do not require core service restart.
-    private val uiOnlyKeys = setOf(
-        AppConfig.PREF_CONFIRM_REMOVE,
-        AppConfig.PREF_LANGUAGE,
-        AppConfig.PREF_UI_MODE_NIGHT,
-        AppConfig.PREF_DYNAMIC_COLOR,
-        AppConfig.PREF_IS_BOOTED,
-        AppConfig.PREF_SUBSCRIPTION_TRAFFIC_NOTIFICATION,
-        AppConfig.PREF_SUBSCRIPTION_EXPIRY_NOTIFICATION,
-    )
+    // A key nobody has described is not here, so it restarts: the core may read it.
+    private val keysWithoutRestart = AppSettings.all.filterNot { it.restartsCore }.map { it.key }.toSet()
 
     /**
      * Called when a setting value changes.
-     * Triggers service restart if the key is not UI-only, and always refreshes UI tabs.
+     * Triggers service restart if the key is not in keysWithoutRestart, and always refreshes UI tabs.
      */
     fun notifySettingChanged(key: String) {
-        if (key !in uiOnlyKeys) {
+        if (key !in keysWithoutRestart) {
             makeRestartService()
         }
         makeSetupGroupTab()

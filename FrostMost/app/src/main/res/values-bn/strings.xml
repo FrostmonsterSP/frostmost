@@ -353,10 +353,6 @@
     <string name="title_del_config_count">%dটি কনফিগারেশন মুছুন</string>
     <string name="title_import_config_count">%dটি কনফিগারেশন আমদানি করুন</string>
     <string name="title_export_config_count">%dটি কনফিগারেশন রপ্তানি করুন</string>
-    <plurals name="title_update_config_count">
-        <item quantity="one">%1$dটি কনফিগারেশন আপডেট হয়েছে</item>
-        <item quantity="other">%1$dটি কনফিগারেশন আপডেট হয়েছে</item>
-    </plurals>
     <plurals name="title_update_asset_count">
         <item quantity="one">%1$dটি অ্যাসেট ফাইল আপডেট হয়েছে</item>
         <item quantity="other">%1$dটি অ্যাসেট ফাইল আপডেট হয়েছে</item>

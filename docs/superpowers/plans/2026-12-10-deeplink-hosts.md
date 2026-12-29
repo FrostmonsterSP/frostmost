@@ -1,5 +1,7 @@
 # План: новые deep-link хосты `fmost://` для FrostMost
 
+> **Статус:** реализовано. Нынешнее поведение ссылок — в [описании сборки](../specs/2026-12-08-current-build.md#deep-link-схемы-fmost).
+
 > **Для агентов:** REQUIRED SUB-SKILL: use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans`, task-by-task.
 >
 > Выполнять задачи последовательно. Использовать TDD: сначала тесты, затем реализация. Не переходить к следующей задаче, пока текущая не проверена.

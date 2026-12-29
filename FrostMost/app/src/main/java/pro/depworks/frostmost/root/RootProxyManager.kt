@@ -36,6 +36,10 @@ object RootProxyManager {
     private const val PRIORITY = AppConfig.ROOT_RULE_PRIORITY
     private const val FWMARK = AppConfig.ROOT_FWMARK
     private const val MARK = AppConfig.ROOT_MARK_ROUTE
+    private const val HEV_CONFIG = "tun2socks.yml"
+
+    /** The beginning of the loop that keeps the core alive. The teardown knows the loop by it. */
+    private const val OOM_GUARD = "while true; do echo ${AppConfig.ROOT_OOM_SCORE} > /proc/"
 
     // Local / private / multicast destinations that must never be proxied.
     private val bypassCidrs = listOf(
@@ -121,7 +125,7 @@ object RootProxyManager {
         }
         val pidFile = File(runDir, "tun2socks.pid").absolutePath
         val logFile = File(runDir, "tun2socks.log").absolutePath
-        val cfgFile = File(runDir, "tun2socks.yml")
+        val cfgFile = File(runDir, HEV_CONFIG)
         val oomGuardPid = File(runDir, "oomguard.pid").absolutePath
         val ipv6 = MmkvManager.decodeSettingsBool(AppConfig.PREF_IPV6_ENABLED)
         val lanShare = forceLanShare || MmkvManager.decodeSettingsBool(AppConfig.PREF_ROOT_LAN_SHARING)
@@ -149,7 +153,7 @@ object RootProxyManager {
             // Protect the core (this app process) from the Android low-memory killer.
             // system_server keeps recomputing oom_score_adj for app processes, so a single
             // write would be reverted — re-pin it from a small root loop instead.
-            appendLine("nohup sh -c 'while true; do echo ${AppConfig.ROOT_OOM_SCORE} > /proc/$corePid/oom_score_adj 2>/dev/null; sleep 5; done' >/dev/null 2>&1 &")
+            appendLine("nohup sh -c '$OOM_GUARD$corePid/oom_score_adj 2>/dev/null; sleep 5; done' >/dev/null 2>&1 &")
             appendLine("echo \$! > '$oomGuardPid'")
             // tun device node
             appendLine("if [ ! -e /dev/net/tun ]; then mkdir -p /dev/net; mknod /dev/net/tun c 10 200; chmod 666 /dev/net/tun; fi")
@@ -504,6 +508,14 @@ object RootProxyManager {
 
     // ---------------------------------------------------------------- teardown
 
+    /**
+     * Ends the process whose id is in [pidFile], but only when [command] is on its command line. The file outlives a
+     * restart of the phone, and root would then end whatever process has got that number since.
+     */
+    private fun endHelper(pidFile: String, command: String): String =
+        "if [ -f '$pidFile' ]; then pid=\$(cat '$pidFile'); " +
+            "case \"\$(tr '\\0' ' ' 2>/dev/null < \"/proc/\$pid/cmdline\")\" in *'$command'*) kill \"\$pid\" 2>/dev/null ;; esac; fi || true"
+
     private fun buildTeardown(context: Context): String {
         val runDir = File(context.filesDir, AppConfig.ROOT_RUNTIME_DIR)
         val pidFile = File(runDir, "tun2socks.pid").absolutePath
@@ -549,10 +561,10 @@ object RootProxyManager {
             }
             // tun device down + helper process
             appendLine("ip link set dev $TUN down 2>/dev/null || true")
-            appendLine("[ -f '$pidFile' ] && kill \$(cat '$pidFile') 2>/dev/null || true")
+            appendLine(endHelper(pidFile, File(runDir, HEV_CONFIG).absolutePath))
             appendLine("rm -f '$pidFile'")
             // stop the OOM re-pin loop and restore the core process's LMK priority
-            appendLine("[ -f '$oomGuardPid' ] && kill \$(cat '$oomGuardPid') 2>/dev/null || true")
+            appendLine(endHelper(oomGuardPid, OOM_GUARD))
             appendLine("rm -f '$oomGuardPid'")
             appendLine("echo 0 > /proc/$corePid/oom_score_adj 2>/dev/null || true")
         }

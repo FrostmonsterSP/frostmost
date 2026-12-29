@@ -12,8 +12,7 @@ import pro.depworks.frostmost.dto.ConnectionTestResult
 import pro.depworks.frostmost.dto.GroupMapItem
 import pro.depworks.frostmost.dto.LocateTarget
 import pro.depworks.frostmost.dto.RealPingResult
-import pro.depworks.frostmost.dto.SubscriptionFailure
-import pro.depworks.frostmost.dto.SubscriptionImportResult
+import pro.depworks.frostmost.dto.SubscriptionUpdateResult
 import pro.depworks.frostmost.dto.TestServiceMessage
 import pro.depworks.frostmost.dto.entities.ProfileItem
 import pro.depworks.frostmost.dto.entities.ServersCache
@@ -21,13 +20,11 @@ import pro.depworks.frostmost.dto.entities.SubscriptionCache
 import pro.depworks.frostmost.extension.delay
 import pro.depworks.frostmost.extension.isComplexType
 import pro.depworks.frostmost.extension.moveItem
-import pro.depworks.frostmost.handler.ImportClassifier
-import pro.depworks.frostmost.handler.ImportKind
-import pro.depworks.frostmost.handler.SplitAppList
 import pro.depworks.frostmost.handler.isManualGroup
 import pro.depworks.frostmost.handler.subscriptionDisplayName
 import pro.depworks.frostmost.handler.SubscriptionInfoParser
 import pro.depworks.frostmost.ui.base.BaseViewModel
+import pro.depworks.frostmost.ui.base.updateNotice
 import pro.depworks.frostmost.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -40,7 +37,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -79,10 +75,9 @@ class MainViewModel(
     application: Application,
     private val dataSource: MainDataSource,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val preloadDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1),
 ) : BaseViewModel(application) {
-
-    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
-    private val preloadDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
 
     // ---------- UI state ----------
     private val _uiState = MutableStateFlow(
@@ -131,6 +126,39 @@ class MainViewModel(
     private var switchServerJob: Job? = null
     private var groupSettingsJob: Job? = null
 
+    // ---------- Imports and updates ----------
+    private val homePorts = object : HomePorts {
+        override fun setupGroupTab(forceRefresh: Boolean) = this@MainViewModel.setupGroupTab(forceRefresh)
+        override fun subscriptionIdChanged(id: String) = this@MainViewModel.subscriptionIdChanged(id)
+        override fun refreshSelectedGuid() = this@MainViewModel.refreshSelectedGuid()
+        override fun refreshGroupSettings() = this@MainViewModel.refreshGroupSettings()
+        override suspend fun restartIfConnected(groupId: String) = this@MainViewModel.restartIfConnected(groupId)
+    }
+    private val importModel = HomeImportModel(
+        scope = viewModelScope,
+        uiState = _uiState,
+        dataSource = dataSource,
+        ioDispatcher = ioDispatcher,
+        ports = homePorts,
+        messages = object : HomeMessages {
+            override fun toast(resId: Int) = this@MainViewModel.toast(resId)
+            override fun toast(message: String) = this@MainViewModel.toast(message)
+            override fun toastError(resId: Int) = this@MainViewModel.toastError(resId)
+            override fun toastSuccess(resId: Int) = this@MainViewModel.toastSuccess(resId)
+        },
+        launchLoading = { block -> launchLoading(block) },
+    )
+    private val updateModel = HomeUpdateModel(
+        scope = viewModelScope,
+        uiState = _uiState,
+        dataSource = dataSource,
+        ioDispatcher = ioDispatcher,
+        ports = homePorts,
+        checkAppUpdate = ::checkAppUpdate,
+        onUpdateResult = switchModel::onUpdateResult,
+        startConnecting = ::startConnecting,
+    )
+
     // ---------- Service events ----------
     init {
         collectServiceEvents()
@@ -166,6 +194,7 @@ class MainViewModel(
     private fun handleServiceEvent(event: MainServiceEvent) {
         when (event) {
             MainServiceEvent.ProviderMessageChanged -> refreshSubscriptionInfo()
+            MainServiceEvent.AppUpdateFound -> refreshAppUpdate()
 
             MainServiceEvent.StateRunning -> {
                 switchModel.onRunning(true)
@@ -342,9 +371,9 @@ class MainViewModel(
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
             MainAction.SortByTestResults -> sortByTestResultsAsync()
-            MainAction.UpdateSubscriptions -> importConfigViaSub(uiState.value.selectedGroupId)
-            is MainAction.UpdateGroupSubscription -> importConfigViaSub(action.groupId)
-            is MainAction.UpdateCard -> updateCard(action.groupId)
+            MainAction.UpdateSubscriptions -> updateModel.updateSubscriptions(uiState.value.selectedGroupId, tells = true)
+            MainAction.UpdateAllSubscriptions -> updateModel.updateSubscriptions(ALL_SUBSCRIPTIONS_ID, tells = true)
+            is MainAction.UpdateCard -> updateModel.updateCard(action.groupId)
             MainAction.ExportAll -> exportAllAsync()
             is MainAction.SelectGroup -> subscriptionIdChanged(action.groupId)
             is MainAction.SelectServer -> selectServer(action.guid)
@@ -356,7 +385,7 @@ class MainViewModel(
             }
             MainAction.ExplainVpnPermission -> _uiState.update { it.copy(vpnExplanation = true) }
             MainAction.DismissVpnExplanation -> _uiState.update { it.copy(vpnExplanation = false) }
-            MainAction.UpdateAndRetry -> updateAndRetry()
+            MainAction.UpdateAndRetry -> updateModel.updateAndRetry()
             MainAction.RecheckServer -> recheckServer()
             is MainAction.ReadMessage -> readMessage(action.groupId)
             is MainAction.ApplyAppsMode -> applyAppsMode(action.groupId, action.mode)
@@ -368,30 +397,22 @@ class MainViewModel(
             is MainAction.UpdateList -> updateList(action)
             is MainAction.ProtectList -> protectList(action)
             MainAction.RefreshAppUpdate -> refreshAppUpdate()
+            is MainAction.Visible -> dataSource.setVisible(action.visible)
             is MainAction.DismissAppUpdate -> dismissAppUpdate(action.version)
             MainAction.StartAppUpdate -> _uiState.update { it.copy(appUpdate = null) }
             is MainAction.RemoveServer -> removeServerAndRefresh(action.guid)
-            is MainAction.ApplyImport -> applyImport(action.text)
-            is MainAction.PrefillImport -> _uiState.update { it.copy(importDraft = action.text) }
-            MainAction.ClearImportDraft -> _uiState.update { it.copy(importDraft = null, importDraftFailure = null) }
-            is MainAction.OpenLink -> openLink(action.url)
-            is MainAction.OpenRoutingLink -> openRoutingLink(action.url)
-            is MainAction.OpenSplitLink -> openSplitLink(action.url)
-            MainAction.ConfirmLink -> (uiState.value.importState as? HomeImportState.Confirm)?.let { applyImport(it.url) }
-            MainAction.DismissLink -> {
-                // Confirming dismisses this dialog while the import is already Downloading; the
-                // download runs in its own job, so dismissing must not cancel it. Only a link that
-                // has not started importing yet still owns linkJob.
-                if (uiState.value.importState !is HomeImportState.Downloading) {
-                    linkJob?.cancel()
-                    _uiState.update { it.copy(importState = HomeImportState.Idle) }
-                }
-            }
-            MainAction.RetryImport -> (uiState.value.importState as? HomeImportState.Failed)?.let { applyImport(it.url) }
-            is MainAction.ApplyRoutingPreset ->
-                _uiState.update { it.copy(pendingRules = PendingRules.Preset(action.groupId, action.type)) }
-            MainAction.ConfirmRules -> confirmRules()
-            MainAction.DismissRules -> _uiState.update { it.copy(pendingRules = null) }
+            is MainAction.ApplyImport -> importModel.applyImport(action.text)
+            is MainAction.PrefillImport -> importModel.prefillImport(action.text)
+            MainAction.ClearImportDraft -> importModel.clearImportDraft()
+            is MainAction.OpenLink -> importModel.openLink(action.url)
+            is MainAction.OpenRoutingLink -> importModel.openRoutingLink(action.url)
+            is MainAction.OpenSplitLink -> importModel.openSplitLink(action.url)
+            MainAction.ConfirmLink -> importModel.confirmLink()
+            MainAction.DismissLink -> importModel.dismissLink()
+            MainAction.RetryImport -> importModel.retryImport()
+            is MainAction.ApplyRoutingPreset -> importModel.applyRoutingPreset(action)
+            MainAction.ConfirmRules -> importModel.confirmRules()
+            MainAction.DismissRules -> importModel.dismissRules()
             MainAction.LocateHandled -> consumeLocateTarget()
             is MainAction.ShareQRCode -> {
                 val bitmap = dataSource.share2QRCode(action.guid)
@@ -429,17 +450,12 @@ class MainViewModel(
         }
     }
 
-    /** "Update" is about the subscription, so a failed check of the app is not shown there. */
-    private fun checkAppUpdate() {
+    /** Offers a new release in a window; without one a short message says so, together with the result of [subscriptions]. */
+    private fun checkAppUpdate(subscriptions: SubscriptionUpdateResult?) {
         viewModelScope.launch {
-            try {
-                withContext(ioDispatcher) { dataSource.checkAppUpdate() }
-                refreshAppUpdate()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "App update check with a subscription failed", e)
-            }
+            val check = withContext(ioDispatcher) { dataSource.checkAppUpdate() }
+            refreshAppUpdate()
+            updateNotice(subscriptions, check) { id, args -> getString(id, *args) }?.let(::toast)
         }
     }
 
@@ -657,293 +673,6 @@ class MainViewModel(
     }
 
     // ---------- Business actions (coroutine-based) ----------
-    /** One entry for pasted, scanned and file text; the type decides the path (see [ImportClassifier]). */
-    private fun applyImport(text: String) {
-        launchLoading {
-            withContext(ioDispatcher) {
-                try {
-                    when (val kind = ImportClassifier.classify(text)) {
-                        is ImportKind.Subscription -> importSubscription(kind.url)
-                        ImportKind.Config -> importConfigText(text)
-                        ImportKind.Routing ->
-                            _uiState.update { it.copy(pendingRules = PendingRules.Import(uiState.value.selectedGroupId, text.trim())) }
-                        ImportKind.Invalid -> toastError(R.string.home_import_invalid)
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (e: Exception) {
-                    LogUtil.e(AppConfig.TAG, "Failed to apply import", e)
-                    toastError(R.string.toast_failure)
-                }
-            }
-        }
-    }
-
-    private var linkJob: Job? = null
-
-    /**
-     * Entry for a link from outside. A subscription asks "Add «title»?" when others exist, and is added
-     * at once on first run; anything else goes through the ordinary import. Never starts the VPN.
-     */
-    private fun openLink(link: String) {
-        linkJob?.cancel()
-        linkJob = viewModelScope.launch(ioDispatcher) {
-            try {
-                val kind = ImportClassifier.classify(link)
-                if (kind !is ImportKind.Subscription) {
-                    applyImport(link)
-                    return@launch
-                }
-                val stored = dataSource.getSubscriptions()
-                // A repeated link just opens the subscription already added: no download, no question.
-                existingSubscriptionGuid(stored, kind.url)?.let { guid ->
-                    toast(R.string.home_import_subscription_exists)
-                    if (uiState.value.groups.none { it.id == guid }) setupGroupTab().join()
-                    subscriptionIdChanged(guid)
-                    return@launch
-                }
-                val has = hasSubscription(stored)
-                if (!has) {
-                    _uiState.update { it.copy(importState = nextImportState(kind.url, false, null)) }
-                    applyImport(kind.url)
-                    return@launch
-                }
-                _uiState.update { it.copy(importState = HomeImportState.Downloading(kind.url)) }
-                val title = dataSource.previewSubscriptionTitle(kind.url)
-                _uiState.update { it.copy(importState = nextImportState(kind.url, true, title)) }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to open an import link", e)
-                // Only a download this job started may be reset. A failure state published by
-                // importSubscription (first run keeps it on screen with the address and a retry)
-                // is the user's only way back, so it must survive an exception further down.
-                _uiState.update {
-                    if (it.importState is HomeImportState.Downloading) it.copy(importState = HomeImportState.Idle) else it
-                }
-                toastError(R.string.toast_failure)
-            }
-        }
-    }
-
-    /** A real subscription (not the "All" group, not a manual group) exists. Reads storage: call off the main thread. */
-    private fun hasSubscriptions(): Boolean = hasSubscription(dataSource.getSubscriptions())
-
-    private fun hasSubscription(stored: List<SubscriptionCache>): Boolean =
-        stored.any { it.guid.isNotEmpty() && it.subscription.url.isNotBlank() }
-
-    /**
-     * Entry for a `routing` deep link: downloads the ruleset over http(s), validates it parses as a
-     * non-empty ruleset array, then asks for confirmation before adding it (existing sets stay put).
-     * A failed download or an invalid payload only shows an error and never changes the stored rules.
-     */
-    private fun openRoutingLink(url: String) {
-        linkJob?.cancel()
-        linkJob = viewModelScope.launch(ioDispatcher) {
-            try {
-                val content = dataSource.downloadRoutingRuleset(url)
-                if (content == null) {
-                    toastError(R.string.home_import_rules_failed)
-                    return@launch
-                }
-                _uiState.update { it.copy(pendingRules = PendingRules.AddRouting(uiState.value.selectedGroupId, content)) }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to download a routing ruleset", e)
-                toastError(R.string.toast_failure)
-            }
-        }
-    }
-
-    /**
-     * Entry for a `split` deep link: downloads the app-bypass list over HTTPS, parses package names,
-     * then asks for confirmation: a link of someone else must not take apps out of the VPN by itself.
-     * A failed download or an empty/invalid list only shows an error and never changes stored settings.
-     */
-    private fun openSplitLink(url: String) {
-        linkJob?.cancel()
-        linkJob = viewModelScope.launch(ioDispatcher) {
-            try {
-                val content = dataSource.downloadTextContent(url) ?: run {
-                    toastError(R.string.home_split_failed)
-                    return@launch
-                }
-                val entries = SplitAppList.read(content) ?: run {
-                    toastError(R.string.home_split_failed)
-                    return@launch
-                }
-                val pending = PendingRules.BypassApps(uiState.value.selectedGroupId, entries.entries, entries.skipped)
-                _uiState.update { it.copy(pendingRules = pending) }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to load a bypass list from a link", e)
-                toastError(R.string.home_split_failed)
-            }
-        }
-    }
-
-    /** The predicate behind the first-run screen; reads storage: call off the main thread. */
-    private fun isFirstRunNow(): Boolean = isFirstRun(hasSubscriptions(), dataSource.getServerGuidList("").size)
-
-    /**
-     * Blocking; runs on the IO dispatcher of [applyImport]. The new subscription becomes the selected
-     * one; the service is never started or restarted. Progress and, on first run, failure go to [MainUiState.importState].
-     */
-    private suspend fun importSubscription(url: String) {
-        if (!dataSource.isValidSubUrl(url)) {
-            toastError(R.string.home_import_insecure_url)
-            _uiState.update { it.copy(importState = HomeImportState.Idle) }
-            return
-        }
-        val firstRun = isFirstRunNow()
-        _uiState.update { it.copy(importState = HomeImportState.Downloading(url)) }
-        try {
-            val guid = when (val result = dataSource.importSubscriptionUrl(url)) {
-                is SubscriptionImportResult.Added -> {
-                    toastSuccess(R.string.home_import_subscription_added)
-                    result.guid
-                }
-                is SubscriptionImportResult.AlreadyExists -> {
-                    toast(R.string.home_import_subscription_exists)
-                    result.guid
-                }
-                SubscriptionImportResult.DownloadFailed -> {
-                    reportImportFailure(url, firstRun, SubscriptionFailure.DOWNLOAD)
-                    return
-                }
-                SubscriptionImportResult.NoServers -> {
-                    reportImportFailure(url, firstRun, SubscriptionFailure.NO_SERVERS)
-                    return
-                }
-            }
-            setupGroupTab(forceRefresh = true).join()
-            subscriptionIdChanged(guid)
-        } finally {
-            // Success, a thrown error and cancellation all end the "downloading" state; a failure keeps its own.
-            _uiState.update { if (it.importState is HomeImportState.Downloading) it.copy(importState = HomeImportState.Idle) else it }
-        }
-    }
-
-    /** First run keeps the error on its screen; otherwise the address returns to the Add sheet with the error and a retry. */
-    private fun reportImportFailure(url: String, firstRun: Boolean, reason: SubscriptionFailure) {
-        _uiState.update {
-            it.copy(
-                importState = importFailureState(url, firstRun, reason),
-                importDraft = if (firstRun) it.importDraft else url,
-                importDraftFailure = if (firstRun) it.importDraftFailure else reason,
-            )
-        }
-    }
-
-    /** Blocking; runs on the IO dispatcher of [applyImport]. A subscription belongs to its provider, so the servers go to "Manual". */
-    private suspend fun importConfigText(configText: String) {
-        val (count, countSub) = dataSource.importBatchConfig(configText, DEFAULT_SUBSCRIPTION_ID, true)
-        when {
-            count > 0 -> {
-                toast(dataSource.getString(R.string.title_import_config_count, count))
-                setupGroupTab(forceRefresh = true).join()
-                subscriptionIdChanged(DEFAULT_SUBSCRIPTION_ID)
-            }
-
-            countSub > 0 -> setupGroupTab(forceRefresh = true)
-            else -> toastError(R.string.home_import_nothing_added)
-        }
-    }
-
-    /** Applies the confirmed rules or list of apps, then shows them and restarts a VPN connected to their group. */
-    private fun confirmRules() {
-        val pending = uiState.value.pendingRules ?: return
-        val apps = pending as? PendingRules.BypassApps
-        _uiState.update { it.copy(pendingRules = null) }
-        launchLoading {
-            withContext(ioDispatcher) {
-                try {
-                    val applied = when (pending) {
-                        is PendingRules.Preset -> {
-                            dataSource.applyRoutingPreset(pending.groupId, pending.type)
-                            true
-                        }
-                        is PendingRules.Import -> dataSource.resetRoutingRulesets(pending.groupId, pending.json)
-                        is PendingRules.AddRouting -> dataSource.addRoutingRulesets(pending.groupId, pending.json)
-                        is PendingRules.BypassApps -> dataSource.applyBypassApps(pending.groupId, pending.packages.toSet())
-                    }
-                    if (!applied) {
-                        toastError(if (apps != null) R.string.home_split_failed else R.string.home_import_rules_failed)
-                        return@withContext
-                    }
-                    if (apps != null) toast(dataSource.getString(R.string.home_split_applied, apps.packages.size, apps.skipped))
-                    else toastSuccess(R.string.toast_success)
-                    refreshGroupSettings()
-                    restartIfConnected(pending.groupId)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (e: Exception) {
-                    LogUtil.e(AppConfig.TAG, "Failed to replace the routing rules", e)
-                    toastError(R.string.toast_failure)
-                }
-            }
-        }
-    }
-
-    // ---------- Update from the card ----------
-    private var updateJob: Job? = null
-
-    /** The button of the card shows the progress and the result itself, so nothing covers the card. */
-    private fun updateCard(groupId: String) {
-        if (updateJob?.isActive == true && uiState.value.updateProgress?.done != true) return
-        updateJob?.cancel()
-        updateJob = viewModelScope.launch {
-            _uiState.update { it.copy(updateProgress = UpdateProgress(groupId, done = false)) }
-            val updated = try {
-                updateGroup(groupId)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Subscription update failed", e)
-                switchModel.onUpdateResult(groupId, SubscriptionFailure.DOWNLOAD, lastUpdatedOf(groupId))
-                false
-            }
-            checkAppUpdate()
-            if (updated) {
-                _uiState.update { it.copy(updateProgress = UpdateProgress(groupId, done = true)) }
-                delay(UPDATE_DONE_MS)
-            }
-            _uiState.update { it.copy(updateProgress = null) }
-        }
-    }
-
-    /** Updates one subscription; false when it failed, and the card then says so. */
-    private suspend fun updateGroup(groupId: String): Boolean {
-        val result = withContext(ioDispatcher) {
-            dataSource.getSubscriptionItem(groupId)?.let { dataSource.updateConfigViaSub(SubscriptionCache(groupId, it)) }
-        } ?: return false
-        val failure = result.failure ?: SubscriptionFailure.DOWNLOAD.takeIf { result.successCount == 0 }
-        switchModel.onUpdateResult(groupId, failure, lastUpdatedOf(groupId))
-        if (result.configCount > 0) {
-            setupGroupTab(forceRefresh = true).join()
-            refreshSelectedGuid()
-        }
-        return failure == null
-    }
-
-    private suspend fun lastUpdatedOf(groupId: String): Long =
-        withContext(ioDispatcher) { dataSource.getSubscriptionItem(groupId)?.lastUpdated ?: -1L }
-
-    /** A server whose settings cannot be read is usually one the provider has changed. */
-    private fun updateAndRetry() {
-        val groupId = uiState.value.selectedGroupId
-        updateCard(groupId)
-        val job = updateJob ?: return
-        viewModelScope.launch {
-            // Wait for the servers only, not for the "done" mark that follows.
-            uiState.map { it.updateProgress }.first { it?.done != false }
-            if (job.isCancelled || uiState.value.updateIssue?.groupId == groupId) return@launch
-            startConnecting()
-        }
-    }
-
     private fun applyAppsMode(groupId: String, mode: HomeAppsMode) {
         viewModelScope.launch {
             withContext(ioDispatcher) { dataSource.applyAppsMode(groupId, mode) }
@@ -1017,53 +746,6 @@ class MainViewModel(
             state.copy(groups = state.groups.map { if (it.id == groupId) it.copy(readAnnounceHash = hash) else it })
         }
         viewModelScope.launch(ioDispatcher) { dataSource.rememberReadAnnounce(groupId, hash) }
-    }
-
-    private fun importConfigViaSub(subId: String) {
-        launchLoading {
-            withContext(ioDispatcher) {
-                try {
-                    val result = if (subId.isEmpty()) {
-                        dataSource.updateConfigViaSubAll()
-                    } else {
-                        val item = dataSource.getSubscriptionItem(subId) ?: return@withContext
-                        dataSource.updateConfigViaSub(SubscriptionCache(subId, item))
-                    }
-                    when {
-                        result.successCount + result.failureCount + result.skipCount == 0 ->
-                            toast(R.string.title_update_subscription_no_subscription)
-
-                        result.successCount > 0 && result.failureCount + result.skipCount == 0 ->
-                            toast(
-                                getQuantityString(
-                                    R.plurals.title_update_config_count,
-                                    result.configCount,
-                                    result.configCount,
-                                )
-                            )
-
-                        else ->
-                            toast(dataSource.getString(R.string.title_update_subscription_result, result.configCount, result.successCount, result.failureCount, result.skipCount))
-                    }
-                    val lastUpdated = if (result.failure != null && subId.isNotEmpty()) {
-                        dataSource.getSubscriptionItem(subId)?.lastUpdated ?: -1L
-                    } else -1L
-                    // "Update all" reports only the first failure, without its group: attribute it to the selected group.
-                    val issueGroup = subId.ifEmpty { uiState.value.selectedGroupId }
-                    switchModel.onUpdateResult(issueGroup, result.failure, lastUpdated, allGroups = subId.isEmpty())
-                    if (result.configCount > 0) {
-                        setupGroupTab(forceRefresh = true)
-                        refreshSelectedGuid()
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (e: Exception) {
-                    LogUtil.e(AppConfig.TAG, "Subscription update failed", e)
-                    toastError(R.string.toast_failure)
-                }
-            }
-            checkAppUpdate()
-        }
     }
 
     private fun exportAllAsync() {
@@ -1563,8 +1245,5 @@ class MainViewModel(
     private companion object {
         const val TEST_RESULT_FLUSH_INTERVAL_MS = 500L
         const val CHECK_RETRY_MS = 2_000L
-
-        /** How long the update button says that it is done. */
-        const val UPDATE_DONE_MS = 2_000L
     }
 }

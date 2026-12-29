@@ -10,38 +10,30 @@ internal val FROST_BRAND_LIGHT = Color(0xFF3D57B2)
 internal val FROST_BRAND_DARK = Color(0xFF3550B8)
 
 /**
- * The colours of a window and of the open rail. Its head is the [accent] with white on it, like the card of the home
- * screen; under it lies a page in the roles of [scheme]. [onAccent] says that this page is the accent too.
+ * The colours of everything the home screen opens: the windows, the rail and the screens behind it. They look like the
+ * page they were opened from. While the VPN is connected that is a page filled with the [accent] ([onAccent]), otherwise
+ * the light or the dark page of the theme, on which the [accent] only marks what is chosen or pressed.
  */
 internal data class FrostWindowColors(val scheme: ColorScheme, val accent: Color, val onAccent: Boolean) {
-    val head: FrostSurfaceColors get() = FrostSurfaceColors(accent, Color.White)
+    val head: FrostSurfaceColors
+        get() = if (onAccent) FrostSurfaceColors(accent, Color.White) else FrostSurfaceColors(scheme.background, scheme.onBackground)
 }
 
 /** The colours of the windows over the current page. Null, outside of the home screen, means the accent of the app. */
 internal val LocalFrostWindowColors = compositionLocalOf<FrostWindowColors?> { null }
 
 /**
- * A window over a neutral page: the grounds and the plates take a little of [accent], as the picture of the home
- * screen does, and what was the blue of the theme becomes the accent itself. A dark ground needs it in a light tone.
+ * A window over a neutral page: its grounds and plates are those of the page, and what was the blue of the theme becomes
+ * the [accent] itself. A dark ground needs it in a light tone.
  */
 internal fun frostNeutralWindowColors(base: ColorScheme, accent: Color, dark: Boolean): FrostWindowColors {
-    fun tinted(ground: Color, share: Float) = accent.copy(alpha = share).compositeOver(ground)
     val ink = if (dark) Color.White.copy(alpha = 0.62f).compositeOver(accent) else accent
-    fun step(light: Float, night: Float) = tinted(base.surface, if (dark) night else light)
     return FrostWindowColors(
         scheme = base.copy(
             primary = ink,
             onPrimary = if (dark) Color.Black.copy(alpha = 0.62f).compositeOver(accent) else Color.White,
-            primaryContainer = step(0.16f, 0.46f),
+            primaryContainer = accent.copy(alpha = if (dark) 0.46f else 0.16f).compositeOver(base.surface),
             onPrimaryContainer = if (dark) Color.White else Color.Black.copy(alpha = 0.30f).compositeOver(accent),
-            background = tinted(base.background, if (dark) 0.14f else 0.09f),
-            surface = step(0f, 0.22f),
-            surfaceVariant = step(0.14f, 0.32f),
-            surfaceContainerLowest = step(0f, 0.12f),
-            surfaceContainerLow = step(0.05f, 0.18f),
-            surfaceContainer = step(0.14f, 0.28f),
-            surfaceContainerHigh = step(0.20f, 0.36f),
-            surfaceContainerHighest = step(0.23f, 0.42f),
         ),
         accent = accent,
         onAccent = false,

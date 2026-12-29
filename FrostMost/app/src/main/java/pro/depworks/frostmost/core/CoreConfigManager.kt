@@ -5,16 +5,15 @@ import android.text.TextUtils
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import pro.depworks.frostmost.AppConfig
+import pro.depworks.frostmost.core.CoreRoutingBuilder.BalancerStrategy
 import pro.depworks.frostmost.dto.ConfigResult
 import pro.depworks.frostmost.dto.CoreConfigContext
 import pro.depworks.frostmost.dto.V2rayConfig
 import pro.depworks.frostmost.dto.entities.ProfileItem
-import pro.depworks.frostmost.dto.entities.RulesetItem
 import pro.depworks.frostmost.enums.BalancerStrategyType
 import pro.depworks.frostmost.enums.CoreResolvedType
 import pro.depworks.frostmost.enums.EConfigType
 import pro.depworks.frostmost.enums.NetworkType
-import pro.depworks.frostmost.extension.isNotNullEmpty
 import pro.depworks.frostmost.handler.MmkvManager
 import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.util.HttpUtil
@@ -271,33 +270,19 @@ object CoreConfigManager {
         }
 
         // User routing rules (policyGroupBalancerTags rewrites TAG_PROXY→balancer when main is POLICYGROUP).
-        configureRouting(configContext, v2rayConfig, policyGroupBalancerTags)
-        configureFakeDns(v2rayConfig)
-        configureDns(configContext, v2rayConfig, policyGroupBalancerTags)
-        configureLocalDns(configContext, v2rayConfig)
-        configureRootModeDns(v2rayConfig)
+        CoreRoutingBuilder.configureRouting(configContext, v2rayConfig, policyGroupBalancerTags)
+        CoreDnsBuilder.configureFakeDns(v2rayConfig)
+        CoreDnsBuilder.configureDns(configContext, v2rayConfig, policyGroupBalancerTags)
+        CoreDnsBuilder.configureLocalDns(configContext, v2rayConfig)
+        CoreDnsBuilder.configureRootModeDns(v2rayConfig)
 
         // (added by getDns / getCustomLocalDns) to use the balancer, then add
         // the catch-all balancer rule.
         if (primaryResolvedOutbound.resolvedType == CoreResolvedType.POLICYGROUP) {
-            if (v2rayConfig.routing.domainStrategy == "IPIfNonMatch") {
-                v2rayConfig.routing.rules.add(
-                    V2rayConfig.RoutingBean.RulesBean(
-                        ip = arrayListOf("0.0.0.0/0", "::/0"),
-                        balancerTag = AppConfig.TAG_BALANCER,
-                    )
-                )
-            } else {
-                v2rayConfig.routing.rules.add(
-                    V2rayConfig.RoutingBean.RulesBean(
-                        network = "tcp,udp",
-                        balancerTag = AppConfig.TAG_BALANCER,
-                    )
-                )
-            }
+            CoreRoutingBuilder.appendCatchAllBalancerRule(v2rayConfig)
         }
 
-        applyObservability(v2rayConfig, balancerStrategies)
+        CoreRoutingBuilder.applyObservability(v2rayConfig, balancerStrategies)
         applySpeedDisabled(v2rayConfig)
         resolveOutboundDomainsToHosts(v2rayConfig)
         applyIdleKeepAlive(v2rayConfig)
@@ -484,7 +469,7 @@ object CoreConfigManager {
         }
         val strategyType = BalancerStrategyType.from(resolvedOutbound.profile.policyGroupType)
         val fallbackTag = resolvePolicyGroupFallbackTag(strategyType, resolvedOutbound.profile, membersToAdd.first().tag)
-        val strategy = buildBalancerStrategy(
+        val strategy = CoreRoutingBuilder.buildBalancerStrategy(
             strategyType = strategyType,
             selector = listOf(memberTagPrefix),
             balancerTag = balancerTag,
@@ -516,9 +501,6 @@ object CoreConfigManager {
                 ?: firstMemberTag
         } else null
     }
-
-    internal fun shouldUseStandardObservatory(strategyType: BalancerStrategyType, fallbackTag: String?): Boolean =
-        strategyType.requiresObservatory || (strategyType.supportsObservatory && fallbackTag != null)
 
     /**
      * Trim runtime sections that are not needed for latency testing.
@@ -655,128 +637,6 @@ object CoreConfigManager {
     }
 
     /**
-     * Enable fake DNS when local DNS and fake DNS are both enabled.
-     */
-    private fun configureFakeDns(v2rayConfig: V2rayConfig) {
-        if (SettingsManager.isLocalDnsEnabled()
-            && MmkvManager.decodeSettingsBool(AppConfig.PREF_FAKE_DNS_ENABLED) == true
-        ) {
-            v2rayConfig.fakedns = listOf(V2rayConfig.FakednsBean())
-        }
-    }
-
-    /**
-     * Configure local DNS inbounds, outbounds, and routing rules.
-     */
-    private fun configureLocalDns(configContext: CoreConfigContext, v2rayConfig: V2rayConfig) {
-        if (!SettingsManager.isLocalDnsEnabled()) {
-            return
-        }
-
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_FAKE_DNS_ENABLED) == true) {
-            val geositeCn = arrayListOf(AppConfig.GEOSITE_CN)
-            val routingDomains = configContext.routingDomainRules
-                .asSequence()
-                .filter { it.outboundTag != AppConfig.TAG_BLOCKED }
-                .flatMap { it.domain.asSequence() }
-                .toList()
-                .distinct()
-            val finalDomain = geositeCn + routingDomains
-            // fakedns with all domains to make it always top priority
-            v2rayConfig.dns?.servers?.add(
-                0,
-                V2rayConfig.DnsBean.ServersBean(
-                    address = "fakedns",
-                    domains = finalDomain
-                )
-            )
-        }
-
-        if (SettingsManager.isVpnMode()) {
-            if (SettingsManager.isUsingHevTun()) {
-                //hev-socks5-tunnel dns routing
-                v2rayConfig.routing.rules.add(
-                    0, V2rayConfig.RoutingBean.RulesBean(
-                        inboundTag = arrayListOf("socks"),
-                        outboundTag = "dns-out",
-                        port = "53",
-                    )
-                )
-            } else {
-                v2rayConfig.routing.rules.add(
-                    0, V2rayConfig.RoutingBean.RulesBean(
-                        inboundTag = arrayListOf("tun"),
-                        outboundTag = "dns-out",
-                        port = "53",
-                    )
-                )
-            }
-        }
-
-        // DNS outbound
-        if (v2rayConfig.outbounds.none { e -> e.protocol == "dns" && e.tag == "dns-out" }) {
-            val dnsOutbound = V2rayConfig.OutboundBean(
-                protocol = "dns",
-                tag = "dns-out",
-                settings = null,
-                streamSettings = null
-            )
-            if (SettingsManager.isVpnMode()) forwardOtherRecordTypes(dnsOutbound, v2rayConfig)
-            v2rayConfig.outbounds.add(dnsOutbound)
-        }
-    }
-
-    /**
-     * The DNS module resolves only A and AAAA. By itself the outbound answers any other type with an empty reply, which
-     * breaks the apps that need SRV or TXT, so those go on to the resolver the app asked. They must leave through the
-     * proxy: the outbound dials directly otherwise. HTTPS records (65) stay empty, because browsers ask for one per
-     * site, each query would open a connection to the server, and the reply is optional.
-     */
-    private fun forwardOtherRecordTypes(dnsOutbound: V2rayConfig.OutboundBean, v2rayConfig: V2rayConfig) {
-        val proxyTag = v2rayConfig.getAllProxyOutbound().firstOrNull()?.tag ?: return
-        dnsOutbound.settings = V2rayConfig.OutboundBean.OutSettingsBean(
-            rules = listOf(
-                V2rayConfig.OutboundBean.OutSettingsBean.DnsRuleBean("hijack", "1,28"),
-                V2rayConfig.OutboundBean.OutSettingsBean.DnsRuleBean("return", "65"),
-                V2rayConfig.OutboundBean.OutSettingsBean.DnsRuleBean("direct"),
-            )
-        )
-        dnsOutbound.ensureSockopt().dialerProxy = proxyTag
-    }
-
-    /**
-     * In the root mode the whole device's traffic (incl. raw DNS) is funneled
-     * into the core's SOCKS inbound, exactly like the VPN+hev path. Hijack port-53 to the
-     * core's DNS module so queries are resolved via the configured resolver through the
-     * proxy instead of leaking to (or being mis-resolved by) the local network resolver.
-     * Independent of the local-DNS toggle, which is not exposed for root mode.
-     */
-    private fun configureRootModeDns(v2rayConfig: V2rayConfig) {
-        if (!SettingsManager.isRootMode()) return
-
-        if (v2rayConfig.routing.rules.none { it.outboundTag == "dns-out" && it.port == "53" }) {
-            v2rayConfig.routing.rules.add(
-                0,
-                V2rayConfig.RoutingBean.RulesBean(
-                    inboundTag = arrayListOf("socks"),
-                    outboundTag = "dns-out",
-                    port = "53",
-                )
-            )
-        }
-        if (v2rayConfig.outbounds.none { it.protocol == "dns" && it.tag == "dns-out" }) {
-            v2rayConfig.outbounds.add(
-                V2rayConfig.OutboundBean(
-                    protocol = "dns",
-                    tag = "dns-out",
-                    settings = null,
-                    streamSettings = null
-                )
-            )
-        }
-    }
-
-    /**
      * Remove speed-test runtime sections when the feature is disabled.
      */
     private fun applySpeedDisabled(v2rayConfig: V2rayConfig) {
@@ -784,197 +644,6 @@ object CoreConfigManager {
             v2rayConfig.stats = null
             v2rayConfig.policy?.system = null
         }
-    }
-
-    /**
-     * Configure DNS servers, hosts, and DNS routing rules.
-     */
-    private fun configureDns(
-        configContext: CoreConfigContext,
-        v2rayConfig: V2rayConfig,
-        policyGroupBalancerTags: Map<String, String>,
-    ) {
-        val servers = ArrayList<Any>()
-        val remoteDns = SettingsManager.getRemoteDnsServers()
-        val domesticDns = SettingsManager.getDomesticDnsServers()
-
-        val hosts = buildDnsHostsFromRoutingRules(configContext)
-        val cnDomesticDnsTags = buildDnsCnModeFromRoutingRules(configContext, servers, domesticDns)
-        val domesticDnsTags = buildDnsFromRoutingRules(
-            configContext = configContext,
-            servers = servers,
-            remoteDns = remoteDns,
-            domesticDns = domesticDns
-        )
-        domesticDnsTags.addAll(cnDomesticDnsTags)
-
-        remoteDns.forEach { servers.add(it) }
-
-        v2rayConfig.dns = V2rayConfig.DnsBean(
-            servers = servers,
-            hosts = hosts,
-            tag = AppConfig.TAG_DNS,
-            enableParallelQuery = if ((domesticDns.size + remoteDns.size) > 2) true else null
-        )
-
-        if (domesticDnsTags.isNotEmpty()) {
-            v2rayConfig.routing.rules.add(
-                V2rayConfig.RoutingBean.RulesBean(
-                    outboundTag = AppConfig.TAG_DIRECT,
-                    inboundTag = ArrayList(domesticDnsTags),
-                    domain = null
-                )
-            )
-        }
-
-        val dnsProxyBalancerTag = policyGroupBalancerTags[AppConfig.TAG_PROXY]
-        if (dnsProxyBalancerTag != null) {
-            v2rayConfig.routing.rules.add(
-                V2rayConfig.RoutingBean.RulesBean(
-                    balancerTag = dnsProxyBalancerTag,
-                    inboundTag = arrayListOf(AppConfig.TAG_DNS),
-                    domain = null
-                )
-            )
-        } else {
-            v2rayConfig.routing.rules.add(
-                V2rayConfig.RoutingBean.RulesBean(
-                    outboundTag = AppConfig.TAG_PROXY,
-                    inboundTag = arrayListOf(AppConfig.TAG_DNS),
-                    domain = null
-                )
-            )
-        }
-    }
-
-    private fun buildDnsHostsFromRoutingRules(configContext: CoreConfigContext): MutableMap<String, Any> {
-        val hosts = mutableMapOf<String, Any>()
-
-        val blockDomains = configContext.routingDomainRules
-            .asSequence()
-            .filter { it.outboundTag == AppConfig.TAG_BLOCKED }
-            .flatMap { it.domain.asSequence() }
-            .toList()
-        if (blockDomains.isNotEmpty()) {
-            hosts.putAll(blockDomains.map { it to AppConfig.LOOPBACK })
-        }
-
-        hosts[AppConfig.GOOGLEAPIS_CN_DOMAIN] = AppConfig.GOOGLEAPIS_COM_DOMAIN
-        hosts[AppConfig.DNS_ALIDNS_DOMAIN] = AppConfig.DNS_ALIDNS_ADDRESSES
-        hosts[AppConfig.DNS_CISCO_SSE_DOMAIN] = AppConfig.DNS_CISCO_SSE_ADDRESSES
-        hosts[AppConfig.DNS_CISCO_UMBRELLA_DOMAIN] = AppConfig.DNS_CISCO_UMBRELLA_ADDRESSES
-        hosts[AppConfig.DNS_CLOUDFLARE_ONE_DOMAIN] = AppConfig.DNS_CLOUDFLARE_ONE_ADDRESSES
-        hosts[AppConfig.DNS_CLOUDFLARE_ONEDOT_DNS_DOMAIN] = AppConfig.DNS_CLOUDFLARE_ONEDOT_DNS_ADDRESSES
-        hosts[AppConfig.DNS_CLOUDFLARE_DNS_COM_DOMAIN] = AppConfig.DNS_CLOUDFLARE_DNS_COM_ADDRESSES
-        hosts[AppConfig.DNS_CLOUDFLARE_DNS_DOMAIN] = AppConfig.DNS_CLOUDFLARE_DNS_ADDRESSES
-        hosts[AppConfig.DNS_CLOUDFLARE_WARP_DOMAIN] = AppConfig.DNS_CLOUDFLARE_WARP_ADDRESSES
-        hosts[AppConfig.DNS_DNSPOD_DOH_DOMAIN] = AppConfig.DNS_DNSPOD_DOH_ADDRESSES
-        hosts[AppConfig.DNS_DNSPOD_DOT_DOMAIN] = AppConfig.DNS_DNSPOD_DOT_ADDRESSES
-        hosts[AppConfig.DNS_GOOGLE_DOMAIN] = AppConfig.DNS_GOOGLE_ADDRESSES
-        hosts[AppConfig.DNS_QUAD9_DOMAIN] = AppConfig.DNS_QUAD9_ADDRESSES
-        hosts[AppConfig.DNS_SB_DOMAIN] = AppConfig.DNS_SB_ADDRESSES
-        hosts[AppConfig.DNS_YANDEX_DOMAIN] = AppConfig.DNS_YANDEX_ADDRESSES
-
-        val userHosts = MmkvManager.decodeSettingsString(AppConfig.PREF_DNS_HOSTS)
-        if (userHosts.isNotNullEmpty()) {
-            val userHostsMap = userHosts?.split(",").orEmpty()
-                .filter { it.isNotBlank() && it.contains(":") }
-                .associate {
-                    // Use limit = 2 to split only at the first colon.
-                    // This ensures that IPv6 addresses (which contain multiple colons)
-                    // are preserved entirely in the second part.
-                    val parts = it.split(":", limit = 2)
-                    parts[0].trim() to parts[1].trim()
-                }
-            hosts.putAll(userHostsMap)
-        }
-
-        return hosts
-    }
-
-    private fun buildDnsCnModeFromRoutingRules(configContext: CoreConfigContext, servers: ArrayList<Any>, domesticDns: List<String>): List<String> {
-        val cnRegionFilter = { domain: String ->
-            domain.startsWith("geosite:") && (domain.endsWith("-cn") || domain.endsWith("@cn"))
-                    || domain == AppConfig.GEOSITE_CN
-        }
-        val isCnRoutingMode = configContext.routingDomainRules
-            .asSequence()
-            .filter { it.outboundTag == AppConfig.TAG_DIRECT }
-            .flatMap { it.domain.asSequence() }
-            .any { it == AppConfig.GEOSITE_CN }
-
-        if (!isCnRoutingMode) {
-            return emptyList()
-        }
-
-        val geoipCn = arrayListOf(AppConfig.GEOIP_CN)
-        val cnDomains = configContext.routingDomainRules
-            .asSequence()
-            .filter { it.outboundTag == AppConfig.TAG_DIRECT }
-            .flatMap { it.domain.asSequence() }
-            .filter { cnRegionFilter(it) }
-            .toList()
-        if (cnDomains.isEmpty()) {
-            return emptyList()
-        }
-
-        val cnDomesticDnsTags = mutableListOf<String>()
-        domesticDns.forEachIndexed { index, address ->
-            val cnDomesticDnsTag = "${AppConfig.TAG_DOMESTIC_DNS}_cn_expect_${index}"
-            servers.add(
-                V2rayConfig.DnsBean.ServersBean(
-                    address = address,
-                    domains = cnDomains,
-                    expectIPs = geoipCn,
-                    skipFallback = true,
-                    tag = cnDomesticDnsTag
-                )
-            )
-            cnDomesticDnsTags.add(cnDomesticDnsTag)
-        }
-        return cnDomesticDnsTags
-    }
-
-    private fun buildDnsFromRoutingRules(
-        configContext: CoreConfigContext,
-        servers: ArrayList<Any>,
-        remoteDns: List<String>,
-        domesticDns: List<String>,
-    ): MutableList<String> {
-        val domesticDnsTags = mutableListOf<String>()
-        configContext.routingDomainRules.forEachIndexed { ruleIndex, rule ->
-            when (rule.outboundTag) {
-                AppConfig.TAG_DIRECT -> {
-                    domesticDns.forEachIndexed { dnsIndex, address ->
-                        val tag = "${AppConfig.TAG_DOMESTIC_DNS}_${ruleIndex}_$dnsIndex"
-                        servers.add(
-                            V2rayConfig.DnsBean.ServersBean(
-                                address = address,
-                                domains = rule.domain,
-                                skipFallback = true,
-                                finalQuery = if (dnsIndex == domesticDns.lastIndex) true else null,
-                                tag = tag
-                            )
-                        )
-                        domesticDnsTags.add(tag)
-                    }
-                }
-
-                AppConfig.TAG_BLOCKED -> Unit
-                else -> {
-                    remoteDns.forEachIndexed { index, address ->
-                        servers.add(
-                            V2rayConfig.DnsBean.ServersBean(
-                                address = address,
-                                domains = rule.domain,
-                                finalQuery = if (index == remoteDns.lastIndex) true else null
-                            )
-                        )
-                    }
-                }
-            }
-        }
-        return domesticDnsTags
     }
 
     //endregion
@@ -1039,194 +708,6 @@ object CoreConfigManager {
     private fun convertProfile2Outbound(profileItem: ProfileItem): V2rayConfig.OutboundBean? {
         return CoreOutboundBuilder.convert(profileItem)
     }
-
-    //endregion
-
-
-    //region routing related functions
-
-
-    /**
-     * Merge probe settings from all balancer strategies into the runtime config.
-     */
-    private fun applyObservability(v2rayConfig: V2rayConfig, strategies: List<BalancerStrategy>) {
-        val allObsSelectors = strategies
-            .mapNotNull { it.observatory?.subjectSelector }
-            .flatten()
-            .distinct()
-        val obsTemplate = strategies.firstNotNullOfOrNull { it.observatory }
-        if (obsTemplate != null && allObsSelectors.isNotEmpty()) {
-            v2rayConfig.observatory = V2rayConfig.ObservatoryObject(
-                subjectSelector = allObsSelectors,
-                probeUrl = obsTemplate.probeUrl,
-                probeInterval = obsTemplate.probeInterval,
-                enableConcurrency = obsTemplate.enableConcurrency
-            )
-        }
-
-        val allBurstSelectors = strategies
-            .mapNotNull { it.burstObservatory?.subjectSelector }
-            .flatten()
-            .distinct()
-        val burstTemplate = strategies.firstNotNullOfOrNull { it.burstObservatory }
-        if (burstTemplate != null && allBurstSelectors.isNotEmpty()) {
-            v2rayConfig.burstObservatory = V2rayConfig.BurstObservatoryObject(
-                subjectSelector = allBurstSelectors,
-                pingConfig = burstTemplate.pingConfig
-            )
-        }
-    }
-
-    /**
-     * Configure routing domain strategy and append enabled user rules.
-     */
-    private fun configureRouting(
-        configContext: CoreConfigContext,
-        v2rayConfig: V2rayConfig,
-        policyGroupBalancerTags: Map<String, String>
-    ) {
-
-        v2rayConfig.routing.domainStrategy =
-            MmkvManager.decodeSettingsString(AppConfig.PREF_ROUTING_DOMAIN_STRATEGY)
-                ?: "AsIs"
-
-        configContext.routingRules.forEach { key ->
-            appendRoutingUserRule(configContext, key, v2rayConfig, policyGroupBalancerTags)
-        }
-    }
-
-    /**
-     * Convert one rule item and append it to routing rules.
-     */
-    private fun appendRoutingUserRule(
-        configContext: CoreConfigContext,
-        item: RulesetItem?,
-        v2rayConfig: V2rayConfig,
-        policyGroupBalancerTags: Map<String, String>
-    ) {
-        val context = configContext.context
-        if (item == null || !item.enabled) {
-            return
-        }
-
-        val rule = JsonUtil.fromJson(JsonUtil.toJson(item), V2rayConfig.RoutingBean.RulesBean::class.java) ?: return
-
-        // Replace specific geoip rules with ext versions
-        rule.ip?.let { ipList ->
-            val updatedIpList = ArrayList<String>()
-            ipList.forEach { ip ->
-                when (ip) {
-                    AppConfig.GEOIP_CN -> updatedIpList.add("ext:${AppConfig.GEOIP_ONLY_CN_PRIVATE_DAT}:cn")
-                    AppConfig.GEOIP_PRIVATE -> updatedIpList.add("ext:${AppConfig.GEOIP_ONLY_CN_PRIVATE_DAT}:private")
-                    else -> updatedIpList.add(ip)
-                }
-            }
-            rule.ip = updatedIpList
-        }
-
-        if (SettingsManager.canUseProcessRouting()) {
-            // Convert process package names to UIDs
-            rule.process?.let { processList ->
-                if (processList.isNotEmpty()) {
-                    val uids = PackageUidResolver.packageNamesToUids(context, processList)
-                    rule.process = uids.ifEmpty { null }
-                }
-            }
-        } else {
-            rule.process = null
-        }
-
-        val outboundTag = rule.outboundTag
-
-        // Route rules targeting a custom policy-group tag should hit its balancer.
-        policyGroupBalancerTags[outboundTag]?.let { balancerTag ->
-            rule.outboundTag = null
-            rule.balancerTag = balancerTag
-        }
-
-        // If the outbound tag is a custom one that failed to inject, fall back to proxy
-        if (!outboundTag.isNullOrBlank()
-            && outboundTag !in policyGroupBalancerTags
-            && outboundTag !in AppConfig.BUILTIN_OUTBOUND_TAGS
-            && v2rayConfig.outbounds.none { it.tag == outboundTag }
-        ) {
-            LogUtil.w(AppConfig.TAG, "Outbound tag '$outboundTag' not found, falling back to '${AppConfig.TAG_PROXY}'")
-            rule.outboundTag = AppConfig.TAG_PROXY
-        }
-
-        v2rayConfig.routing.rules.add(rule)
-    }
-
-
-    /**
-     * Build balancer and probe settings from one policy-group strategy value.
-     */
-    private fun buildBalancerStrategy(
-        strategyType: BalancerStrategyType,
-        selector: List<String>,
-        balancerTag: String = AppConfig.TAG_BALANCER,
-        fallbackTag: String? = null,
-    ): BalancerStrategy {
-        val probeUrl = MmkvManager.decodeSettingsString(AppConfig.PREF_DELAY_TEST_URL) ?: AppConfig.DELAY_TEST_URL
-        val leastPingInterval = decodeObservatoryDuration(AppConfig.PREF_OBSERVATORY_LEAST_PING_INTERVAL, AppConfig.OBSERVATORY_LEAST_PING_INTERVAL)
-        val leastLoadInterval = decodeObservatoryDuration(AppConfig.PREF_OBSERVATORY_LEAST_LOAD_INTERVAL, AppConfig.OBSERVATORY_LEAST_LOAD_INTERVAL)
-        val leastLoadMethod = MmkvManager.decodeSettingsString(AppConfig.PREF_OBSERVATORY_LEAST_LOAD_METHOD, AppConfig.OBSERVATORY_LEAST_LOAD_METHOD)
-        val leastLoadSampling = decodeObservatorySampling()
-        val leastLoadTimeout = decodeObservatoryDuration(AppConfig.PREF_OBSERVATORY_LEAST_LOAD_TIMEOUT, AppConfig.OBSERVATORY_LEAST_LOAD_TIMEOUT)
-        val balancer = V2rayConfig.RoutingBean.BalancerBean(
-            tag = balancerTag,
-            selector = selector,
-            fallbackTag = fallbackTag,
-            strategy = V2rayConfig.RoutingBean.StrategyObject(type = strategyType.policyGroupType)
-        )
-        val observatory = if (shouldUseStandardObservatory(strategyType, fallbackTag)) {
-            V2rayConfig.ObservatoryObject(
-                subjectSelector = selector,
-                probeUrl = probeUrl,
-                probeInterval = leastPingInterval,
-                enableConcurrency = true
-            )
-        } else null
-        val burstObservatory = if (strategyType.requiresBurstObservatory) {
-            V2rayConfig.BurstObservatoryObject(
-                subjectSelector = selector,
-                pingConfig = V2rayConfig.BurstObservatoryObject.PingConfigObject(
-                    destination = probeUrl,
-                    httpMethod = leastLoadMethod,
-                    interval = leastLoadInterval,
-                    sampling = leastLoadSampling,
-                    timeout = leastLoadTimeout
-                )
-            )
-        } else null
-        return BalancerStrategy(balancer, observatory, burstObservatory)
-    }
-
-    private fun decodeObservatoryDuration(key: String, default: String): String {
-        val value = MmkvManager.decodeSettingsString(key)?.trim()
-        return if (!value.isNullOrEmpty() && AppConfig.OBSERVATORY_DURATION_PATTERN.matches(value)) {
-            value
-        } else {
-            default
-        }
-    }
-
-    private fun decodeObservatorySampling(): Int {
-        return MmkvManager.decodeSettingsString(AppConfig.PREF_OBSERVATORY_LEAST_LOAD_SAMPLING)
-            ?.trim()
-            ?.toIntOrNull()
-            ?.takeIf { it > 0 }
-            ?: AppConfig.OBSERVATORY_LEAST_LOAD_SAMPLING.toInt()
-    }
-
-    /**
-     * Carry balancer data plus optional probe settings for later merge.
-     */
-    private data class BalancerStrategy(
-        val balancer: V2rayConfig.RoutingBean.BalancerBean,
-        val observatory: V2rayConfig.ObservatoryObject? = null,
-        val burstObservatory: V2rayConfig.BurstObservatoryObject? = null,
-    )
 
     //endregion
 }

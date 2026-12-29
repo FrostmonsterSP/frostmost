@@ -127,8 +127,11 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
                     targetTemp
                 )
             ) {
-                targetTemp.renameTo(target)
-                return true
+                if (targetTemp.renameTo(target)) {
+                    return true
+                }
+                LogUtil.e(AppConfig.TAG, "Failed to rename geo file: ${item.remarks}")
+                targetTemp.delete()
             }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to download geo file: ${item.remarks}", e)
@@ -141,4 +144,10 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
         val failureCount: Int,
         val failedAssets: List<String>
     )
+}
+
+/** The name a chosen file gets in the folder of the assets; the app that provides the file gives [displayName]. */
+internal fun assetFileName(displayName: String?): String? {
+    val name = displayName?.substringAfterLast('/') ?: return null
+    return name.takeUnless { it.isBlank() || it == "." || it == ".." }
 }

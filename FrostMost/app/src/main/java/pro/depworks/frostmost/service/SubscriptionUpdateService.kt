@@ -15,6 +15,7 @@ import pro.depworks.frostmost.extension.serializable
 import pro.depworks.frostmost.handler.ProfileConfigManager
 import pro.depworks.frostmost.handler.AppLocaleManager
 import pro.depworks.frostmost.handler.MmkvManager
+import pro.depworks.frostmost.handler.SubscriptionStore
 import pro.depworks.frostmost.helper.NotificationHelper
 import pro.depworks.frostmost.util.LogUtil
 import kotlinx.coroutines.CompletableDeferred
@@ -107,7 +108,7 @@ class SubscriptionUpdateService : Service() {
     }
 
     private suspend fun updateSingle(subId: String, forcedUpdate: Boolean) {
-        val subItem = MmkvManager.decodeSubscription(subId) ?: return
+        val subItem = SubscriptionStore.decodeSubscription(subId) ?: return
         if (!subItem.enabled || subItem.url.isEmpty()) {
             return
         }
@@ -126,7 +127,9 @@ class SubscriptionUpdateService : Service() {
         }
 
         if (MmkvManager.decodeSettingsBool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false)) {
-            testSubscriptionServers(sub)
+            // The first update may have given it the name of the provider.
+            val updated = SubscriptionStore.decodeSubscription(subId) ?: return
+            testSubscriptionServers(SubscriptionCache(subId, updated))
         }
 
         LogUtil.i(AppConfig.TAG, "SubscriptionUpdateService: Finished ${subItem.remarks}")
