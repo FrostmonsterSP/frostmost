@@ -26,6 +26,7 @@ import pro.depworks.frostmost.enums.EConfigType
 import pro.depworks.frostmost.enums.RoutingType
 import pro.depworks.frostmost.util.JsonUtil
 import java.io.File
+import java.io.FileNotFoundException
 
 /** Each group has rules and apps of its own; what 1.1.1 had for all of them is where each one starts. */
 class GroupSettingsTest : MmkvStorageTestCase() {
@@ -144,6 +145,18 @@ class GroupSettingsTest : MmkvStorageTestCase() {
         assertTrue(GroupSettings.rules("provider").isProtected)
         assertEquals(listOf("own"), GroupSettings.rules(DEFAULT_SUBSCRIPTION_ID).rules.map { it.remarks })
         assertTrue(GroupSettings.apps(DEFAULT_SUBSCRIPTION_ID).packages.isEmpty())
+    }
+
+    @Test
+    fun aPresetThatCannotBeReadOrStoredIsNoSuccess() {
+        assertTrue(onAndroid { SettingsManager.resetRoutingRulesetsFromPresets(context, "provider", RoutingType.GLOBAL) })
+        val before = settingsValues.toMap()
+
+        whenever(settings.encode(any<String>(), any<String>())).thenReturn(false)
+        assertFalse(onAndroid { SettingsManager.resetRoutingRulesetsFromPresets(context, "provider", RoutingType.BLACK) })
+        whenever(context.assets.open(any())).thenThrow(FileNotFoundException())
+        assertFalse(onAndroid { SettingsManager.resetRoutingRulesetsFromPresets(context, "provider", RoutingType.WHITE) })
+        assertEquals(before, settingsValues)
     }
 
     @Test

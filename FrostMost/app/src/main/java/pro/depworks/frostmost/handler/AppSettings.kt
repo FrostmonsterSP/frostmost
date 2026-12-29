@@ -161,6 +161,9 @@ object AppSettings {
     // Checks.
     val delayTestUrl = text(AppConfig.PREF_DELAY_TEST_URL, storedDefault = AppConfig.DELAY_TEST_URL) { "" }
 
+    /** On the screen of the rules, and one for all groups. The reset of the settings page leaves it. */
+    val routingDomainStrategy = text(AppConfig.PREF_ROUTING_DOMAIN_STRATEGY, isResettable = false) { "AsIs" }
+
     // Window of the subscriptions update: not on the settings page, so its reset leaves them.
     val updateSubscription =
         switch(AppConfig.PREF_UPDATE_SUBSCRIPTION, restartsCore = false, isResettable = false) { false }

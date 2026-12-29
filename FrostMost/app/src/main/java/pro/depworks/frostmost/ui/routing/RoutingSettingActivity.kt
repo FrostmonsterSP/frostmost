@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,7 +42,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import pro.depworks.frostmost.AppConfig
 import pro.depworks.frostmost.R
 import pro.depworks.frostmost.dto.entities.RulesetItem
@@ -49,8 +49,6 @@ import pro.depworks.frostmost.enums.RoutingType
 import pro.depworks.frostmost.extension.toastError
 import pro.depworks.frostmost.extension.toastSuccess
 import pro.depworks.frostmost.handler.GroupSettings
-import pro.depworks.frostmost.handler.MmkvManager
-import pro.depworks.frostmost.handler.SettingsManager
 import pro.depworks.frostmost.ui.compose.AppTopBar
 import pro.depworks.frostmost.ui.compose.FrostActionModal
 import pro.depworks.frostmost.ui.compose.FrostEmptyNote
@@ -68,10 +66,6 @@ import pro.depworks.frostmost.ui.userasset.UserAssetActivity
 import pro.depworks.frostmost.util.JsonUtil
 import pro.depworks.frostmost.util.LogUtil
 import pro.depworks.frostmost.util.Utils
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -97,29 +91,26 @@ class RoutingSettingActivity : SectionActivity() {
 
 internal class RoutingSettingSection(environment: SectionEnvironment) : SectionController(environment) {
     private val viewModel: RoutingSettingsViewModel by sectionViewModel()
-    private val domainStrategyState = MutableStateFlow("")
 
     override fun initialize() {
-        domainStrategyState.value = getDomainStrategy()
         viewModel.open(groupId)
     }
 
     @Composable
     override fun ScreenContent() {
+        LaunchedEffect(viewModel) {
+            viewModel.imported.collect { replaced ->
+                if (replaced) toastSuccess(R.string.toast_success) else toastError(R.string.toast_failure)
+            }
+        }
         RoutingSettingScreen(
             viewModel = viewModel,
-            domainStrategyState = domainStrategyState,
             onBackClick = { finish() },
             onOpenAssets = { startActivity(Intent(this, UserAssetActivity::class.java)) },
             onAddRule = { startActivity(editor()) },
             onEditRule = { ruleId ->
                 startActivity(editor().putExtra("ruleId", ruleId))
             },
-            onDomainStrategySelected = { value ->
-                MmkvManager.encodeSettings(AppConfig.PREF_ROUTING_DOMAIN_STRATEGY, value)
-                domainStrategyState.value = value
-            },
-            onImportPredefined = { type -> importPredefined(type) },
             onImportClipboard = { importFromClipboard() },
             onImportQRcode = { importQRcode() },
             onExportClipboard = { export2Clipboard() }
@@ -132,64 +123,19 @@ internal class RoutingSettingSection(environment: SectionEnvironment) : SectionC
         viewModel.reload()
     }
 
-    private fun getDomainStrategy(): String {
-        val strategies = resources.getStringArray(R.array.routing_domain_strategy)
-        return MmkvManager.decodeSettingsString(AppConfig.PREF_ROUTING_DOMAIN_STRATEGY) ?: strategies.first()
-    }
-
-    private fun importPredefined(type: RoutingType) {
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                SettingsManager.resetRoutingRulesetsFromPresets(this@RoutingSettingSection, groupId, type)
-                GroupSettings.restartIfActive(groupId)
-                launch(Dispatchers.Main) {
-                    viewModel.reload()
-                    toastSuccess(R.string.toast_success)
-                }
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to import predefined ruleset", e)
-            }
-        }
-    }
-
     private fun importFromClipboard() {
         val clipboard = try {
             Utils.getClipboard(this)
         } catch (e: Exception) {
+            LogUtil.w(AppConfig.TAG, "Routing rules: failed to read the clipboard", e)
             toastError(R.string.toast_failure)
             return
         }
-        lifecycleScope.launch(Dispatchers.IO) {
-            val result = SettingsManager.resetRoutingRulesets(groupId, clipboard)
-            GroupSettings.restartIfActive(groupId)
-            withContext(Dispatchers.Main) {
-                if (result) {
-                    viewModel.reload()
-                    toastSuccess(R.string.toast_success)
-                } else {
-                    toastError(R.string.toast_failure)
-                }
-            }
-        }
+        viewModel.importRules(clipboard)
     }
 
     private fun importQRcode() {
-        launchQRCodeScanner { scanResult ->
-            if (scanResult != null) {
-                lifecycleScope.launch(Dispatchers.IO) {
-                    val result = SettingsManager.resetRoutingRulesets(groupId, scanResult)
-                    GroupSettings.restartIfActive(groupId)
-                    withContext(Dispatchers.Main) {
-                        if (result) {
-                            viewModel.reload()
-                            toastSuccess(R.string.toast_success)
-                        } else {
-                            toastError(R.string.toast_failure)
-                        }
-                    }
-                }
-            }
-        }
+        launchQRCodeScanner { scanResult -> if (scanResult != null) viewModel.importRules(scanResult) }
     }
 
     private fun export2Clipboard() {
@@ -206,19 +152,16 @@ internal class RoutingSettingSection(environment: SectionEnvironment) : SectionC
 @Composable
 fun RoutingSettingScreen(
     viewModel: RoutingSettingsViewModel,
-    domainStrategyState: MutableStateFlow<String>,
     onBackClick: () -> Unit,
     onOpenAssets: () -> Unit,
     onAddRule: () -> Unit,
     onEditRule: (String) -> Unit,
-    onDomainStrategySelected: (String) -> Unit,
-    onImportPredefined: (RoutingType) -> Unit,
     onImportClipboard: () -> Unit,
     onImportQRcode: () -> Unit,
     onExportClipboard: () -> Unit
 ) {
     val rulesets by viewModel.rulesetsFlow.collectAsStateWithLifecycle()
-    val domainStrategy by domainStrategyState.collectAsStateWithLifecycle()
+    val domainStrategy by viewModel.domainStrategy.collectAsStateWithLifecycle()
     var showMenu by remember { mutableStateOf(false) }
     var showPresetDialog by remember { mutableStateOf(false) }
 
@@ -293,7 +236,7 @@ fun RoutingSettingScreen(
                         entries = domainStrategies,
                         values = domainStrategies,
                         selectedValue = domainStrategy,
-                        onSelected = { onDomainStrategySelected(it) }
+                        onSelected = viewModel::selectDomainStrategy
                     )
                     SettingsMenuItem(
                         title = stringResource(R.string.title_user_asset_setting),
@@ -341,7 +284,7 @@ fun RoutingSettingScreen(
             title = stringResource(R.string.routing_settings_import_predefined_rulesets),
             actions = RoutingPreset.entries,
             labelRes = { it.labelRes },
-            onSelected = { preset -> onImportPredefined(preset.type) },
+            onSelected = { preset -> viewModel.importPreset(preset.type) },
             onDismiss = { showPresetDialog = false },
         )
     }

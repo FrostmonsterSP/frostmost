@@ -268,10 +268,7 @@ internal class HomeImportModel(
             withContext(ioDispatcher) {
                 try {
                     val applied = when (pending) {
-                        is PendingRules.Preset -> {
-                            dataSource.applyRoutingPreset(pending.groupId, pending.type)
-                            true
-                        }
+                        is PendingRules.Preset -> dataSource.applyRoutingPreset(pending.groupId, pending.type)
                         is PendingRules.Import -> dataSource.resetRoutingRulesets(pending.groupId, pending.json)
                         is PendingRules.AddRouting -> dataSource.addRoutingRulesets(pending.groupId, pending.json)
                         is PendingRules.BypassApps -> dataSource.applyBypassApps(pending.groupId, pending.packages.toSet())

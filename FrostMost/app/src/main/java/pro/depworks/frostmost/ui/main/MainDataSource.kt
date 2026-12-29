@@ -65,7 +65,7 @@ interface MainDataSource : Closeable {
     fun isActiveGroup(groupId: String): Boolean
 
     /** Replaces the rules of a group (locked ones stay) with preset [type]. Reads assets: call off the main thread. */
-    fun applyRoutingPreset(groupId: String, type: RoutingType)
+    fun applyRoutingPreset(groupId: String, type: RoutingType): Boolean
     /** Replaces the rules of a group (locked ones stay) with exported rules [json]; false when it holds no rules. */
     fun resetRoutingRulesets(groupId: String, json: String): Boolean
     /** Appends the downloaded rules [json] to the rules of a group (keeping them all), enabling the new ones. */

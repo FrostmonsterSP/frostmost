@@ -17,6 +17,7 @@ import pro.depworks.frostmost.dto.SubscriptionFailure
 import pro.depworks.frostmost.dto.SubscriptionImportResult
 import pro.depworks.frostmost.dto.entities.SubscriptionCache
 import pro.depworks.frostmost.dto.entities.SubscriptionItem
+import pro.depworks.frostmost.enums.RoutingType
 
 /** What the app does with text and links the user brings: where they go, what is asked first and what a failure leaves. */
 class MainViewModelImportTest : MainViewModelTestCase() {
@@ -195,6 +196,19 @@ class MainViewModelImportTest : MainViewModelTestCase() {
             act(viewModel, MainAction.OpenRoutingLink(url), MainAction.ConfirmRules),
         )
         verify(data, never()).restartService(any())
+    }
+
+    @Test
+    fun aPresetIsASuccessOnlyWhenItWasApplied() = run("provider") { viewModel ->
+        serviceRuns()
+        whenever(data.isActiveGroup("provider")).thenReturn(true)
+        val preset = MainAction.ApplyRoutingPreset("provider", RoutingType.GLOBAL)
+        whenever(data.applyRoutingPreset("provider", RoutingType.GLOBAL)).thenReturn(false, true)
+        assertEquals(listOf("${R.string.home_import_rules_failed}"), act(viewModel, preset, MainAction.ConfirmRules))
+        verify(data, never()).restartService(any())
+
+        assertEquals(listOf("${R.string.toast_success}"), act(viewModel, preset, MainAction.ConfirmRules))
+        verify(data).restartService(any())
     }
 
     @Test

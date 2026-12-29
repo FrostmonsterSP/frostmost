@@ -127,10 +127,11 @@ object SettingsManager {
      * @param context The application context.
      * @param groupId The subscription or "Manual".
      * @param type The routing preset type.
+     * @return True if successful, false otherwise.
      */
-    fun resetRoutingRulesetsFromPresets(context: Context, groupId: String, type: RoutingType) {
-        val preset = getPresetRoutingRulesets(context, type) ?: return
-        editRules(groupId) { replaceUnlockedRules(it, preset) }
+    fun resetRoutingRulesetsFromPresets(context: Context, groupId: String, type: RoutingType): Boolean {
+        val preset = getPresetRoutingRulesets(context, type) ?: return false
+        return editRules(groupId) { replaceUnlockedRules(it, preset) }
     }
 
     /**

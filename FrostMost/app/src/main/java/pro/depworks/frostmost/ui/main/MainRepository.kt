@@ -230,7 +230,7 @@ class MainRepository(
 
     override fun isActiveGroup(groupId: String): Boolean = GroupSettings.activeGroupId() == GroupSettings.groupIdOf(groupId)
 
-    override fun applyRoutingPreset(groupId: String, type: RoutingType) =
+    override fun applyRoutingPreset(groupId: String, type: RoutingType): Boolean =
         SettingsManager.resetRoutingRulesetsFromPresets(app, groupId, type)
 
     override fun resetRoutingRulesets(groupId: String, json: String): Boolean =

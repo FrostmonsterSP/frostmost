@@ -68,6 +68,7 @@ class AppSettingsTest : MmkvStorageTestCase() {
         AppConfig.PREF_UPDATE_SUBSCRIPTION to false,
         AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION to false,
         AppConfig.PREF_AUTO_SORT_AFTER_TEST to false,
+        AppConfig.PREF_ROUTING_DOMAIN_STRATEGY to "AsIs",
     )
 
     /** Belong to the screens, the update and the check of servers: the running core does not read them. */
@@ -83,11 +84,12 @@ class AppSettingsTest : MmkvStorageTestCase() {
         AppConfig.PREF_AUTO_SORT_AFTER_TEST,
     )
 
-    /** Changed in the window of the subscriptions, so the reset of the settings page leaves them. */
+    /** Changed in the window of the subscriptions and on the screen of the rules, so the reset of the settings page leaves them. */
     private val keptByReset = setOf(
         AppConfig.PREF_UPDATE_SUBSCRIPTION,
         AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION,
         AppConfig.PREF_AUTO_SORT_AFTER_TEST,
+        AppConfig.PREF_ROUTING_DOMAIN_STRATEGY,
     )
 
     /** What the first start writes, the settings page then shows. */
