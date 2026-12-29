@@ -460,7 +460,7 @@ the file's timestamp before installing it.
   group must get the change through a service restart.
 - Deleting a server or a subscription asks first by default (`SettingsManager.confirmsRemoval`). A
   stored "off" must be kept.
-- The latest release is `1.2` (code 787); `1.0.2` was never released. The next build in `develop` needs a code of 791 or
+- The latest release is `1.2.1` (code 791); `1.0.2` was never released. The next build in `develop` needs a code of 792 or
   higher and an `rc` name: `develop` does not publish a release name. A hotfix of an older version
   needs a code below the one in `develop`, or unstable builds are offered it.
 - The updater reads one release per channel: GitHub's "Latest", and the release tagged `unstable` for unstable builds.
@@ -542,7 +542,7 @@ plus the old wordmark) inside the FrostMost package until they were replaced fro
 
 ## Open work
 
-- `1.2` is released. `1.2.x` follows: the fixes and the open device checks in the section on 1.2.x of
+- `1.2.1` is released. `1.2.x` follows: the fixes and the open device checks in the section on 1.2.x of
   `docs/superpowers/plans/2026-12-22-frostmost-legacy.md`. `1.3` starts after them.
 - Changes of design, layout and UX are discussed with the owner first (`docs/roadmap.md`, "Дизайн, разметка и UX"). Do not
   start one before it has a release number there.
