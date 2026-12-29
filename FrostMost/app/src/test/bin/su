@@ -2,6 +2,16 @@
 # Stand-in for `su`, first on the PATH of the unit tests: it never runs a command. It only notes in <root dir>/su.log
 # which script of RootProxyManager was asked for. `setup.delay` there holds the seconds a setup takes, and
 # `setup.fail` makes it fail.
+# The question for root (`id -u`) names no directory: its answer is in build/su.answer, "no", "wait" or, without it, yes.
+if [ "$2" = "id -u" ]; then
+    echo asked >> build/su.asked
+    case "$(cat build/su.answer 2>/dev/null)" in
+        no) exit 1 ;;
+        wait) exec sleep 8 ;;
+    esac
+    echo 0
+    exit 0
+fi
 path=${2#*\'}
 path=${path%\'*}
 dir=$(dirname "$path")
