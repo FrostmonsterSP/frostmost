@@ -70,17 +70,22 @@ internal object CoreDnsBuilder {
             }
         }
 
-        // DNS outbound
-        if (v2rayConfig.outbounds.none { e -> e.protocol == "dns" && e.tag == "dns-out" }) {
-            val dnsOutbound = V2rayConfig.OutboundBean(
-                protocol = "dns",
-                tag = "dns-out",
-                settings = null,
-                streamSettings = null
-            )
-            if (SettingsManager.isVpnMode()) forwardOtherRecordTypes(dnsOutbound, v2rayConfig)
-            v2rayConfig.outbounds.add(dnsOutbound)
-        }
+        addDnsOutbound(v2rayConfig)
+    }
+
+    /** The outbound that hands the queries to the DNS module. It exists once, whoever leads the queries to it. */
+    private fun addDnsOutbound(v2rayConfig: V2rayConfig) {
+        if (v2rayConfig.outbounds.any { it.protocol == "dns" && it.tag == "dns-out" }) return
+
+        val dnsOutbound = V2rayConfig.OutboundBean(
+            protocol = "dns",
+            tag = "dns-out",
+            settings = null,
+            streamSettings = null
+        )
+        // Both modes take the queries of every app, so nobody else would answer the types the module does not know.
+        if (SettingsManager.isVpnMode() || SettingsManager.isRootMode()) forwardOtherRecordTypes(dnsOutbound, v2rayConfig)
+        v2rayConfig.outbounds.add(dnsOutbound)
     }
 
     /**
@@ -121,16 +126,7 @@ internal object CoreDnsBuilder {
                 )
             )
         }
-        if (v2rayConfig.outbounds.none { it.protocol == "dns" && it.tag == "dns-out" }) {
-            v2rayConfig.outbounds.add(
-                V2rayConfig.OutboundBean(
-                    protocol = "dns",
-                    tag = "dns-out",
-                    settings = null,
-                    streamSettings = null
-                )
-            )
-        }
+        addDnsOutbound(v2rayConfig)
     }
 
     /**
